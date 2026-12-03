@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Verwerkt gegevens uit een extern CRM: accounts, contactpersonen en contracten worden bijgewerkt
+// op basis van (external_source, external_id). Het SLA-niveau uit het CRM wordt een contract met SLA-beleid,
+// zodat Servry de deadlines berekent terwijl het CRM de bron blijft voor wie welk niveau heeft.
+
+import type { Platform, Row } from '@servry/core';
+import { SYSTEM_SUBJECT } from '@servry/core';
+
+export interface EntityMapping {
+  /** Pad achter base_url (alleen bij ophalen). */
+  path?: string;
+  /** Waar in het antwoord de lijst staat, bijv. 'results' of 'data.items'. Leeg = het antwoord zelf. */
+  items?: string;
+  /** Waar in het antwoord de URL van de volgende pagina staat, bijv. 'paging.next'. */
+  next?: string;
+  /** Servry-veld → pad in het CRM-record. */
+  fields: Record<string, string>;
+}
+
+export interface ConnectorMapping {
+  accounts?: EntityMapping;
+  contacts?: EntityMapping;
+  contracts?: EntityMapping;
+}
+
+export interface Batch {
+  accounts?: Row[];
+  contacts?: Row[];
+  contracts?: Row[];
+}
+
+export interface SyncResult {
+  created: number;
+  updated: number;
+  unchanged: number;
+  deactivated: number;
+  errors: string[];
+}
+
+/** Leest een waarde via een pad met punten, bijv. 'properties.name'. */
+export function getPath(obj: unknown, path: string | undefined): unknown {
+  if (!path) return obj;
+  let cur: any = obj;
+  for (const key of path.split('.')) {
+    if (cur === null || cur === undefined) return undefined;
+    cur = cur[key];
+  }
+  return cur;
+}
+
+/** Zet ruwe CRM-records om naar Servry-velden volgens de mapping. */
+export function mapItems(items: unknown[], mapping: EntityMapping | undefined): Row[] {
+  if (!mapping) return items.filter((i): i is Row => typeof i === 'object' && i !== null);
+  return items.map((item) => {
+    const out: Row = {};
+    for (const [field, path] of Object.entries(mapping.fields)) {
+      const v = getPath(item, path);
+      if (v !== undefined) out[field] = v;
+    }
+    return out;
+  });
+}
+
+const ACCOUNT_FIELDS = ['name', 'industry', 'website', 'phone'];
+const CONTACT_FIELDS = ['name', 'email', 'phone'];
+const CONTRACT_FIELDS = ['name', 'start_date', 'end_date', 'active'];
+
+const str = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v));
+
+export class CrmSync {
+  private p: Platform;
+  private source: string;
+  private tierMap: Record<string, string>;
+  private result: SyncResult = { created: 0, updated: 0, unchanged: 0, deactivated: 0, errors: [] };
+
+  constructor(platform: Platform, source: string, tierMap: Record<string, string> = {}) {
+    this.p = platform;
+    this.source = source;
+    this.tierMap = tierMap;
+  }
+
+  private byExternal(table: string, externalId: string): Row | undefined {
+    return this.p.records.find(table, { external_source: this.source, external_id: externalId })[0];
+  }
+
+  private upsert(table: string, externalId: string, data: Row): Row {
+    const existing = this.byExternal(table, externalId);
+    if (!existing) {
+      this.result.created++;
+      return this.p.records.create(SYSTEM_SUBJECT, table, { ...data, external_source: this.source, external_id: externalId });
+    }
+    const changes: Row = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (JSON.stringify(existing[k] ?? null) !== JSON.stringify(v ?? null)) changes[k] = v;
+    }
+    if (!Object.keys(changes).length) {
+      this.result.unchanged++;
+      return existing;
+    }
+    this.result.updated++;
+    return this.p.records.update(SYSTEM_SUBJECT, table, String(existing.id), changes);
+  }
+
+  private resolvePolicy(tier: unknown): string | null {
+    const key = str(tier);
+    if (!key) return null;
+    const target = this.tierMap[key] ?? this.tierMap[key.toLowerCase()];
+    if (!target) return null;
+    const byId = this.p.records.load('sla_policy', target);
+    if (byId) return String(byId.id);
+    const byName = this.p.records.find('sla_policy', { name: target })[0];
+    return byName ? String(byName.id) : null;
+  }
+
+  private pick(row: Row, fields: string[]): Row {
+    const out: Row = {};
+    for (const f of fields) if (row[f] !== undefined) out[f] = row[f];
+    return out;
+  }
+
+  private safely(label: string, fn: () => void): void {
+    try {
+      fn();
+    } catch (e) {
+      this.result.errors.push(`${label}: ${(e as Error).message}`);
+    }
+  }
+
+  apply(batch: Batch): SyncResult {
+    const accountIds = new Map<string, string>();
+    const accountRow = (ext: unknown): string | undefined => {
+      const key = str(ext);
+      if (!key) return undefined;
+      return accountIds.get(key) ?? (this.byExternal('account', key)?.id as string | undefined);
+    };
+
+    // 1. Accounts (eerst zonder hoofdaccount, daarna de hiërarchie)
+    for (const a of batch.accounts ?? []) {
+      const ext = str(a.external_id);
+      if (!ext) {
+        this.result.errors.push('account zonder external_id overgeslagen');
+        continue;
+      }
+      this.safely(`account ${ext}`, () => {
+        const row = this.upsert('account', ext, this.pick(a, ACCOUNT_FIELDS));
+        accountIds.set(ext, String(row.id));
+      });
+    }
+    for (const a of batch.accounts ?? []) {
+      const ext = str(a.external_id);
+      if (!ext || a.parent_external_id === undefined || !accountIds.has(ext)) continue;
+      this.safely(`account ${ext}`, () => {
+        const parent = accountRow(a.parent_external_id) ?? null;
+        const current = this.p.records.load('account', accountIds.get(ext)!);
+        if (current && current.parent !== parent) {
+          this.p.records.update(SYSTEM_SUBJECT, 'account', String(current.id), { parent });
+        }
+      });
+    }
+
+    // 2. SLA-niveau van het account → contract met het bijbehorende SLA-beleid
+    for (const a of batch.accounts ?? []) {
+      const ext = str(a.external_id);
+      if (!ext || !accountIds.has(ext) || a.sla_tier === undefined) continue;
+      this.safely(`SLA-niveau ${ext}`, () => {
+        const policy = this.resolvePolicy(a.sla_tier);
+        const contractExt = `tier:${ext}`;
+        if (policy) {
+          this.upsert('contract', contractExt, {
+            name: `SLA ${a.sla_tier} (${this.source})`,
+            account: accountIds.get(ext),
+            sla_policy: policy,
+            active: true,
+            covers_child_accounts: true,
+          });
+        } else {
+          const existing = this.byExternal('contract', contractExt);
+          if (existing?.active) {
+            this.p.records.update(SYSTEM_SUBJECT, 'contract', String(existing.id), { active: false });
+            this.result.deactivated++;
+          }
+          if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: onbekend SLA-niveau '${a.sla_tier}'`);
+        }
+      });
+    }
+
+    // 3. Contactpersonen
+    for (const c of batch.contacts ?? []) {
+      const ext = str(c.external_id);
+      if (!ext) {
+        this.result.errors.push('contactpersoon zonder external_id overgeslagen');
+        continue;
+      }
+      this.safely(`contactpersoon ${ext}`, () => {
+        const account = accountRow(c.account_external_id);
+        if (!account) throw new Error(`onbekend account '${c.account_external_id}'`);
+        this.upsert('contact', ext, { ...this.pick(c, CONTACT_FIELDS), account });
+      });
+    }
+
+    // 4. Expliciete contracten
+    for (const k of batch.contracts ?? []) {
+      const ext = str(k.external_id);
+      if (!ext) {
+        this.result.errors.push('contract zonder external_id overgeslagen');
+        continue;
+      }
+      this.safely(`contract ${ext}`, () => {
+        const account = accountRow(k.account_external_id);
+        if (!account) throw new Error(`onbekend account '${k.account_external_id}'`);
+        const policy = this.resolvePolicy(k.sla_tier);
+        if (!policy) throw new Error(`onbekend SLA-niveau '${k.sla_tier}'`);
+        this.upsert('contract', ext, { ...this.pick(k, CONTRACT_FIELDS), account, sla_policy: policy });
+      });
+    }
+    return this.result;
+  }
+}

@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Stelt het platform samen uit de modules. Een installatie kiest zelf welke modules ze aanzet.
+
+import { Platform, coreModule } from '@servry/core';
+import type { EventsOptions, ServryModule } from '@servry/core';
+import { caseManagementModule } from '@servry/case-management';
+import { crmConnectorsModule } from '@servry/crm-connectors';
+
+export const DEFAULT_MODULES: ServryModule[] = [coreModule, caseManagementModule, crmConnectorsModule];
+
+export function createPlatform(
+  opts: { db?: string; clock?: () => Date; modules?: ServryModule[]; events?: EventsOptions } = {},
+): Platform {
+  return new Platform({ db: opts.db ?? ':memory:', clock: opts.clock, modules: opts.modules ?? DEFAULT_MODULES, events: opts.events });
+}

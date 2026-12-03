@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Standaardwaarden voor de Servry-chart. Overschrijf ze met -f eigen-waarden.yaml of --set.
+
+image:
+  # Nog geen publiek image: bouw het zelf met de Containerfile en zet hier je eigen registry (bijv. Harbor).
+  repository: servry
+  tag: ""          # standaard de appVersion van de chart
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Servry gebruikt nu SQLite op een volume: precies één replica (de chart dwingt dat af).
+# Meer replica's komen met de PostgreSQL-adapter (in Kubernetes via CloudNativePG).
+replicaCount: 1
+
+servry:
+  # Alleen voor demo's: inloggen zonder wachtwoord via de gebruikerswisselaar. Nooit in productie.
+  dev: false
+  # Voorbeelddata laden in een lege database.
+  seed: false
+  # Bestaand Secret met SERVRY_CRM_*-variabelen voor CRM-koppelingen (wordt als envFrom geladen).
+  crmSecretName: ""
+  extraEnv: []
+
+# Gebeurtenissen als CloudEvents, via een transactionele outbox.
+events:
+  enabled: false
+  # http: Knative Broker, Argo Events (webhook), Dapr pub/sub of een eigen dienst.
+  # kafka-bridge: Kafka via de Strimzi Kafka Bridge.
+  kind: http
+  # Voorbeelden:
+  #   Knative:  http://broker-ingress.knative-eventing.svc.cluster.local/<namespace>/default
+  #   Strimzi:  http://<bridge>-bridge-service.<namespace>.svc:8080
+  sink: ""
+  topic: servry.events
+  # CloudEvents-'source'; leeg = urn:servry:<release>.<namespace>
+  source: ""
+  # Optioneel bearer-token uit een bestaand Secret.
+  tokenSecret:
+    name: ""
+    key: token
+
+# Logregels op stdout/stderr. json leest elke logverzamelaar zonder extra configuratie (Fluent Bit, Vector,
+# Grafana Alloy/Loki, de filelog-receiver van de OpenTelemetry Collector); text is voor mensen.
+logs:
+  format: json
+  level: info   # debug, info, warn of error
+
+# OpenTelemetry: traces, metrics en logs via OTLP/HTTP, bijv. naar een OpenTelemetry Collector.
+# Leeg endpoint = geen export. Met de OpenTelemetry Operator kan het ook zonder endpoint hier: zet
+#   podAnnotations: { instrumentation.opentelemetry.io/inject-sdk: "true" }
+# dan zet de Operator de OTEL_*-variabelen. Het exporter-endpoint moet dan OTLP/HTTP zijn (meestal poort 4318).
+otel:
+  endpoint: ""              # bijv. http://otel-collector.observability.svc:4318
+  protocol: http/protobuf   # of http/json; grpc wordt niet ondersteund
+  serviceName: ""           # leeg = de volledige naam van de release
+  traces: true
+  # Let op dubbele reeksen: stuur metrics óf via OTLP óf via Prometheus-scrape (ServiceMonitor/podAnnotations) naar dezelfde opslag.
+  metrics: true
+  logs: true
+  sampler: parentbased_always_on   # of parentbased_traceidratio met samplerArg, bijv. "0.1"
+  samplerArg: ""
+  # Extra headers (bijv. een token voor een SaaS-backend) uit een bestaand Secret, in de notatie van
+  # OTEL_EXPORTER_OTLP_HEADERS: sleutel=waarde,sleutel2=waarde2 (waarden percent-gecodeerd).
+  headersSecret:
+    name: ""
+    key: headers
+  # Extra resource-attributen, bijv. deployment.environment.name: productie
+  resourceAttributes: {}
+
+service:
+  type: ClusterIP
+  port: 80
+  opsPort: 9464
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: servry.example.org
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 1Gi
+
+metrics:
+  # prometheus.io/scrape-annotaties op de pod (voor Prometheus zonder Operator).
+  podAnnotations: true
+  # Vereist de Prometheus Operator (monitoring.coreos.com/v1).
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  prometheusRule:
+    enabled: false
+    labels: {}
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

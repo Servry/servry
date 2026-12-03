@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Eén beleidsregel, twee vertalingen: naar een SQL-filter (voor lijsten) en naar een JS-predicaat
+// (voor één record of een nog niet opgeslagen record). Beide volgen exact dezelfde NULL-semantiek;
+// de tests controleren dat ze altijd hetzelfde antwoord geven.
+
+import type { Action, Cond, CmpOp, Operand } from './policy.ts';
+import { isUserRef } from './policy.ts';
+import type { FieldDef, Row, SchemaRegistry } from '../schema.ts';
+import { q, type SqlValue } from '../db.ts';
+
+export interface Subject {
+  id: string;
+  name?: string;
+  roles: string[];
+  groups: string[];
+  /** Extra eigenschappen, aangevuld door modules (bijv. account_ids voor klanten). */
+  attrs: Record<string, unknown>;
+  /** Systeemprocessen (hooks, connectoren) omzeilen het beleid, maar worden wel gelogd. */
+  system?: boolean;
+}
+
+export const MAX_DEPTH = 4;
+
+export interface CompileEnv {
+  subject: Subject;
+  schema: SchemaRegistry;
+  depth: number;
+  aliases: { n: number };
+  /** SQL-filter voor een andere tabel (voor $can). */
+  refFilter: (table: string, action: Action, alias: string, params: SqlValue[], depth: number) => string;
+  /** Recordcontrole voor een andere tabel (voor $can). */
+  refCan: (table: string, action: Action, id: string, depth: number) => boolean;
+}
+
+export function subjectValue(subject: Subject, path: string): unknown {
+  if (path === 'id') return subject.id;
+  if (path === 'roles') return subject.roles;
+  if (path === 'groups') return subject.groups;
+  return subject.attrs[path];
+}
+
+export function resolveOperand(v: Operand, subject: Subject): unknown {
+  return isUserRef(v) ? subjectValue(subject, v.$user) : v;
+}
+
+/** Zet een waarde om naar het vergelijkingstype van het veld, zodat SQL en JS hetzelfde vergelijken. */
+export function coerce(field: FieldDef, v: unknown): string | number | null {
+  if (v === null || v === undefined) return null;
+  switch (field.type) {
+    case 'boolean':
+      return v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0;
+    case 'integer':
+    case 'number': {
+      const n = Number(v);
+      return Number.isNaN(n) ? null : n;
+    }
+    case 'datetime':
+      return v instanceof Date ? v.toISOString() : String(v);
+    default:
+      return typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v);
+  }
+}
+
+interface Normalized {
+  op: CmpOp;
+  value: unknown;
+  invalid?: boolean;
+}
+
+function normalizeCmp(op: CmpOp, raw: unknown): Normalized {
+  if (op === 'null') return { op, value: raw };
+  if (Array.isArray(raw)) {
+    if (op === 'eq') return { op: 'in', value: raw };
+    if (op === 'ne') return { op: 'nin', value: raw };
+    if (op === 'in' || op === 'nin') return { op, value: raw };
+    return { op, value: null, invalid: true };
+  }
+  if (op === 'in' || op === 'nin') return { op, value: raw === null || raw === undefined ? [] : [raw] };
+  return { op, value: raw };
+}
+
+const SQL_OPS: Record<string, string> = { eq: '=', gt: '>', gte: '>=', lt: '<', lte: '<=' };
+
+function cmpSql(field: FieldDef, alias: string, op0: CmpOp, operand: Operand, subject: Subject, params: SqlValue[]): string {
+  const col = `${alias}.${q(field.name)}`;
+  const { op, value, invalid } = normalizeCmp(op0, resolveOperand(operand, subject));
+  if (invalid) return '1=0';
+  if (op === 'null') return value ? `${col} IS NULL` : `${col} IS NOT NULL`;
+  if (op === 'in' || op === 'nin') {
+    const list = (value as unknown[]).map((x) => coerce(field, x));
+    const nonNull = list.filter((x) => x !== null);
+    const hasNull = nonNull.length !== list.length;
+    const ph = nonNull.map((x) => {
+      params.push(x);
+      return '?';
+    });
+    if (op === 'in') {
+      const inPart = nonNull.length ? `(${col} IS NOT NULL AND ${col} IN (${ph.join(', ')}))` : '1=0';
+      return hasNull ? `(${inPart} OR ${col} IS NULL)` : inPart;
+    }
+    if (!nonNull.length) return hasNull ? `${col} IS NOT NULL` : '1=1';
+    return hasNull
+      ? `(${col} IS NOT NULL AND ${col} NOT IN (${ph.join(', ')}))`
+      : `(${col} IS NULL OR ${col} NOT IN (${ph.join(', ')}))`;
+  }
+  const v = coerce(field, value);
+  if (v === null) {
+    if (op === 'eq') return `${col} IS NULL`;
+    if (op === 'ne') return `${col} IS NOT NULL`;
+    return '1=0';
+  }
+  params.push(v);
+  if (op === 'ne') return `(${col} IS NULL OR ${col} <> ?)`;
+  return `(${col} IS NOT NULL AND ${col} ${SQL_OPS[op]} ?)`;
+}
+
+export function toSql(c: Cond, table: string, alias: string, env: CompileEnv, params: SqlValue[]): string {
+  switch (c.kind) {
+    case 'true':
+      return '1=1';
+    case 'false':
+      return '1=0';
+    case 'and':
+      return c.items.length ? `(${c.items.map((i) => toSql(i, table, alias, env, params)).join(' AND ')})` : '1=1';
+    case 'or':
+      return c.items.length ? `(${c.items.map((i) => toSql(i, table, alias, env, params)).join(' OR ')})` : '1=0';
+    case 'not':
+      return `(NOT ${toSql(c.item, table, alias, env, params)})`;
+    case 'can': {
+      if (env.depth >= MAX_DEPTH) return '1=0';
+      const ref = env.schema.storedField(table, c.field)!.ref!;
+      const inner = `t${++env.aliases.n}`;
+      const col = `${alias}.${q(c.field)}`;
+      const filter = env.refFilter(ref, c.action, inner, params, env.depth + 1);
+      return `(${col} IS NOT NULL AND EXISTS (SELECT 1 FROM ${q(ref)} ${inner} WHERE ${inner}."id" = ${col} AND ${filter}))`;
+    }
+    case 'cmp':
+      return cmpSql(env.schema.storedField(table, c.field)!, alias, c.op, c.value, env.subject, params);
+  }
+}
+
+function cmpJs(field: FieldDef, raw: unknown, op0: CmpOp, operand: Operand, subject: Subject): boolean {
+  const val = coerce(field, raw);
+  const { op, value, invalid } = normalizeCmp(op0, resolveOperand(operand, subject));
+  if (invalid) return false;
+  if (op === 'null') return value ? val === null : val !== null;
+  if (op === 'in' || op === 'nin') {
+    const list = (value as unknown[]).map((x) => coerce(field, x));
+    const nonNull = list.filter((x) => x !== null);
+    const hasNull = nonNull.length !== list.length;
+    if (val === null) return op === 'in' ? hasNull : !hasNull;
+    const found = nonNull.includes(val);
+    return op === 'in' ? found : !found;
+  }
+  const v = coerce(field, value);
+  if (v === null) {
+    if (op === 'eq') return val === null;
+    if (op === 'ne') return val !== null;
+    return false;
+  }
+  if (op === 'eq') return val !== null && val === v;
+  if (op === 'ne') return val === null || val !== v;
+  if (val === null) return false;
+  switch (op) {
+    case 'gt':
+      return val > v;
+    case 'gte':
+      return val >= v;
+    case 'lt':
+      return val < v;
+    case 'lte':
+      return val <= v;
+  }
+  return false;
+}
+
+export function evaluate(c: Cond, row: Row, table: string, env: CompileEnv): boolean {
+  switch (c.kind) {
+    case 'true':
+      return true;
+    case 'false':
+      return false;
+    case 'and':
+      return c.items.every((i) => evaluate(i, row, table, env));
+    case 'or':
+      return c.items.some((i) => evaluate(i, row, table, env));
+    case 'not':
+      return !evaluate(c.item, row, table, env);
+    case 'can': {
+      if (env.depth >= MAX_DEPTH) return false;
+      const id = row[c.field];
+      if (id === null || id === undefined) return false;
+      const ref = env.schema.storedField(table, c.field)!.ref!;
+      return env.refCan(ref, c.action, String(id), env.depth + 1);
+    }
+    case 'cmp':
+      return cmpJs(env.schema.storedField(table, c.field)!, row[c.field], c.op, c.value, env.subject);
+  }
+}
+
+const OP_TEXT: Record<string, string> = {
+  eq: '=',
+  ne: '≠',
+  in: 'in',
+  nin: 'niet in',
+  gt: '>',
+  gte: '≥',
+  lt: '<',
+  lte: '≤',
+};
+
+function fmt(v: unknown): string {
+  if (v === null || v === undefined) return 'leeg';
+  return JSON.stringify(v);
+}
+
+export interface TraceLine {
+  depth: number;
+  text: string;
+  result: boolean;
+}
+
+/**
+ * Leesbare uitleg van een voorwaarde voor een record: per onderdeel waar of niet waar, en waarom.
+ * Waarden van velden in `hidden` worden afgeschermd, zodat de uitleg zelf geen gegevens lekt.
+ */
+export function trace(
+  c: Cond,
+  row: Row,
+  table: string,
+  env: CompileEnv,
+  depth = 0,
+  out: TraceLine[] = [],
+  hidden?: Set<string>,
+): boolean {
+  const val = (field: string): string => (hidden?.has(field) ? '•••' : fmt(row[field]));
+  switch (c.kind) {
+    case 'true':
+      out.push({ depth, text: 'geen voorwaarde', result: true });
+      return true;
+    case 'false':
+      out.push({ depth, text: 'nooit', result: false });
+      return false;
+    case 'and':
+    case 'or': {
+      const idx = out.length;
+      out.push({ depth, text: c.kind === 'and' ? 'alle van:' : 'een van:', result: false });
+      const results = c.items.map((i) => trace(i, row, table, env, depth + 1, out, hidden));
+      const result = c.kind === 'and' ? results.every(Boolean) : results.some(Boolean);
+      out[idx].result = result;
+      return result;
+    }
+    case 'not': {
+      const idx = out.length;
+      out.push({ depth, text: 'niet:', result: false });
+      const result = !trace(c.item, row, table, env, depth + 1, out, hidden);
+      out[idx].result = result;
+      return result;
+    }
+    case 'can': {
+      const result = evaluate(c, row, table, env);
+      out.push({ depth, text: `${c.field} (${val(c.field)}): je mag het gekoppelde record '${c.action}'`, result });
+      return result;
+    }
+    case 'cmp': {
+      const result = evaluate(c, row, table, env);
+      const resolved = resolveOperand(c.value, env.subject);
+      const right = isUserRef(c.value) ? `$user.${c.value.$user} (${fmt(resolved)})` : fmt(resolved);
+      const text =
+        c.op === 'null'
+          ? `${c.field} (${val(c.field)}) is ${c.value ? 'leeg' : 'gevuld'}`
+          : `${c.field} (${val(c.field)}) ${OP_TEXT[c.op]} ${right}`;
+      out.push({ depth, text, result });
+      return result;
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "servry",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Servry — service you own. Open-source service management, modulair opgebouwd. Gratis en volledig open source.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node apps/server/src/main.ts",
+    "dev": "SERVRY_DEV=1 node --watch apps/server/src/main.ts",
+    "demo": "SERVRY_DEV=1 SERVRY_DB=:memory: node apps/server/src/main.ts",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\""
+  }
+}

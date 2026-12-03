@@ -1,0 +1,13 @@
+{
+  "name": "@servry/case-management",
+  "version": "0.1.0",
+  "description": "Case Management voor Servry: accounts, contactpersonen, contracten, zaken en SLA's.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@servry/core": "0.1.0"
+  }
+}

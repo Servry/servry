@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Tests van het rechtenmodel. De belangrijkste: het SQL-filter (lijsten) en de JS-controle (losse records)
+// moeten voor willekeurige voorwaarden en willekeurige data precies hetzelfde antwoord geven.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { ServryModule, Cond, Row, SqlValue, Subject } from '../src/index.ts';
+import { Platform, SYSTEM_SUBJECT, coreModule, evaluate, parseCondition, toSql } from '../src/index.ts';
+
+const testModule: ServryModule = {
+  name: 'test',
+  label: 'Test',
+  version: '0.0.0',
+  dependsOn: ['core'],
+  tables: [
+    {
+      name: 'doc',
+      label: 'Documenten',
+      display: 'title',
+      fields: [
+        { name: 'title', type: 'string', required: true },
+        { name: 'owner', type: 'reference', ref: 'user' },
+        { name: 'team', type: 'string' },
+        { name: 'level', type: 'integer' },
+        { name: 'score', type: 'number' },
+        { name: 'secret', type: 'boolean' },
+        { name: 'state', type: 'choice', choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C' }] },
+        { name: 'due', type: 'datetime' },
+        { name: 'parent', type: 'reference', ref: 'doc' },
+        { name: 'notes', type: 'text' },
+      ],
+    },
+    {
+      name: 'comment',
+      label: 'Reacties',
+      fields: [
+        { name: 'doc', type: 'reference', ref: 'doc', required: true },
+        { name: 'body', type: 'text' },
+      ],
+    },
+  ],
+  policies: [
+    { id: 't.doc.team', table: 'doc', actions: ['read'], roles: ['r1'], when: { team: '$user.team' } },
+    {
+      id: 't.doc.level',
+      table: 'doc',
+      actions: ['read'],
+      roles: ['r2'],
+      when: { $or: [{ level: { $gte: 2 } }, { owner: '$user.id' }] },
+      fields: { read: ['title', 'level', 'owner'] },
+    },
+    { id: 't.doc.boss', table: 'doc', actions: ['read', 'update', 'delete'], roles: ['boss'] },
+    { id: 't.doc.secret', table: 'doc', actions: ['read'], effect: 'deny', exceptRoles: ['boss'], when: { secret: true } },
+    { id: 't.doc.parent', table: 'doc', actions: ['read'], roles: ['r3'], when: { parent: { $can: 'read' } } },
+    {
+      id: 't.doc.create',
+      table: 'doc',
+      actions: ['create'],
+      roles: ['r1'],
+      when: { team: '$user.team' },
+      fields: { write: ['title', 'team', 'level', 'notes'] },
+    },
+    {
+      id: 't.doc.update-own',
+      table: 'doc',
+      actions: ['update'],
+      roles: ['r1'],
+      when: { team: '$user.team' },
+      fields: { write: ['title', 'team', 'notes'] },
+    },
+    { id: 't.comment.read', table: 'comment', actions: ['read'], when: { doc: { $can: 'read' } } },
+  ],
+};
+
+/** Deterministische random generator, zodat een mislukte test reproduceerbaar is. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const DOMAIN: Record<string, unknown[]> = {
+  team: ['red', 'blue', 'green', null, '1'],
+  level: [0, 1, 2, 3, null],
+  score: [0, 1.5, 2, -1, null],
+  secret: [true, false, null],
+  state: ['a', 'b', 'c', null],
+  due: ['2026-01-01T10:00:00.000Z', '2026-06-01T10:00:00.000Z', '2027-01-01T00:00:00.000Z', null],
+  owner: ['u1', 'u2', null],
+  title: ['x', 'y', 'z'],
+};
+const EXTRA_OPERANDS: unknown[] = ['1', 1, true, false, 'abc', 2.0, '2026-03-01', '$user.team', '$user.level', '$user.list', '$user.none', '$user.id', '$user.groups'];
+const FIELDS = Object.keys(DOMAIN);
+const OPS = ['$eq', '$ne', '$in', '$nin', '$gt', '$gte', '$lt', '$lte', '$null'];
+
+function setup() {
+  const p = new Platform({ modules: [coreModule, testModule] });
+  const r = p.records;
+  r.create(SYSTEM_SUBJECT, 'user', { id: 'u1', name: 'Een' });
+  r.create(SYSTEM_SUBJECT, 'user', { id: 'u2', name: 'Twee' });
+  return p;
+}
+
+function seedDocs(p: Platform, rand: () => number, n: number): string[] {
+  const pick = <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length)];
+  const ids: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const data: Row = { id: `d${i}` };
+    for (const f of FIELDS) data[f] = pick(DOMAIN[f]);
+    data.parent = ids.length && rand() < 0.6 ? pick(ids) : null;
+    p.records.create(SYSTEM_SUBJECT, 'doc', data);
+    ids.push(data.id);
+  }
+  return ids;
+}
+
+function randomCondition(rand: () => number, depth = 0): Record<string, unknown> {
+  const pick = <T>(xs: T[]): T => xs[Math.floor(rand() * xs.length)];
+  const x = rand();
+  if (depth < 3 && x < 0.15) return { $and: [randomCondition(rand, depth + 1), randomCondition(rand, depth + 1)] };
+  if (depth < 3 && x < 0.3) return { $or: [randomCondition(rand, depth + 1), randomCondition(rand, depth + 1)] };
+  if (depth < 3 && x < 0.38) return { $not: randomCondition(rand, depth + 1) };
+  if (depth < 3 && x < 0.43) return { parent: { $can: 'read' } };
+  const field = pick(FIELDS);
+  const op = pick(OPS);
+  const scalar = () => (rand() < 0.7 ? pick(DOMAIN[field]) : pick(EXTRA_OPERANDS));
+  let value: unknown;
+  if (op === '$null') value = rand() < 0.5;
+  else if (op === '$in' || op === '$nin') value = rand() < 0.25 ? pick(['$user.list', '$user.team', '$user.none']) : Array.from({ length: Math.floor(rand() * 4) }, scalar);
+  else value = scalar();
+  if (op === '$eq' && rand() < 0.3) return { [field]: value };
+  return { [field]: { [op]: value } };
+}
+
+const subjects: Subject[] = [
+  { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red', level: 2, list: ['blue', null, 2] } },
+  { id: 'u2', roles: ['r2'], groups: ['g1'], attrs: { team: ['red', 'blue'], level: '1', list: [] } },
+  { id: 'u1', roles: ['r1', 'r2'], groups: [], attrs: { team: null, level: null, list: [1, 3] } },
+  { id: 'u2', roles: ['r3'], groups: [], attrs: { team: 'green' } },
+  { id: 'u1', roles: ['r3', 'r1'], groups: [], attrs: { team: 'blue', list: ['a', 'b'] } },
+  { id: 'u2', roles: ['boss'], groups: [], attrs: {} },
+  { id: 'u9', roles: [], groups: [], attrs: {} },
+];
+
+test('SQL-filter en JS-evaluatie geven voor willekeurige voorwaarden hetzelfde resultaat', () => {
+  const p = setup();
+  const rand = rng(42);
+  seedDocs(p, rand, 80);
+  const loaded = p.store.all(`SELECT "id" FROM "doc"`).map((r) => p.records.load("doc", String(r.id))!);
+  let checked = 0;
+  for (let i = 0; i < 1500; i++) {
+    const input = randomCondition(rand);
+    const cond: Cond = parseCondition(input, 'doc', p.schema);
+    for (const s of subjects) {
+      const params: SqlValue[] = [];
+      const aliases = { n: 0 };
+      const sql = toSql(cond, 'doc', 't0', p.access.compileEnv(s, 0, aliases), params);
+      const viaSql = new Set(p.store.all(`SELECT t0."id" FROM "doc" t0 WHERE ${sql}`, params).map((r) => String(r.id)));
+      const viaJs = new Set(loaded.filter((row) => evaluate(cond, row, 'doc', p.access.compileEnv(s))).map((r) => String(r.id)));
+      assert.deepEqual(
+        [...viaSql].sort(),
+        [...viaJs].sort(),
+        `Verschil voor ${JSON.stringify(input)} en subject ${JSON.stringify(s)}\nSQL: ${sql}\nparams: ${JSON.stringify(params)}`,
+      );
+      checked++;
+    }
+  }
+  assert.ok(checked > 10000);
+});
+
+test('Lijsten bevatten precies de records die per stuk leesbaar zijn (inclusief deny en $can)', () => {
+  const p = setup();
+  seedDocs(p, rng(7), 60);
+  for (let i = 0; i < 40; i++) p.records.create(SYSTEM_SUBJECT, 'comment', { doc: `d${i}`, body: `reactie ${i}` });
+  for (const s of subjects) {
+    for (const table of ['doc', 'comment']) {
+      const listed = p.records.list(s, table, { limit: 200 }).rows.map((r) => String(r.id)).sort();
+      const all = p.store.all(`SELECT "id" FROM "${table}"`).map((r) => String(r.id));
+      const readable = all.filter((id) => p.access.canId(s, table, 'read', id)).sort();
+      assert.deepEqual(listed, readable, `tabel ${table}, subject ${JSON.stringify(s.roles)}`);
+    }
+  }
+});
+
+test('Een deny-regel wint van allow, behalve voor uitgezonderde rollen', () => {
+  const p = setup();
+  p.records.create(SYSTEM_SUBJECT, 'doc', { id: 's1', title: 'geheim', team: 'red', secret: true });
+  const r1: Subject = { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red' } };
+  const boss: Subject = { id: 'u2', roles: ['boss'], groups: [], attrs: {} };
+  assert.equal(p.access.canId(r1, 'doc', 'read', 's1'), false);
+  assert.equal(p.access.canId(boss, 'doc', 'read', 's1'), true);
+  const e = p.access.explain(r1, 'doc', 'read', p.records.load('doc', 's1')!);
+  assert.equal(e.allowed, false);
+  assert.match(e.reason, /t\.doc\.secret/);
+});
+
+test('Veldrechten: vereniging per record, filteren alleen op velden die overal zichtbaar zijn', () => {
+  const p = setup();
+  p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'a', title: 'A', team: 'red', level: 0, notes: 'interne notitie' });
+  p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'b', title: 'B', team: 'blue', level: 3, notes: 'andere notitie' });
+  const both: Subject = { id: 'u1', roles: ['r1', 'r2'], groups: [], attrs: { team: 'red' } };
+  const a = p.records.get(both, 'doc', 'a');
+  const b = p.records.get(both, 'doc', 'b');
+  assert.equal(a.notes, 'interne notitie', 'via t.doc.team alle velden');
+  assert.equal(b.notes, undefined, 'alleen via t.doc.level: beperkte velden');
+  assert.deepEqual(Object.keys(b).filter((k) => !k.startsWith('_')).sort(), ['id', 'level', 'owner', 'title']);
+  assert.throws(() => p.records.list(both, 'doc', { filter: { team: 'blue' } }), /niet filteren op 'team'/);
+  assert.equal(p.records.list(both, 'doc', { filter: { level: { $gte: 3 } } }).total, 1);
+});
+
+test('Aanmaken en wijzigen: create-regel, schrijfbare velden en check na wijziging', () => {
+  const p = setup();
+  const r1: Subject = { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red' } };
+  const doc = p.records.create(r1, 'doc', { title: 'Nieuw', team: 'red', level: 1 });
+  assert.equal(doc.title, 'Nieuw');
+  assert.throws(() => p.records.create(r1, 'doc', { title: 'X', team: 'blue' }), /geen recht om dit record aan te maken/);
+  assert.throws(() => p.records.create(r1, 'doc', { title: 'X', team: 'red', score: 3 }), /niet invullen: score/);
+  assert.throws(() => p.records.create(r1, 'doc', { title: 'X', team: 'red', created_by: 'u2' }), /door het systeem beheerd/);
+  assert.throws(() => p.records.update(r1, 'doc', doc.id, { level: 5 }), /niet wijzigen: level/);
+  assert.throws(() => p.records.update(r1, 'doc', doc.id, { team: 'blue' }), /buiten je bevoegdheid/);
+  const updated = p.records.update(r1, 'doc', doc.id, { title: 'Aangepast', level: 1 });
+  assert.equal(updated.title, 'Aangepast');
+  const tl = p.records.timeline(r1, 'doc', doc.id);
+  assert.deepEqual(tl.map((e) => e.kind), ['created', 'updated']);
+  assert.deepEqual(Object.keys(tl[1].data.changes as object), ['title']);
+});
+
+test('Niet-leesbare records bestaan niet voor de gebruiker (404), ook niet via verwijzingen', () => {
+  const p = setup();
+  p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'blue1', title: 'Blauw', team: 'blue' });
+  const r1: Subject = { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red' } };
+  assert.throws(() => p.records.get(r1, 'doc', 'blue1'), (e: any) => e.status === 404);
+  assert.throws(() => p.records.update(r1, 'doc', 'blue1', { title: 'x' }), (e: any) => e.status === 404);
+  assert.throws(() => p.records.timeline(r1, 'doc', 'blue1'), (e: any) => e.status === 404);
+  assert.throws(() => p.records.get(r1, 'doc', 'bestaat-niet'), (e: any) => e.status === 404);
+});
+
+test('Uitleg schermt waarden af van velden die de vrager niet mag zien', () => {
+  const p = setup();
+  p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'c', title: 'C', team: 'blue', level: 3 });
+  const r2: Subject = { id: 'u2', roles: ['r2'], groups: [], attrs: {} };
+  const row = p.records.load('doc', 'c')!;
+  const e = p.access.explain(r2, 'doc', 'read', row, { hidden: new Set(['team', 'secret']), onlyOwn: true });
+  assert.equal(e.allowed, true);
+  assert.ok(e.policies.every((x) => x.roleMatch || x.roles.length === 0));
+  const text = JSON.stringify(e.policies.flatMap((x) => x.trace));
+  assert.ok(!text.includes('"blue"'), 'waarde van team mag niet in de uitleg staan');
+  assert.ok(text.includes('level (3)'));
+});
+
+test('Beleid wordt bij het laden gevalideerd', () => {
+  const bad = (policy: object) => () =>
+    new Platform({ modules: [coreModule, { ...testModule, name: 'bad', tables: [], policies: [policy as any] }, { ...testModule, policies: [] }] });
+  assert.throws(bad({ id: 'x', table: 'doc', actions: ['read'], when: { nope: 1 } }), /Onbekend veld 'nope'/);
+  assert.throws(bad({ id: 'x', table: 'doc', actions: ['read'], when: { level: { $regex: 'a' } } }), /Onbekende operator/);
+  assert.throws(bad({ id: 'x', table: 'doc', actions: ['read'], when: { title: { $can: 'read' } } }), /alleen op referentievelden/);
+  assert.throws(bad({ id: 'x', table: 'doc', actions: ['fly'] }), /actions/);
+  assert.throws(bad({ id: 'x', table: 'nope', actions: ['read'] }), /onbekende tabel/);
+  assert.throws(bad({ id: 'x', table: 'doc', actions: ['read'], effect: 'deny', fields: { read: ['title'] } }), /veldregels/);
+  assert.throws(bad({ id: 'x', table: 'doc', actions: ['read'], fields: { read: ['bestaat_niet'] } }), /onbekend veld/);
+});
+
+test('Systeemvelden en geheime velden zijn nooit via de API te lezen of te schrijven', () => {
+  const p = setup();
+  const anne = { id: 'admin', roles: ['admin'], groups: [], attrs: {} } as Subject;
+  p.issueToken('u1');
+  const u = p.records.get(anne, 'user', 'u1');
+  assert.equal(u.api_token_hash, undefined);
+  assert.throws(() => p.records.update(anne, 'user', 'u1', { api_token_hash: 'x' }), /door het systeem beheerd/);
+  assert.throws(() => p.records.list(anne, 'user', { filter: { api_token_hash: 'x' } }), /niet worden gefilterd/);
+});

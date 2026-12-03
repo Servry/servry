@@ -1,0 +1,212 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
+{{- if ne (int .Values.replicaCount) 1 }}
+{{- fail "Servry draait nu op SQLite en ondersteunt precies één replica (replicaCount: 1). Meer replica's komen met PostgreSQL (CloudNativePG)." }}
+{{- end }}
+{{- if and .Values.events.enabled (not .Values.events.sink) }}
+{{- fail "events.enabled vraagt om events.sink (de URL van de broker of de Strimzi Kafka Bridge)." }}
+{{- end }}
+{{- if not (has .Values.events.kind (list "http" "kafka-bridge")) }}
+{{- fail "events.kind moet 'http' of 'kafka-bridge' zijn." }}
+{{- end }}
+{{- if not (has .Values.otel.protocol (list "http/protobuf" "http/json")) }}
+{{- fail "otel.protocol moet 'http/protobuf' of 'http/json' zijn (OTLP via gRPC wordt niet ondersteund; gebruik poort 4318 van de Collector)." }}
+{{- end }}
+{{- if not (has .Values.logs.format (list "json" "text")) }}
+{{- fail "logs.format moet 'json' of 'text' zijn." }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "servry.fullname" . }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Eén schrijver op het SQLite-volume: eerst de oude pod stoppen, dan de nieuwe starten.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "servry.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "servry.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- if or .Values.metrics.podAnnotations .Values.podAnnotations }}
+      annotations:
+        {{- if .Values.metrics.podAnnotations }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.service.opsPort | quote }}
+        prometheus.io/path: /metrics
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Servry praat niet met de Kubernetes-API: geen token in de pod, geen service-omgevingsvariabelen.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: servry
+          image: {{ include "servry.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 4310
+              protocol: TCP
+            - name: ops
+              containerPort: {{ .Values.service.opsPort }}
+              protocol: TCP
+          env:
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "4310"
+            - name: SERVRY_OPS_HOST
+              value: "0.0.0.0"
+            - name: SERVRY_OPS_PORT
+              value: {{ .Values.service.opsPort | quote }}
+            - name: SERVRY_DB
+              value: /data/servry.db
+            - name: SERVRY_LOG_FORMAT
+              value: {{ .Values.logs.format | quote }}
+            - name: SERVRY_LOG_LEVEL
+              value: {{ .Values.logs.level | quote }}
+            # Kubernetes-resource-attributen voor OpenTelemetry (semantische conventies k8s.*).
+            - name: K8S_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: K8S_NAMESPACE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: OTEL_SERVICE_NAME
+              value: {{ default (include "servry.fullname" .) .Values.otel.serviceName | quote }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "k8s.namespace.name=$(K8S_NAMESPACE_NAME),k8s.pod.name=$(K8S_POD_NAME),k8s.node.name=$(K8S_NODE_NAME),k8s.deployment.name={{ include "servry.fullname" . }},service.namespace={{ .Release.Namespace }}{{ range $k, $v := .Values.otel.resourceAttributes }},{{ $k }}={{ $v | toString | urlquery | replace "+" "%20" }}{{ end }}"
+            {{- if .Values.otel.endpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: {{ .Values.otel.protocol | quote }}
+            - name: OTEL_TRACES_EXPORTER
+              value: {{ ternary "otlp" "none" .Values.otel.traces | quote }}
+            - name: OTEL_METRICS_EXPORTER
+              value: {{ ternary "otlp" "none" .Values.otel.metrics | quote }}
+            - name: OTEL_LOGS_EXPORTER
+              value: {{ ternary "otlp" "none" .Values.otel.logs | quote }}
+            - name: OTEL_TRACES_SAMPLER
+              value: {{ .Values.otel.sampler | quote }}
+            {{- if .Values.otel.samplerArg }}
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ .Values.otel.samplerArg | quote }}
+            {{- end }}
+            {{- if .Values.otel.headersSecret.name }}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.otel.headersSecret.name }}
+                  key: {{ .Values.otel.headersSecret.key }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.servry.dev }}
+            - name: SERVRY_DEV
+              value: "1"
+            {{- end }}
+            {{- if .Values.servry.seed }}
+            - name: SERVRY_SEED
+              value: "1"
+            {{- end }}
+            {{- if .Values.events.enabled }}
+            - name: SERVRY_EVENTS_SINK
+              value: {{ .Values.events.sink | quote }}
+            - name: SERVRY_EVENTS_KIND
+              value: {{ .Values.events.kind | quote }}
+            - name: SERVRY_EVENTS_TOPIC
+              value: {{ .Values.events.topic | quote }}
+            - name: SERVRY_EVENTS_SOURCE
+              value: {{ default (printf "urn:servry:%s.%s" .Release.Name .Release.Namespace) .Values.events.source | quote }}
+            {{- if .Values.events.tokenSecret.name }}
+            - name: SERVRY_EVENTS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.events.tokenSecret.name }}
+                  key: {{ .Values.events.tokenSecret.key }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.servry.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if .Values.servry.crmSecretName }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.servry.crmSecretName }}
+          {{- end }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: ops
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: ops
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: ops
+            periodSeconds: 5
+          lifecycle:
+            # Geef de load balancer tijd om de pod uit de endpoints te halen voordat de server stopt.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "servry.claimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

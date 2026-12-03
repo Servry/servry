@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Het platform laadt modules: elke module levert tabellen, beleid, hooks, routes en voorbeelddata.
+// Zo kan elk deelproject (Case Management, ITSM, HR, ...) een losse repository en release worden.
+
+import { createHash, randomBytes } from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { FieldDef, Row, TableDef } from './schema.ts';
+import { SchemaRegistry } from './schema.ts';
+import { Store } from './db.ts';
+import type { PolicyInput } from './access/policy.ts';
+import type { Subject } from './access/compile.ts';
+import { AccessEngine } from './access/engine.ts';
+import { RecordService } from './records.ts';
+import { MetricsRegistry, processMetrics, type MetricFamily } from './metrics.ts';
+import { EventBus, type EventsOptions } from './events.ts';
+
+export interface HookContext {
+  table: string;
+  subject: Subject;
+  platform: Platform;
+  now: Date;
+  /** Het record dat wordt opgeslagen; een before-hook mag het aanpassen. */
+  row: Row;
+  /** Bij wijzigen en verwijderen: het record zoals het was. */
+  prev?: Row;
+  /** Velden die de aanroeper zelf heeft ingevuld of gewijzigd. */
+  changed: Set<string>;
+}
+
+export type Hook = (ctx: HookContext) => void;
+
+export interface TableHooks {
+  beforeCreate?: Hook;
+  afterCreate?: Hook;
+  beforeUpdate?: Hook;
+  afterUpdate?: Hook;
+  beforeDelete?: Hook;
+  afterDelete?: Hook;
+}
+
+/** Vult de gebruiker aan met afgeleide eigenschappen en rollen (bijv. account_ids, customer_admin). */
+export type SubjectEnricher = (subject: Subject, platform: Platform) => void;
+
+export interface RouteContext {
+  req: IncomingMessage;
+  res: ServerResponse;
+  url: URL;
+  params: Record<string, string>;
+  query: URLSearchParams;
+  body: unknown;
+  /** null bij routes met auth: 'none' en geen geldige inlog. */
+  subject: Subject | null;
+  platform: Platform;
+}
+
+export interface Route {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+  /** Standaard 'user': een ingelogde gebruiker is verplicht. */
+  auth?: 'user' | 'none';
+  handler: (ctx: RouteContext) => unknown;
+}
+
+export interface ServryModule {
+  name: string;
+  label: string;
+  version: string;
+  description?: string;
+  dependsOn?: string[];
+  tables?: TableDef[];
+  /** Velden toevoegen aan tabellen van andere modules. */
+  extend?: Record<string, FieldDef[]>;
+  policies?: PolicyInput[];
+  hooks?: Record<string, TableHooks>;
+  subjectEnrichers?: SubjectEnricher[];
+  routes?: Route[];
+  /** Voorbeelddata voor demo en ontwikkeling. */
+  seed?: (platform: Platform) => void;
+  onReady?: (platform: Platform) => void;
+  /** Eigen Prometheus-metrics van de module; draait bij elke scrape van /metrics. */
+  metrics?: (platform: Platform) => MetricFamily[];
+}
+
+export interface PlatformOptions {
+  /** Pad naar het databasebestand, of ':memory:'. */
+  db?: string;
+  modules: ServryModule[];
+  clock?: () => Date;
+  /** Gebeurtenissen (CloudEvents) via de outbox; standaard uit. */
+  events?: EventsOptions;
+}
+
+export function sha256(s: string): string {
+  return createHash('sha256').update(s).digest('hex');
+}
+
+function sortModules(modules: ServryModule[]): ServryModule[] {
+  const byName = new Map(modules.map((m) => [m.name, m]));
+  const out: ServryModule[] = [];
+  const state = new Map<string, 'busy' | 'done'>();
+  const visit = (m: ServryModule, path: string[]) => {
+    if (state.get(m.name) === 'done') return;
+    if (state.get(m.name) === 'busy') throw new Error(`Cirkelafhankelijkheid tussen modules: ${[...path, m.name].join(' → ')}`);
+    state.set(m.name, 'busy');
+    for (const dep of m.dependsOn ?? []) {
+      const d = byName.get(dep);
+      if (!d) throw new Error(`Module '${m.name}' heeft module '${dep}' nodig`);
+      visit(d, [...path, m.name]);
+    }
+    state.set(m.name, 'done');
+    out.push(m);
+  };
+  for (const m of modules) visit(m, []);
+  return out;
+}
+
+export class Platform {
+  readonly schema = new SchemaRegistry();
+  readonly store: Store;
+  readonly access: AccessEngine;
+  readonly records: RecordService;
+  readonly modules: ServryModule[];
+  readonly metrics = new MetricsRegistry();
+  readonly events: EventBus;
+  private clock: () => Date;
+  private hooks = new Map<string, TableHooks[]>();
+  private enrichers: SubjectEnricher[] = [];
+
+  constructor(opts: PlatformOptions) {
+    this.store = new Store(opts.db ?? ':memory:');
+    this.events = new EventBus(this, opts.events);
+    this.clock = opts.clock ?? (() => new Date());
+    this.modules = sortModules(opts.modules);
+    if (!this.modules.some((m) => m.name === 'core')) throw new Error("De module 'core' is verplicht");
+    this.records = new RecordService(this);
+    this.access = new AccessEngine(this.schema, (t, id) => this.records.load(t, id));
+
+    for (const m of this.modules) for (const t of m.tables ?? []) this.schema.define(t, m.name);
+    for (const m of this.modules) for (const [t, fields] of Object.entries(m.extend ?? {})) this.schema.extend(t, fields);
+    this.schema.validateReferences();
+    for (const m of this.modules) {
+      for (const p of m.policies ?? []) this.access.add(p, m.name);
+      for (const [t, h] of Object.entries(m.hooks ?? {})) {
+        if (!this.schema.has(t)) throw new Error(`Module '${m.name}' heeft hooks voor onbekende tabel '${t}'`);
+        this.hooks.set(t, [...(this.hooks.get(t) ?? []), h]);
+      }
+      this.enrichers.push(...(m.subjectEnrichers ?? []));
+    }
+    this.store.migrate(this.schema, this.access.referencedFields());
+    this.events.migrate();
+    this.registerMetrics();
+    this.ensureSystemUser();
+    for (const m of this.modules) m.onReady?.(this);
+  }
+
+  now(): Date {
+    return this.clock();
+  }
+
+  private registerMetrics(): void {
+    this.metrics.addCollector(processMetrics);
+    this.metrics.addCollector(() => [
+      {
+        name: 'servry_module_info',
+        help: 'Geladen modules en hun versie',
+        type: 'gauge',
+        samples: this.modules.map((m) => ({ labels: { module: m.name, version: m.version }, value: 1 })),
+      },
+      ...this.events.metrics(),
+    ]);
+    for (const m of this.modules) {
+      const collect = m.metrics;
+      if (collect) this.metrics.addCollector(() => collect(this));
+    }
+  }
+
+  /** Voor tests: zet de klok. */
+  setClock(clock: () => Date): void {
+    this.clock = clock;
+  }
+
+  hooksFor(table: string): TableHooks[] {
+    return this.hooks.get(table) ?? [];
+  }
+
+  private ensureSystemUser(): void {
+    if (this.store.get(`SELECT 1 AS x FROM "user" WHERE "id" = 'system'`)) return;
+    const now = this.now().toISOString();
+    this.store.run(
+      `INSERT INTO "user" ("id", "name", "kind", "roles", "active", "created_at", "updated_at") VALUES ('system', 'Systeem', 'system', '[]', 0, ?, ?)`,
+      [now, now],
+    );
+  }
+
+  isEmpty(): boolean {
+    return !this.store.get(`SELECT 1 AS x FROM "user" WHERE "id" <> 'system' LIMIT 1`);
+  }
+
+  seed(): void {
+    // Voorbeelddata hoort niet als gebeurtenis bij afnemers terecht te komen.
+    this.events.withoutEvents(() =>
+      this.store.transaction(() => {
+        for (const m of this.modules) m.seed?.(this);
+      }),
+    );
+  }
+
+  addTimeline(table: string, recordId: string, kind: string, actor: string | null, data: unknown, at?: string): void {
+    this.store.run(
+      `INSERT INTO "_timeline" ("table_name", "record_id", "kind", "actor", "at", "data") VALUES (?, ?, ?, ?, ?, ?)`,
+      [table, recordId, kind, actor, at ?? this.now().toISOString(), JSON.stringify(data ?? {})],
+    );
+  }
+
+  /** Bouwt de gebruiker (Subject) op: rollen, soort gebruiker als rol, en aanvullingen van modules. */
+  subjectFor(userId: string): Subject | null {
+    const user = this.records.load('user', userId);
+    if (!user || !user.active) return null;
+    const roles = new Set<string>(Array.isArray(user.roles) ? user.roles.map(String) : []);
+    if (user.kind) roles.add(String(user.kind));
+    const subject: Subject = {
+      id: String(user.id),
+      name: user.name ?? undefined,
+      roles: [...roles],
+      groups: [],
+      attrs: { kind: user.kind, email: user.email },
+    };
+    for (const e of this.enrichers) e(subject, this);
+    subject.roles = [...new Set(subject.roles)];
+    subject.groups = [...new Set(subject.groups)];
+    return subject;
+  }
+
+  subjectForToken(token: string): Subject | null {
+    if (!token) return null;
+    const row = this.store.get(`SELECT "id" FROM "user" WHERE "api_token_hash" = ?`, [sha256(token)]);
+    return row ? this.subjectFor(String(row.id)) : null;
+  }
+
+  /** Maakt een nieuw API-token voor een gebruiker. Alleen de hash wordt opgeslagen. */
+  issueToken(userId: string): string {
+    const token = `servry_${randomBytes(24).toString('base64url')}`;
+    this.store.run(`UPDATE "user" SET "api_token_hash" = ? WHERE "id" = ?`, [sha256(token), userId]);
+    this.addTimeline('user', userId, 'token_issued', 'system', {});
+    return token;
+  }
+}

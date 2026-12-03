@@ -1,0 +1,40 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
+{{- if .Values.metrics.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "servry.fullname" . }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    {{- with .Values.metrics.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: servry
+      rules:
+        - alert: ServryEventsAchterstand
+          expr: servry_outbox_oldest_pending_age_seconds{namespace="{{ .Release.Namespace }}"} > 300
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Gebeurtenissen van Servry worden al meer dan 5 minuten niet afgeleverd
+            description: Controleer of de afnemer (broker of Kafka Bridge) bereikbaar is. Er gaat niets verloren; de gebeurtenissen wachten in de outbox.
+        - alert: ServryEventsOpgegeven
+          expr: increase(servry_events_dead_total{namespace="{{ .Release.Namespace }}"}[15m]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: Servry heeft gebeurtenissen opgegeven na herhaalde mislukte aflevering
+            description: Zie de tabel _outbox (status dead, kolom last_error).
+        - alert: ServryServerfouten
+          expr: |
+            sum(rate(servry_http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
+              / sum(rate(servry_http_requests_total{namespace="{{ .Release.Namespace }}"}[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Meer dan 5% van de verzoeken aan Servry geeft een serverfout
+{{- end }}

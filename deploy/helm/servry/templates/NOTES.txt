@@ -1,0 +1,25 @@
+Servry — service you own.
+
+Web-UI en API:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "servry.fullname" . }} 4310:{{ .Values.service.port }}
+  open http://127.0.0.1:4310
+
+Beheerpoort (alleen binnen het cluster): /healthz, /readyz en /metrics op poort {{ .Values.service.opsPort }}.
+Logregels: {{ .Values.logs.format }} op stdout/stderr.
+{{- if .Values.otel.endpoint }}
+
+OpenTelemetry (OTLP, {{ .Values.otel.protocol }}) naar {{ .Values.otel.endpoint }}:
+  traces {{ ternary "aan" "uit" .Values.otel.traces }}, metrics {{ ternary "aan" "uit" .Values.otel.metrics }}, logs {{ ternary "aan" "uit" .Values.otel.logs }}.
+{{- end }}
+{{- if .Values.events.enabled }}
+
+Gebeurtenissen (CloudEvents) gaan via {{ .Values.events.kind }} naar {{ .Values.events.sink }}.
+{{- end }}
+{{- if .Values.servry.dev }}
+
+LET OP: ontwikkelmodus staat aan. Iedereen met toegang kan zich als elke gebruiker voordoen. Niet voor productie.
+{{- else }}
+
+Eerste beheerder aanmaken (toont eenmalig een API-token):
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "servry.fullname" . }} -- node apps/server/src/cli.ts create-admin --name "Beheerder" --email beheer@example.org
+{{- end }}

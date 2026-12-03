@@ -1,0 +1,22 @@
+## Taak
+
+<!-- Bijv. T02, met link naar het taakbestand in taken/ -->
+
+## Wat en waarom
+
+## Hoe getest
+
+- [ ] `npm test` is groen
+- [ ] Nieuwe code heeft eigen tests
+- [ ] Integratietests gedraaid (welke database en versie?):
+
+## Controle op de afspraken uit AGENTS.md
+
+- [ ] Geen npm-afhankelijkheden
+- [ ] Alle toegang tot records via `RecordService` en het rechtenmodel
+- [ ] SQL alleen met parameters
+- [ ] Geen geheimen in code, configuratie of logs
+- [ ] Documentatie bijgewerkt waar de taak dat vraagt
+- [ ] Taakbestand op `status: review`
+
+## Open vragen

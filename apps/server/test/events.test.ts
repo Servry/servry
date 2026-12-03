@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer as createHttp, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import {
+  EventDispatcher,
+  SYSTEM_SUBJECT,
+  backoffMs,
+  httpSink,
+  kafkaBridgeSink,
+  readCloudEvent,
+  sinkFromEnv,
+} from '@servry/core';
+import type { CloudEvent, EventSink, Platform, SendResult } from '@servry/core';
+import { createPlatform } from '../src/app.ts';
+
+const START = new Date('2026-11-30T10:00:00Z').getTime();
+
+function setup() {
+  let now = START;
+  const p = createPlatform({ clock: () => new Date(now), events: { enabled: true, source: 'urn:servry:test' } });
+  p.seed();
+  return { p, advance: (ms: number) => (now += ms) };
+}
+
+function outbox(p: Platform): Array<{ type: string; status: string; attempts: number; event: CloudEvent }> {
+  return p.store
+    .all(`SELECT "type", "status", "attempts", "payload" FROM "_outbox" ORDER BY "seq"`)
+    .map((r) => ({ type: String(r.type), status: String(r.status), attempts: Number(r.attempts), event: JSON.parse(String(r.payload)) }));
+}
+
+/** Afnemer in het geheugen die je kunt laten falen. */
+function memorySink(plan: (events: CloudEvent[]) => SendResult = (e) => ({ delivered: e.length })) {
+  const received: CloudEvent[] = [];
+  let calls = 0;
+  const sink: EventSink & { received: CloudEvent[]; calls: () => number; plan: typeof plan } = {
+    kind: 'test',
+    target: 'geheugen',
+    received,
+    calls: () => calls,
+    plan,
+    async send(events) {
+      calls++;
+      const r = sink.plan(events);
+      received.push(...events.slice(0, r.delivered));
+      return r;
+    },
+  };
+  return sink;
+}
+
+async function listen(t: { after: (fn: () => void) => void }, server: Server): Promise<string> {
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+function readAll(req: IncomingMessage): Promise<string> {
+  return new Promise((ok) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => ok(body));
+  });
+}
+
+test('Wijzigingen komen als CloudEvent in de outbox, in dezelfde transactie, zonder geheime velden', () => {
+  const { p } = setup();
+  assert.equal(p.events.stats().pending, 0, 'voorbeelddata maakt geen gebeurtenissen');
+
+  const fatima = p.subjectFor('u-fatima')!;
+  const created = p.records.create(fatima, 'case', { subject: 'Printer kapot', account: 'a-zorg', contact: 'c-eva' });
+  let events = outbox(p);
+  assert.equal(events.length, 1);
+  const e = events[0].event;
+  assert.equal(e.specversion, '1.0');
+  assert.equal(e.type, 'io.servry.case.created');
+  assert.equal(e.source, 'urn:servry:test');
+  assert.equal(e.subject, `case/${created.id}`);
+  assert.equal(e.datacontenttype, 'application/json');
+  assert.equal(e.time, '2026-11-30T10:00:00.000Z');
+  assert.match(e.id, /^[0-9a-f-]{36}$/);
+  const data = e.data as { actor: string; record: Record<string, unknown> };
+  assert.equal(data.actor, 'u-fatima');
+  assert.equal(data.record.number, created.number);
+  assert.equal(data.record.sla_policy, 'sla-goud', 'ook velden die hooks invullen gaan mee');
+
+  p.records.update(fatima, 'case', String(created.id), { status: 'in_progress' });
+  events = outbox(p);
+  assert.deepEqual(events.map((x) => x.type), ['io.servry.case.created', 'io.servry.case.updated', 'io.servry.case.status_changed']);
+  const changes = (events[1].event.data as { changes: Record<string, { from: unknown; to: unknown }> }).changes;
+  assert.deepEqual(changes.status, { from: 'new', to: 'in_progress' });
+  assert.deepEqual((events[2].event.data as { from: string; to: string }).to, 'in_progress');
+
+  // Een mislukte wijziging (oplossen zonder oplossing) laat geen gebeurtenis achter.
+  assert.throws(() => p.records.update(fatima, 'case', String(created.id), { status: 'resolved' }), /Vul eerst de oplossing in/);
+  assert.equal(outbox(p).length, 3);
+
+  // Geheime velden (token-hashes) gaan nooit mee.
+  p.records.create(SYSTEM_SUBJECT, 'user', { name: 'Nieuwe collega', email: 'nieuw@voorbeeld.test', kind: 'staff', roles: ['agent'], active: true });
+  const userEvent = outbox(p).at(-1)!.event;
+  assert.equal(userEvent.type, 'io.servry.user.created');
+  assert.ok(!('api_token_hash' in (userEvent.data as { record: object }).record));
+
+  // Zonder 'enabled' wordt er niets vastgelegd.
+  const off = createPlatform({ clock: () => new Date(START) });
+  off.seed();
+  off.records.create(off.subjectFor('u-fatima')!, 'case', { subject: 'Geen events', account: 'a-zorg', contact: 'c-eva' });
+  assert.equal(off.events.stats().pending, 0);
+});
+
+test('Dispatcher: op volgorde, opnieuw proberen met wachttijd, deels afgeleverd, en opgeven na te veel pogingen', async () => {
+  const { p, advance } = setup();
+  const fatima = p.subjectFor('u-fatima')!;
+  for (const subject of ['Eén', 'Twee', 'Drie']) p.records.create(fatima, 'case', { subject, account: 'a-zorg', contact: 'c-eva' });
+
+  const sink = memorySink(() => ({ delivered: 0, error: 'HTTP 503' }));
+  const d = new EventDispatcher(p, sink, { maxAttempts: 3 });
+  assert.deepEqual(await d.flush(), { delivered: 0, failed: 1, dead: 0 });
+  assert.equal(outbox(p)[0].attempts, 1);
+  assert.equal(p.store.get(`SELECT "last_error" FROM "_outbox" ORDER BY "seq" LIMIT 1`)!.last_error, 'HTTP 503');
+
+  // Nog niet aan de beurt: de afnemer wordt niet opnieuw aangeroepen.
+  await d.flush();
+  assert.equal(sink.calls(), 1);
+
+  // Na de wachttijd: eerst maar één afgeleverd, daarna de rest.
+  advance(backoffMs(1));
+  sink.plan = () => ({ delivered: 1, error: 'Kafka-fout' });
+  assert.deepEqual(await d.flush(), { delivered: 1, failed: 1, dead: 0 });
+  advance(backoffMs(1));
+  sink.plan = (e) => ({ delivered: e.length });
+  assert.deepEqual(await d.flush(), { delivered: 2, failed: 0, dead: 0 });
+  assert.deepEqual(
+    sink.received.map((e) => (e.data as { record: { subject: string } }).record.subject),
+    ['Eén', 'Twee', 'Drie'],
+    'op volgorde afgeleverd',
+  );
+  assert.equal(p.events.stats().pending, 0);
+
+  // Een gebeurtenis die blijft falen wordt na maxAttempts opgegeven; de volgende gaat gewoon door.
+  p.records.create(fatima, 'case', { subject: 'Gifpil', account: 'a-zorg', contact: 'c-eva' });
+  p.records.create(fatima, 'case', { subject: 'Daarna', account: 'a-zorg', contact: 'c-eva' });
+  sink.plan = (e) => ((e[0].data as { record: { subject: string } }).record.subject === 'Gifpil' ? { delivered: 0, error: 'Ongeldig' } : { delivered: e.length });
+  await d.flush();
+  advance(backoffMs(1));
+  await d.flush();
+  advance(backoffMs(2));
+  assert.deepEqual(await d.flush(), { delivered: 1, failed: 0, dead: 1 });
+  assert.equal(p.events.stats().dead, 1);
+  assert.equal(sink.received.at(-1) && (sink.received.at(-1)!.data as { record: { subject: string } }).record.subject, 'Daarna');
+
+  const text = p.metrics.render();
+  assert.match(text, /^servry_events_delivered_total\{sink="test"\} 4$/m);
+  assert.match(text, /^servry_events_dead_total\{sink="test"\} 1$/m);
+  assert.match(text, /^servry_outbox_events\{status="dead"\} 1$/m);
+  assert.match(text, /^servry_outbox_oldest_pending_age_seconds 0$/m);
+});
+
+test('De wachttijd verdubbelt per poging tot hooguit vijf minuten', () => {
+  assert.deepEqual([1, 2, 3, 4].map(backoffMs), [1000, 2000, 4000, 8000]);
+  assert.equal(backoffMs(30), 300_000);
+});
+
+test('HTTP-afnemer: CloudEvents in structured mode, met token, en stopt bij de eerste fout', async (t) => {
+  const seen: Array<{ type: string; auth: string; body: CloudEvent }> = [];
+  const url = await listen(
+    t,
+    createHttp(async (req, res) => {
+      const body = JSON.parse(await readAll(req)) as CloudEvent;
+      seen.push({ type: String(req.headers['content-type']), auth: String(req.headers.authorization), body });
+      res.writeHead(seen.length === 2 ? 500 : 202).end();
+    }),
+  );
+  const event = (n: number): CloudEvent => ({ specversion: '1.0', id: `e${n}`, source: 'urn:servry:test', type: 'io.servry.case.created', data: { n } });
+  const sink = httpSink(`${url}/broker`, { token: 'geheim' });
+  assert.deepEqual(await sink.send([event(1), event(2), event(3)]), { delivered: 1, error: 'HTTP 500' });
+  assert.equal(seen.length, 2, 'na de fout niets meer versturen');
+  assert.equal(seen[0].type, 'application/cloudevents+json; charset=utf-8');
+  assert.equal(seen[0].auth, 'Bearer geheim');
+  assert.deepEqual(seen[0].body, event(1));
+  assert.throws(() => httpSink('ftp://elders'), /http- of https-URL/);
+});
+
+test('Strimzi Kafka Bridge-afnemer: sleutel per record, CloudEvents-header, foutcodes per bericht', async (t) => {
+  let request: { path: string; type: string; body: { records: Array<{ key: string; value: CloudEvent; headers: Array<{ key: string; value: string }> }> } } | null = null;
+  const url = await listen(
+    t,
+    createHttp(async (req, res) => {
+      request = { path: String(req.url), type: String(req.headers['content-type']), body: JSON.parse(await readAll(req)) };
+      res.writeHead(200, { 'content-type': 'application/vnd.kafka.v2+json' });
+      res.end(JSON.stringify({ offsets: [{ partition: 0, offset: 41 }, { error_code: 40401, message: 'Topic bestaat niet' }] }));
+    }),
+  );
+  const events: CloudEvent[] = [
+    { specversion: '1.0', id: 'a', source: 's', type: 'io.servry.case.created', subject: 'case/1' },
+    { specversion: '1.0', id: 'b', source: 's', type: 'io.servry.case.updated', subject: 'case/1' },
+  ];
+  const sink = kafkaBridgeSink(`${url}/`, 'servry.events');
+  assert.deepEqual(await sink.send(events), { delivered: 1, error: 'Kafka-fout 40401: Topic bestaat niet' });
+  assert.equal(request!.path, '/topics/servry.events');
+  assert.equal(request!.type, 'application/vnd.kafka.json.v2+json');
+  const record = request!.body.records[0];
+  assert.equal(record.key, 'case/1', 'zelfde record → zelfde partitie → op volgorde');
+  assert.deepEqual(record.value, events[0]);
+  assert.equal(Buffer.from(record.headers[0].value, 'base64').toString(), 'application/cloudevents+json; charset=UTF-8');
+  assert.throws(() => kafkaBridgeSink(url, 'ongeldig topic!'), /Ongeldige Kafka-topicnaam/);
+});
+
+test('Afnemer uit omgevingsvariabelen', () => {
+  assert.equal(sinkFromEnv({}), null);
+  assert.equal(sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://broker-ingress.knative-eventing.svc.cluster.local/ns/default' })!.kind, 'http');
+  const kafka = sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://bridge:8080', SERVRY_EVENTS_KIND: 'kafka-bridge' })!;
+  assert.equal(kafka.target, 'http://bridge:8080/topics/servry.events');
+  assert.throws(() => sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://x', SERVRY_EVENTS_KIND: 'nats' }), /kies http of kafka-bridge/);
+});
+
+test('Ontvangen: structured en binary mode van CloudEvents, gewone JSON blijft gewone JSON', () => {
+  const req = (headers: Record<string, string>) => ({ headers }) as unknown as IncomingMessage;
+  const structured = readCloudEvent(req({ 'content-type': 'application/cloudevents+json' }), {
+    specversion: '1.0',
+    id: '1',
+    source: 'crm',
+    type: 'com.voorbeeld.crm.sync',
+    data: { accounts: [] },
+  });
+  assert.equal(structured.event?.type, 'com.voorbeeld.crm.sync');
+  assert.deepEqual(structured.data, { accounts: [] });
+
+  const binary = readCloudEvent(req({ 'ce-specversion': '1.0', 'ce-id': '2', 'ce-type': 'com.voorbeeld.crm.sync', 'ce-source': 'crm' }), { accounts: [] });
+  assert.equal(binary.event?.source, 'crm');
+  assert.deepEqual(binary.data, { accounts: [] });
+
+  assert.deepEqual(readCloudEvent(req({ 'content-type': 'application/json' }), { accounts: [] }), { event: null, data: { accounts: [] } });
+  assert.throws(() => readCloudEvent(req({ 'content-type': 'application/cloudevents+json' }), { data: {} }), /Ongeldig CloudEvent/);
+  assert.throws(() => readCloudEvent(req({ 'ce-specversion': '0.3', 'ce-id': '3', 'ce-type': 'x' }), {}), /Ongeldig CloudEvent/);
+  assert.throws(() => readCloudEvent(req({ 'content-type': 'application/cloudevents-batch+json' }), []), /batch-modus/);
+});
