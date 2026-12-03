@@ -1,7 +1,7 @@
 # T26 — Documentatie omschrijven naar "open source voor iedereen"
 
-status: open
-door: —
+status: bezig
+door: ChatGPT
 oplevering: Doorlopend
 afhankelijk van: — (kan nu)
 
