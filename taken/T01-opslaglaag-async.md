@@ -1,7 +1,7 @@
 # T01 — Opslaglaag asynchroon met dialecten
 
-status: open
-door: —
+status: bezig
+door: Claude (cloudsessie)
 oplevering: Servry 1.0 · mijlpaal productieklaar
 afhankelijk van: —
 
