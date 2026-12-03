@@ -7,6 +7,7 @@
 ## Hoe getest
 
 - [ ] `npm test` is groen
+- [ ] `npm run regels` is groen
 - [ ] Nieuwe code heeft eigen tests
 - [ ] Integratietests gedraaid (welke database en versie?):
 

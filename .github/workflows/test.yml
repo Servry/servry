@@ -27,3 +27,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
       - run: helm lint deploy/helm/servry
+
+  # De harde regels uit AGENTS.md die een machine kan nagaan: geen npm-afhankelijkheden,
+  # TypeScript zonder build-stap en de SPDX-kop. Zie scripts/check-rules.ts.
+  regels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run regels
