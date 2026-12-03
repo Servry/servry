@@ -16,13 +16,15 @@ Deze regels komen voort uit de [verbetervoorstellen](../README.md#verbetervoorst
 5. **AI overal, maar open en controleerbaar.**
 6. **100% open source**, ook in de afhankelijkheden. Alleen licenties die door de OSI zijn goedgekeurd.
 
-## Doelgroepen per golf
+## Wie gebruikt welke functies?
 
-| Golf | Doelgroep | Waarom |
-|---|---|---|
-| 1 | Middenmarkt NL/BE (ITSM), plus 2–3 publieke pilotklanten | Snelste adoptie; Cbw-meldplicht; TOPdesk- en GLPI-gebruikers |
-| 2 | Organisaties die nu ServiceNow gebruiken voor ITSM/ITOM, en de Europese publieke sector | Kosten en soevereiniteit; een "exit ServiceNow"-traject wordt geloofwaardig |
-| 3+ | Gereguleerde sectoren (zorg; financiële sector onder DORA), MSP's, internationaal | GRC, SecOps, klantenservice en buitendienst worden beschikbaar |
+| Werkplek | Voorbeeld |
+|---|---|
+| Servicedesk en klantenservice | Een contactpersoon meldt een zaak. De behandelaar ziet het contract en de afgesproken reactietijd. |
+| IT-beheer en buitendienst | Een beheerder volgt welke dienst geraakt is door een storing. Een monteur ziet de werkorder voor de betrokken locatie. |
+| Beveiliging en risicobeheer | Een team legt de afhandeling van een incident vast en controleert de meldtermijn. |
+
+De kaart hieronder geeft de breedte van het ontwerp weer. De [opleveringen](09-doelarchitectuur-en-opleveringen.md) bepalen wanneer functies in Servry beschikbaar komen.
 
 ## Functiekaart: ServiceNow → Servry
 
@@ -132,13 +134,13 @@ Deze regels komen voort uit de [verbetervoorstellen](../README.md#verbetervoorst
 | 3 | SecOps, GRC, CSM, buitendienst, portfolio, workplace, service mapping, analytics | ~85% | Het overgrote deel van wat ServiceNow-klanten echt gebruiken |
 | 4 | Exposure, identiteit, legal, ESG, sales/CPQ, inkoop, sectorpakketten, data fabric, RPA, process mining | ~100% | Volledige breedte |
 
-*De percentages zijn ruwe tellingen van de rijen in deze kaart, niet gewogen naar gebruik. Per module geldt de 80/20-regel: eerst de functies die het meest worden gebruikt (te meten via interviews met ServiceNow-klanten in golf 0).*
+*De percentages zijn ruwe tellingen van de rijen in deze kaart, niet gewogen naar gebruik. Per module geldt de 80/20-regel: eerst de functies die het meest worden gebruikt (te toetsen aan gebruiksscenario’s en feedback op pre-releases).*
 
 ## Wat Servry beter wil doen dan ServiceNow
 
 | Pijnpunt bij ServiceNow | Servry |
 |---|---|
-| Elke module en AI-functie is een aparte aankoop | Alles open source; in de cloud zijn alle modules inbegrepen |
+| Elke module en AI-functie is een aparte aankoop | Alle modules en koppelingen zijn onder dezelfde open licentie te gebruiken |
 | Update sets zijn foutgevoelig | Configuratie als code in git, met review en CI |
 | Upgrades breken maatwerk ("skipped records") | Strikte scheiding tussen kern en maatwerk, plus automatische upgradetests |
 | Afhankelijk van één leverancier en zijn partners | Zelf hosten, overstappen naar een andere partner of forken kan altijd |
