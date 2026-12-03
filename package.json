@@ -16,6 +16,7 @@
     "start": "node apps/server/src/main.ts",
     "dev": "SERVRY_DEV=1 node --watch apps/server/src/main.ts",
     "demo": "SERVRY_DEV=1 SERVRY_DB=:memory: node apps/server/src/main.ts",
-    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\""
+    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"scripts/*.test.ts\"",
+    "regels": "node --disable-warning=ExperimentalWarning scripts/check-rules.ts"
   }
 }

@@ -43,6 +43,7 @@ Servry — *service you own* — is een open source product voor servicemanageme
 | Commando | Wat |
 |---|---|
 | `npm test` | Alle tests (`node:test`). Moeten groen zijn vóór een pull request |
+| `npm run regels` | Controleert de harde regels 1 tot en met 3: geen npm-afhankelijkheden, TypeScript zonder build-stap (geen `enum`, `namespace` of parameter properties, relatieve imports met extensie) en de SPDX-kop. Moet groen zijn vóór een pull request |
 | `npm run demo` | Server met voorbeelddata op http://127.0.0.1:4310 (gebruikerswisselaar, alleen lokaal) |
 | `helm lint deploy/helm/servry` | Controleert de Helm-chart |
 
@@ -56,27 +57,34 @@ apps/server                de server en het CLI-commando create-admin
 apps/web                   de webinterface (zonder framework)
 deploy/helm/servry         Helm-chart
 docs/                      ontwerp en beslissingen
+scripts/                   hulpscripts, zoals de regelcontrole
 taken/                     de takenlijst: wat er gebouwd moet worden
 ```
 
 ## Een taak oppakken
 
-1. **Kies** een taak in [`taken/`](taken/README.md) met `status: open` waarvan alle afhankelijkheden `klaar` zijn. Volg de volgorde in `taken/README.md`.
+1. **Kies** een taak in [`taken/`](taken/README.md) met `status: open` waarvan alle afhankelijkheden `klaar` zijn. Volg de volgorde in `taken/README.md`. Kijk ook naar de open pull requests (`gh pr list`): een taak met een (draft) pull request is bezet, ook als er op `main` nog `status: open` staat.
 2. **Maak een branch:** `taak/<nummer>-<korte-naam>`, bijv. `taak/T02-postgres-client`. Eén taak per branch en per pull request.
 3. **Claim de taak:** zet in het taakbestand `status: bezig` en `door: <naam van de agent>`, commit dat als eerste en open direct een **draft pull request**. Zo ziet iedereen dat de taak bezet is.
 4. **Bouw binnen de scope.** Wat onder "Niet doen" staat, doe je niet. Kom je iets tegen dat buiten de taak valt, noteer het in de pull request.
 5. **Klaar als:**
    - alle acceptatiecriteria uit de taak zijn gehaald;
-   - `npm test` groen is en nieuwe code eigen tests heeft;
+   - `npm test` en `npm run regels` groen zijn en nieuwe code eigen tests heeft;
    - de documentatie is bijgewerkt waar de taak dat vraagt;
    - het taakbestand op `status: review` staat.
 6. **Zet de pull request op "ready for review"**, met in de beschrijving: wat, waarom, hoe getest, en open vragen. Gebruik het sjabloon.
 
 ## Review en mergen
 
+- `main` is beschermd. Wijzigingen komen er alleen via een pull request, en die kan pas gemerged worden als:
+  - de checks `test`, `helm` en `regels` groen zijn;
+  - de branch bij is met `main` (anders eerst `main` in de branch mergen of "Update branch").
+
+  Rechtstreeks pushen, force-pushen en `main` verwijderen kan niet.
 - Claude reviewt elke pull request en zet bevindingen als review in de pull request.
 - Verwerk de bevindingen in dezelfde branch.
-- Na goedkeuring van de review én akkoord van de initiatiefnemer wordt gemerged. Daarna komt het taakbestand op `status: klaar`.
+- Na goedkeuring van de review zet de uitvoerder als laatste commit het taakbestand en de tabel in `taken/README.md` op `status: klaar`. Daarna merget de initiatiefnemer; een losse commit op `main` kan niet.
+- Merge nooit zelf en zet geen auto-merge aan, tenzij de initiatiefnemer daar om vraagt.
 
 ## Statussen van een taak
 
