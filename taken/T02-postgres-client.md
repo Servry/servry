@@ -1,6 +1,6 @@
 # T02 — PostgreSQL-client (eigen implementatie van het protocol)
 
-status: bezig
+status: review
 door: ChatGPT
 oplevering: Servry 1.0 · mijlpaal productieklaar
 afhankelijk van: — (kan parallel met T01)
