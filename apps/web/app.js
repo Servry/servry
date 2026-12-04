@@ -54,28 +54,52 @@ async function api(method, path, body) {
   return data;
 }
 
-const dtf = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' });
+const dtf = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const fmtDate = (v) => (v ? dtf.format(new Date(v)) : '—');
 function fmtRelative(v) {
   const min = (Date.now() - new Date(v).getTime()) / 60000;
-  if (min < 1) return 'zojuist';
-  if (min < 60) return `${Math.round(min)} min geleden`;
-  if (min < 1440) return `${Math.round(min / 60)} uur geleden`;
+  if (min < 1) return 'just now';
+  if (min < 60) return `${Math.round(min)} min ago`;
+  if (min < 1440) return `${Math.round(min / 60)} h ago`;
   const days = Math.round(min / 1440);
-  return days === 1 ? '1 dag geleden' : `${days} dagen geleden`;
+  return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 function fmtMinutes(m) {
   const a = Math.abs(m);
   const hh = Math.floor(a / 60);
   const mm = a % 60;
-  return hh ? `${hh}u${mm ? ` ${mm}m` : ''}` : `${mm}m`;
+  return hh ? `${hh}h${mm ? ` ${mm}m` : ''}` : `${mm}m`;
 }
 
 const roles = () => state.me?.subject.roles ?? [];
 const hasRole = (r) => roles().includes(r);
 const tableMeta = (t) => state.meta?.tables[t];
 const fieldMeta = (t, f) => tableMeta(t)?.fields.find((x) => x.name === f) || tableMeta(t)?.computed.find((x) => x.name === f);
-const label = (t, f) => fieldMeta(t, f)?.label || f;
+const CASE_FIELD_LABELS = {
+  number: 'Number', subject: 'Subject', description: 'Description', account: 'Account',
+  contact: 'Contact', contract: 'Contract', priority: 'Priority', status: 'Status',
+  channel: 'Channel', category: 'Category', assignment_group: 'Assignment group',
+  assigned_to: 'Assigned to', confidential: 'Confidential', resolution_notes: 'Resolution notes',
+  sla_policy: 'SLA policy', response_due: 'Response due', resolution_due: 'Resolution due',
+  first_response_at: 'First response', resolved_at: 'Resolved at', closed_at: 'Closed at',
+  sla_paused_at: 'SLA paused since', sla_paused_minutes: 'SLA paused (working minutes)',
+  response_sla: 'Response SLA', resolution_sla: 'Resolution SLA', updated_at: 'Updated at',
+  created_at: 'Created at', created_by: 'Created by', updated_by: 'Updated by',
+};
+const CASE_CHOICE_LABELS = {
+  status: { new: 'New', in_progress: 'In progress', awaiting_customer: 'Awaiting customer', resolved: 'Resolved', closed: 'Closed', cancelled: 'Cancelled' },
+  priority: { 1: '1 - Critical', 2: '2 - High', 3: '3 - Normal', 4: '4 - Low' },
+  channel: { portal: 'Portal', email: 'Email', phone: 'Phone', chat: 'Chat', api: 'API' },
+  category: { question: 'Question', incident: 'Incident', request: 'Request', billing: 'Billing', complaint: 'Complaint' },
+};
+
+function label(table, field) {
+  return (table === 'case' && CASE_FIELD_LABELS[field]) || fieldMeta(table, field)?.label || field;
+}
+
+function choiceLabel(table, field, choice) {
+  return (table === 'case' && CASE_CHOICE_LABELS[field]?.[choice.value]) || choice.label;
+}
 const shortId = (v) => String(v).slice(0, 8);
 
 function display(t, row, f) {
@@ -84,8 +108,11 @@ function display(t, row, f) {
   if (v === null || v === undefined || v === '') return '—';
   if (!fm) return String(v);
   if (fm.type === 'reference') return row._refs?.[f] || shortId(v);
-  if (fm.type === 'choice') return fm.choices.find((c) => c.value === v)?.label || v;
-  if (fm.type === 'boolean') return v ? 'Ja' : 'Nee';
+  if (fm.type === 'choice') {
+    const choice = fm.choices.find((c) => c.value === v);
+    return choice ? choiceLabel(t, f, choice) : v;
+  }
+  if (fm.type === 'boolean') return v ? uiText('Yes', 'Ja') : uiText('No', 'Nee');
   if (fm.type === 'datetime') return fmtDate(v);
   if (fm.type === 'json') return JSON.stringify(v);
   return String(v);
@@ -99,37 +126,41 @@ function toast(text) {
   toast.t = setTimeout(() => (el.hidden = true), 2600);
 }
 
+function uiText(english, dutch) {
+  return document.documentElement.lang === 'en' ? english : dutch;
+}
+
 function errorBox(e) {
   const details = e.details?.fields ? Object.values(e.details.fields).filter((x) => typeof x === 'string') : [];
   return h(
     'div',
     { class: 'error' },
-    h('strong', {}, e.status === 403 ? 'Geen toestemming' : e.status === 404 ? 'Niet gevonden' : 'Er ging iets mis'),
+    h('strong', {}, e.status === 403 ? uiText('Access denied', 'Geen toestemming') : e.status === 404 ? uiText('Not found', 'Niet gevonden') : uiText('Something went wrong', 'Er ging iets mis')),
     h('div', {}, e.message),
     details.length > 1 ? h('ul', {}, details.map((d) => h('li', {}, d))) : null,
   );
 }
 
-const noAccess = () => h('div', { class: 'empty' }, 'Je hebt geen toegang tot deze gegevens.');
+const noAccess = () => h('div', { class: 'empty' }, uiText('You do not have access to these records.', 'Je hebt geen toegang tot deze gegevens.'));
 
 const SLA_LABEL = {
-  ok: 'Op schema',
-  warning: 'Bijna verlopen',
-  breached: 'Verlopen',
-  met: 'Gehaald',
-  missed: 'Niet gehaald',
-  paused: 'Gepauzeerd',
-  none: 'Geen SLA',
+  ok: 'On track',
+  warning: 'Due soon',
+  breached: 'Overdue',
+  met: 'Met',
+  missed: 'Missed',
+  paused: 'Paused',
+  none: 'No SLA',
 };
 
 function slaBadge(s, compact = false) {
   if (!s || s.status === 'none') return h('span', { class: 'sla sla-none' }, '—');
   let extra = '';
-  if (s.status === 'ok' || s.status === 'warning') extra = `nog ${fmtMinutes(s.remaining_minutes)}`;
-  if (s.status === 'breached') extra = `${fmtMinutes(s.remaining_minutes)} te laat`;
+  if (s.status === 'ok' || s.status === 'warning') extra = `${fmtMinutes(s.remaining_minutes)} left`;
+  if (s.status === 'breached') extra = `${fmtMinutes(s.remaining_minutes)} overdue`;
   return h(
     'span',
-    { class: `sla sla-${s.status}`, title: s.due ? `Deadline: ${fmtDate(s.due)} (${s.percent}% verbruikt, werktijd)` : '' },
+    { class: `sla sla-${s.status}`, title: s.due ? `Deadline: ${fmtDate(s.due)} (${s.percent}% of working time used)` : '' },
     SLA_LABEL[s.status],
     !compact && extra ? h('small', {}, ` · ${extra}`) : null,
   );
@@ -169,7 +200,6 @@ async function boot() {
 async function loadSession() {
   refCache.clear();
   [state.me, state.meta] = await Promise.all([api('GET', '/api/me'), api('GET', '/api/meta')]);
-  renderWho();
 }
 
 function renderLogin() {
@@ -207,7 +237,7 @@ function renderWho() {
       'select',
       {
         class: 'user-switch',
-        title: 'Wissel van gebruiker (ontwikkelmodus)',
+        title: uiText('Switch user (development mode)', 'Wissel van gebruiker (ontwikkelmodus)'),
         onchange: async (ev) => {
           state.user = ev.target.value;
           localStorage.setItem('servry.user', state.user);
@@ -215,10 +245,10 @@ function renderWho() {
           route();
         },
       },
-      h('optgroup', { label: 'Medewerkers' }, staff.map(opt)),
-      h('optgroup', { label: 'Klanten' }, customers.map(opt)),
+      h('optgroup', { label: uiText('Staff', 'Medewerkers') }, staff.map(opt)),
+      h('optgroup', { label: uiText('Customers', 'Klanten') }, customers.map(opt)),
     );
-    who.replaceChildren(h('span', { class: 'dev-flag', title: 'Ontwikkelmodus' }, 'dev'), select, ...roleChips);
+    who.replaceChildren(h('span', { class: 'dev-flag', title: uiText('Development mode', 'Ontwikkelmodus') }, 'dev'), select, ...roleChips);
   } else {
     who.replaceChildren(
       h('span', {}, state.me.subject.name),
@@ -235,7 +265,7 @@ function renderNav(parts) {
   const current = parts[0] === 'cases' ? 'case' : parts[0] === 't' ? parts[1] : parts[0];
   const link = (href, text, key) => h('a', { href, class: current === key ? 'active' : '' }, text);
   document.getElementById('nav').replaceChildren(
-    ...tables.map((t) => link(t === 'case' ? '#/cases' : `#/t/${t}`, tableMeta(t).label, t)),
+    ...tables.map((t) => link(t === 'case' ? '#/cases' : `#/t/${t}`, t === 'case' ? uiText('Cases', 'Zaken') : tableMeta(t).label, t)),
     link('#/policies', 'Rechten', 'policies'),
   );
 }
@@ -249,8 +279,10 @@ function parseHash() {
 async function route() {
   const app = document.getElementById('app');
   const { parts, query } = parseHash();
+  document.documentElement.lang = (parts[0] === 'cases' || (parts[0] === 't' && parts[1] === 'case')) ? 'en' : 'nl';
+  renderWho();
   renderNav(parts);
-  app.replaceChildren(h('div', { class: 'loading' }, 'Laden…'));
+  app.replaceChildren(h('div', { class: 'loading' }, uiText('Loading…', 'Laden…')));
   try {
     let view;
     if (parts[0] === 'cases' && parts[1] === 'new') view = await formView('case', null);
@@ -278,7 +310,7 @@ function setQuery(key, value) {
 }
 
 function searchBox(value) {
-  const input = h('input', { type: 'search', placeholder: 'Zoeken…', value });
+  const input = h('input', { type: 'search', placeholder: uiText('Search…', 'Zoeken…'), value });
   return h('form', { class: 'search', onsubmit: (ev) => (ev.preventDefault(), setQuery('q', input.value.trim())) }, input);
 }
 
@@ -290,7 +322,7 @@ async function caseList(query) {
   const staff = hasRole('staff');
   const view = query.get('view') || 'open';
   const q = query.get('q') || '';
-  const tabs = [['open', 'Open'], ...(staff ? [['mine', 'Mijn zaken'], ['groups', 'Mijn groepen']] : []), ['all', 'Alles']];
+  const tabs = [['open', 'Open'], ...(staff ? [['mine', 'My cases'], ['groups', 'My groups']] : []), ['all', 'All']];
   const filters = {
     open: { status: { $in: OPEN } },
     mine: { assigned_to: '$user.id', status: { $in: OPEN } },
@@ -310,7 +342,7 @@ async function caseList(query) {
     if (f === 'response_sla' || f === 'resolution_sla') return slaBadge(row[f], true);
     if (f === 'priority') return h('span', { class: `prio prio-${row.priority}` }, display('case', row, f));
     if (f === 'updated_at') return h('span', { class: 'muted', title: fmtDate(row.updated_at) }, fmtRelative(row.updated_at));
-    if (f === 'subject') return h('span', {}, row.subject, row.confidential ? h('span', { class: 'badge conf' }, 'vertrouwelijk') : null);
+    if (f === 'subject') return h('span', {}, row.subject, row.confidential ? h('span', { class: 'badge conf' }, 'confidential') : null);
     return display('case', row, f);
   };
 
@@ -320,8 +352,8 @@ async function caseList(query) {
     h(
       'div',
       { class: 'page-head' },
-      h('h1', {}, staff ? 'Zaken' : 'Mijn zaken', h('span', { class: 'count' }, data.total)),
-      t.canCreate ? h('a', { class: 'button primary', href: '#/cases/new' }, 'Nieuwe zaak') : null,
+      h('h1', {}, staff ? 'Cases' : 'My cases', h('span', { class: 'count' }, data.total)),
+      t.canCreate ? h('a', { class: 'button primary', href: '#/cases/new' }, 'New case') : null,
     ),
     h(
       'div',
@@ -342,7 +374,7 @@ async function caseList(query) {
             ),
           ),
         )
-      : h('div', { class: 'empty' }, 'Geen zaken gevonden.'),
+      : h('div', { class: 'empty' }, 'No cases found.'),
   );
 }
 
@@ -363,24 +395,24 @@ async function caseDetail(id) {
   const sideWritable = !hasRole('staff') && row.status !== 'resolved' ? row._access.write.filter((f) => f !== 'status') : row._access.write;
   const form = await recordForm('case', row, sideFields, sideWritable, async (changes) => {
     await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
-    toast('Opgeslagen');
+    toast(uiText('Saved', 'Opgeslagen'));
     route();
   });
   const mainForm = await recordForm('case', row, ['subject', 'description', 'resolution_notes'].filter((f) => f in row), row._access.write, async (changes) => {
     await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
-    toast('Opgeslagen');
+    toast(uiText('Saved', 'Opgeslagen'));
     route();
   });
 
   return h(
     'section',
     {},
-    h('a', { class: 'back', href: '#/cases' }, '← Zaken'),
+    h('a', { class: 'back', href: '#/cases' }, '← Cases'),
     h(
       'div',
       { class: 'page-head' },
       h('h1', {}, h('span', { class: 'mono' }, row.number), ' ', row.subject),
-      h('div', { class: 'head-badges' }, statusBadge('case', row), row.confidential ? h('span', { class: 'badge conf' }, 'vertrouwelijk') : null),
+      h('div', { class: 'head-badges' }, statusBadge('case', row), row.confidential ? h('span', { class: 'badge conf' }, 'confidential') : null),
     ),
     h(
       'div',
@@ -388,9 +420,9 @@ async function caseDetail(id) {
       h(
         'div',
         { class: 'main-col' },
-        h('div', { class: 'card' }, h('h2', {}, 'Zaak'), mainForm),
-        h('div', { class: 'card' }, h('h2', {}, 'Gesprek'), notesView(id, notes.rows)),
-        h('div', { class: 'card' }, h('h2', {}, 'Tijdlijn'), timelineView('case', row, timeline)),
+        h('div', { class: 'card' }, h('h2', {}, 'Case'), mainForm),
+        h('div', { class: 'card' }, h('h2', {}, 'Conversation'), notesView(id, notes.rows)),
+        h('div', { class: 'card' }, h('h2', {}, 'Timeline'), timelineView('case', row, timeline)),
       ),
       h(
         'aside',
@@ -400,13 +432,13 @@ async function caseDetail(id) {
               'div',
               { class: 'card' },
               h('h2', {}, 'SLA'),
-              slaMeter('Reactie', row.response_sla),
-              slaMeter('Oplossing', row.resolution_sla),
-              row.sla_policy && row._refs.sla_policy ? h('p', { class: 'muted small' }, `Beleid: ${row._refs.sla_policy}`) : null,
+              slaMeter('Response', row.response_sla),
+              slaMeter('Resolution', row.resolution_sla),
+              row.sla_policy && row._refs.sla_policy ? h('p', { class: 'muted small' }, `Policy: ${row._refs.sla_policy}`) : null,
             )
           : null,
         h('div', { class: 'card' }, h('h2', {}, 'Details'), form),
-        h('div', { class: 'card' }, h('h2', {}, 'Toegang'), explainPanel('case', id)),
+        h('div', { class: 'card' }, h('h2', {}, 'Access'), explainPanel('case', id)),
       ),
     ),
   );
@@ -438,20 +470,20 @@ function notesView(caseId, notes) {
             h(
               'div',
               { class: 'note-head' },
-              h('strong', {}, n._refs?.created_by || 'Onbekend'),
-              n.kind === 'work_note' ? h('span', { class: 'badge work' }, 'interne notitie') : null,
+              h('strong', {}, n._refs?.created_by || 'Unknown'),
+              n.kind === 'work_note' ? h('span', { class: 'badge work' }, 'Internal note') : null,
               h('span', { class: 'muted', title: fmtDate(n.created_at) }, fmtRelative(n.created_at)),
             ),
             h('div', { class: 'note-body' }, n.body),
           ),
         )
-      : h('p', { class: 'muted' }, 'Nog geen berichten.'),
+      : h('p', { class: 'muted' }, 'No messages yet.'),
   );
   if (!meta?.canCreate) return list;
   const canKind = meta.createFields.includes('kind');
-  const body = h('textarea', { rows: 3, placeholder: canKind ? 'Schrijf een reactie aan de klant of een interne notitie…' : 'Schrijf een reactie…' });
+  const body = h('textarea', { rows: 3, placeholder: canKind ? 'Write a reply to the customer or an internal note…' : 'Write a reply…' });
   const kind = canKind
-    ? h('select', {}, h('option', { value: 'comment' }, 'Reactie (klant ziet dit)'), h('option', { value: 'work_note' }, 'Interne notitie'))
+    ? h('select', {}, h('option', { value: 'comment' }, 'Reply (visible to customer)'), h('option', { value: 'work_note' }, 'Internal note'))
     : null;
   const err = h('div');
   const form = h(
@@ -463,7 +495,7 @@ function notesView(caseId, notes) {
         if (!body.value.trim()) return;
         try {
           await api('POST', '/api/t/case_note', { case: caseId, body: body.value, ...(kind ? { kind: kind.value } : {}) });
-          toast('Geplaatst');
+          toast('Posted');
           route();
         } catch (e) {
           err.replaceChildren(errorBox(e));
@@ -471,14 +503,14 @@ function notesView(caseId, notes) {
       },
     },
     body,
-    h('div', { class: 'composer-actions' }, kind, h('button', { class: 'primary' }, 'Plaatsen')),
+    h('div', { class: 'composer-actions' }, kind, h('button', { class: 'primary' }, 'Post')),
     err,
   );
   return h('div', {}, list, form);
 }
 
 function timelineView(table, row, entries) {
-  if (!entries.length) return h('p', { class: 'muted' }, 'Geen gebeurtenissen.');
+  if (!entries.length) return h('p', { class: 'muted' }, 'No events yet.');
   const valueText = (f, v) => {
     const fm = fieldMeta(table, f);
     if (fm?.type === 'reference' && v === row[f]) return row._refs?.[f] || shortId(v);
@@ -491,9 +523,9 @@ function timelineView(table, row, entries) {
       .slice()
       .reverse()
       .map((e) => {
-        const who = e.actor_name || (e.actor === 'system' ? 'Systeem' : 'Iemand');
+        const who = e.actor_name || (e.actor === 'system' ? 'System' : 'Someone');
         let what;
-        if (e.kind === 'created') what = 'heeft dit record aangemaakt';
+        if (e.kind === 'created') what = 'created this case';
         else if (e.kind === 'updated') {
           what = h(
             'ul',
@@ -506,7 +538,7 @@ function timelineView(table, row, entries) {
         return h(
           'li',
           {},
-          h('div', { class: 'tl-head' }, h('strong', {}, who), ' ', typeof what === 'string' ? what : 'wijzigde', h('span', { class: 'muted' }, ` · ${fmtRelative(e.at)}`)),
+          h('div', { class: 'tl-head' }, h('strong', {}, who), ' ', typeof what === 'string' ? what : 'updated', h('span', { class: 'muted' }, ` · ${fmtRelative(e.at)}`)),
           typeof what === 'string' ? null : what,
         );
       }),
@@ -516,34 +548,35 @@ function timelineView(table, row, entries) {
 // ---------- uitleg van rechten ----------
 
 function explainPanel(table, id) {
-  const body = h('div', {}, h('p', { class: 'muted small' }, 'Bekijk welke regels bepalen wat je met dit record mag.'));
+  const body = h('div', {}, h('p', { class: 'muted small' }, uiText('See which rules determine your access to this record.', 'Bekijk welke regels bepalen wat je met dit record mag.')));
   const userSel = hasRole('admin')
     ? h(
         'select',
         { class: 'small' },
-        h('option', { value: '' }, 'voor mijzelf'),
-        state.users.filter((u) => u.id !== state.me.subject.id).map((u) => h('option', { value: u.id }, `voor ${u.name}`)),
+        h('option', { value: '' }, uiText('for myself', 'voor mijzelf')),
+        state.users.filter((u) => u.id !== state.me.subject.id).map((u) => h('option', { value: u.id }, `${uiText('for', 'voor')} ${u.name}`)),
       )
     : null;
   const load = async () => {
-    body.replaceChildren(h('div', { class: 'loading' }, 'Laden…'));
+    body.replaceChildren(h('div', { class: 'loading' }, uiText('Loading…', 'Laden…')));
     try {
       const qs = (action) => new URLSearchParams({ table, id, action, ...(userSel?.value ? { user: userSel.value } : {}) });
       const [read, update] = await Promise.all([api('GET', `/api/access/explain?${qs('read')}`), api('GET', `/api/access/explain?${qs('update')}`)]);
-      body.replaceChildren(renderExplain(table, read, 'Lezen'), renderExplain(table, update, 'Wijzigen'));
+      body.replaceChildren(renderExplain(table, read, true), renderExplain(table, update, false));
     } catch (e) {
       body.replaceChildren(errorBox(e));
     }
   };
-  return h('div', {}, h('div', { class: 'explain-controls' }, h('button', { onclick: load }, 'Waarom heb ik toegang?'), userSel), body);
+  return h('div', {}, h('div', { class: 'explain-controls' }, h('button', { onclick: load }, uiText('Why do I have access?', 'Waarom heb ik toegang?')), userSel), body);
 }
 
-function renderExplain(table, e, title) {
+function renderExplain(table, e, isRead) {
+  const title = isRead ? uiText('Read', 'Lezen') : uiText('Update', 'Wijzigen');
   const who = e.subject.id === state.me.subject.id ? '' : ` (${e.subject.name})`;
   return h(
     'div',
     { class: 'explain' },
-    h('div', { class: `explain-head ${e.allowed ? 'ok' : 'no'}` }, `${title}${who}: ${e.allowed ? 'toegestaan' : 'geweigerd'}`),
+    h('div', { class: `explain-head ${e.allowed ? 'ok' : 'no'}` }, `${title}${who}: ${e.allowed ? uiText('allowed', 'toegestaan') : uiText('denied', 'geweigerd')}`),
     h('p', { class: 'small muted' }, e.reason),
     h(
       'ul',
@@ -557,19 +590,19 @@ function renderExplain(table, e, title) {
             { class: 'policy-title' },
             h('span', { class: 'mark' }, p.applies ? (p.effect === 'deny' ? '⛔' : '✓') : '·'),
             h('code', {}, p.id),
-            p.effect === 'deny' ? h('span', { class: 'badge red' }, 'weigert') : null,
+            p.effect === 'deny' ? h('span', { class: 'badge red' }, uiText('denies', 'weigert')) : null,
           ),
           h('div', { class: 'small muted' }, p.description),
           !p.roleMatch
-            ? h('div', { class: 'small' }, `Geldt alleen voor rol: ${p.roles.join(', ')}`)
+            ? h('div', { class: 'small' }, `${uiText('Applies only to roles', 'Geldt alleen voor rol')}: ${p.roles.join(', ')}`)
             : p.exempt
-              ? h('div', { class: 'small' }, `Niet van toepassing door rol: ${p.exceptRoles.join(', ')}`)
+              ? h('div', { class: 'small' }, `${uiText('Exempt roles', 'Niet van toepassing door rol')}: ${p.exceptRoles.join(', ')}`)
               : h('ul', { class: 'trace' }, p.trace.map((l) => h('li', { class: `${l.result ? 't-ok' : 't-no'} d${Math.min(l.depth, 4)}` }, l.result ? '✓ ' : '✗ ', l.text))),
         ),
       ),
     ),
     e.allowed && e.fields.length
-      ? h('p', { class: 'small' }, h('strong', {}, title === 'Lezen' ? 'Zichtbare velden: ' : 'Wijzigbare velden: '), e.fields.map((f) => label(table, f)).join(', '))
+      ? h('p', { class: 'small' }, h('strong', {}, isRead ? uiText('Visible fields: ', 'Zichtbare velden: ') : uiText('Editable fields: ', 'Wijzigbare velden: ')), e.fields.map((f) => label(table, f)).join(', '))
       : null,
   );
 }
@@ -662,7 +695,7 @@ async function fieldInput(table, f, row) {
       'select',
       {},
       f.required ? null : h('option', { value: '' }, '—'),
-      f.choices.map((c) => h('option', { value: c.value, selected: c.value === v }, c.label)),
+      f.choices.map((c) => h('option', { value: c.value, selected: c.value === v }, choiceLabel(table, f.name, c))),
     );
     return { el, get: () => el.value || null };
   }
@@ -728,7 +761,7 @@ async function recordForm(table, row, fields, writable, onSave) {
     } else {
       control = h('div', { class: 'readonly' }, display(table, row, name));
     }
-    rows.push(h('label', { class: `field ${f.type === 'text' || f.type === 'json' ? 'wide' : ''}` }, h('span', {}, f.label, f.required && editable ? ' *' : ''), control));
+    rows.push(h('label', { class: `field ${f.type === 'text' || f.type === 'json' ? 'wide' : ''}` }, h('span', {}, label(table, name), f.required && editable ? ' *' : ''), control));
   }
   const err = h('div');
   if (!inputs.size) return h('div', { class: 'form' }, rows);
@@ -746,7 +779,7 @@ async function recordForm(table, row, fields, writable, onSave) {
             const old = row[name] ?? null;
             if (JSON.stringify(val ?? null) !== JSON.stringify(old) && !(val === '' && old === null)) changes[name] = val;
           }
-          if (!Object.keys(changes).length && row.id) return toast('Geen wijzigingen');
+          if (!Object.keys(changes).length && row.id) return toast(uiText('No changes', 'Geen wijzigingen'));
           await onSave(changes);
         } catch (e) {
           err.replaceChildren(errorBox(e));
@@ -755,7 +788,7 @@ async function recordForm(table, row, fields, writable, onSave) {
     },
     rows,
     err,
-    h('div', { class: 'form-actions' }, h('button', { class: 'primary' }, row.id ? 'Opslaan' : 'Aanmaken')),
+    h('div', { class: 'form-actions' }, h('button', { class: 'primary' }, row.id ? uiText('Save', 'Opslaan') : uiText('Create', 'Aanmaken'))),
   );
 }
 
@@ -774,20 +807,20 @@ async function formView(table, id) {
   const form = await recordForm(table, row, fields, writable, async (changes) => {
     if (isNew) {
       const created = await api('POST', `/api/t/${table}`, changes);
-      toast('Aangemaakt');
+      toast(uiText('Created', 'Aangemaakt'));
       location.hash = table === 'case' ? `#/cases/${created.id}` : `#/t/${table}/${created.id}`;
     } else {
       await api('PATCH', `/api/t/${table}/${encodeURIComponent(id)}`, changes);
-      toast('Opgeslagen');
+      toast(uiText('Saved', 'Opgeslagen'));
       route();
     }
   });
   const systemFields = isNew ? [] : stored.filter((f) => f in row && fieldMeta(table, f).system && row[f] !== null);
-  const title = isNew ? `${t.label}: nieuw` : (t.display && row[t.display]) || shortId(row.id);
+  const title = isNew ? (table === 'case' ? 'New case' : `${t.label}: nieuw`) : (t.display && row[t.display]) || shortId(row.id);
   return h(
     'section',
     {},
-    h('a', { class: 'back', href: listHref }, `← ${t.label}`),
+    h('a', { class: 'back', href: listHref }, `← ${table === 'case' ? 'Cases' : t.label}`),
     h('div', { class: 'page-head' }, h('h1', {}, title), isNew ? null : extraActions(table, row)),
     h(
       'div',
