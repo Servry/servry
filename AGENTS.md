@@ -1,91 +1,82 @@
-# AGENTS.md — werkafspraken
+# AGENTS.md — Working agreements
 
-Dit bestand is voor iedereen die aan Servry werkt: mensen en AI-agents (bijv. ChatGPT/Codex of Claude). Lees het helemaal voordat je een taak oppakt.
+These instructions apply to everyone working on Servry, including people and AI agents such as ChatGPT/Codex or Claude. Read this file before starting a task.
 
-## Rollen
+## Roles
 
-| Rol | Wie | Wat |
+| Role | Who | Responsibility |
 |---|---|---|
-| **Uitvoerder** | Een agent (bijv. ChatGPT/Codex) of een mens | Pakt een taak uit [`taken/`](taken/README.md) op, bouwt en test, en opent een pull request |
-| **Reviewer** | Claude | Leest elke pull request na op correctheid, beveiliging, het rechtenmodel en de afspraken hieronder; keurt goed of vraagt om wijzigingen |
-| **Initiatiefnemer** | De eigenaar van het project | Beslist over koers en nieuwe beslissingen, en merget |
+| **Contributor** | A person or an agent such as ChatGPT/Codex | Takes a task from [the backlog](taken/README.md), implements it, tests it, and opens a pull request |
+| **Reviewer** | Claude | Reviews each pull request for correctness, security, access-control behaviour, and compliance with these agreements; approves or requests changes |
+| **Project owner** | The owner of the project | Decides project direction and new policy, and merges pull requests |
 
-## Servry in het kort
+## About Servry
 
-Servry — *service you own* — is een open source product voor servicemanagement dat iedereen vrij kan gebruiken (AGPL-3.0-or-later). Lees vóór je begint:
+Servry is an open-source service management product that anyone can use (AGPL-3.0-or-later). Before starting, read:
 
-- [README](README.md): wat Servry is en hoe de code in elkaar zit;
-- [docs/09 – Doelarchitectuur en opleveringen](docs/09-doelarchitectuur-en-opleveringen.md): waar we naartoe bouwen (1.0, 2.0, 3.0);
-- [docs/06 – Beslissingen](docs/06-risicos-en-beslissingen.md): wat al besloten is;
-- [docs/07 – Rechtenmodel](docs/07-rechtenmodel.md): het speerpunt van Servry.
+- [README](README.md) for what Servry does and how it is organised;
+- [Target architecture and releases](docs/09-doelarchitectuur-en-opleveringen.md), covering 1.0, 2.0 and 3.0;
+- [Decisions](docs/06-risicos-en-beslissingen.md) for decisions already made;
+- [Access-control model](docs/07-rechtenmodel.md), a central part of Servry.
 
-## Harde regels
+## Requirements
 
-1. **Geen npm-afhankelijkheden**, ook geen devDependencies. Alleen wat Node zelf meelevert (`node:sqlite`, `node:http`, `node:net`, `node:tls`, `node:crypto`, `node:test`, ...). Protocollen (PostgreSQL, MySQL, OTLP, SMTP, S3, OIDC) schrijven we zelf.
-2. **Node 24 of nieuwer, TypeScript zonder build-stap** (native type stripping):
-   - geen `enum`, geen `namespace`, geen parameter properties in constructors;
-   - imports met de extensie `.ts`, en `import type` voor alleen typen.
-3. **Elk bronbestand begint met** `// SPDX-License-Identifier: AGPL-3.0-or-later`.
-4. **Rechten gaan altijd via het rechtenmodel.** Alle toegang tot records loopt via `RecordService` (`packages/core/src/records.ts`) en de toegangsmotor. Alleen systeemprocessen gebruiken `SYSTEM_SUBJECT`. Elke nieuwe API (ook TM Forum en MCP) gebruikt dezelfde rechten als de gewone REST-API.
-5. **Alleen SQL-databases zijn bron van waarheid** ([beslissing 10 en 11](docs/06-risicos-en-beslissingen.md)). SQL moet werken in SQLite, PostgreSQL en MySQL (zie taak T01 en T04).
-6. **Open standaarden en cloud native eerst:** CloudEvents, OpenTelemetry, OIDC, SCIM, TM Forum Open API's, Helm.
-7. **Taal:** documentatie, meldingen voor gebruikers en commentaar in het Nederlands; namen in de code in het Engels.
-8. **Schrijf over Servry als open source product voor iedereen.** Geen klant-, verkoop- of pilottaal. "Klant" als begrip in het product (bijv. een klantaccount) mag wel.
-9. **Beveiliging:**
-   - waarden altijd als SQL-parameter, nooit in SQL plakken;
-   - invoer valideren;
-   - foutmeldingen en logs lekken geen gegevens of geheimen;
-   - geheimen alleen via omgevingsvariabelen of bestanden, nooit in code of configuratie.
-10. **Geen nieuwe beslissingen zelf nemen.** Is er een keuze die niet in de taak of in docs/06 staat? Zet de vraag in de pull request en kies de voorzichtigste optie.
+1. **No npm dependencies**, including devDependencies. Use what Node provides: `node:sqlite`, `node:http`, `node:net`, `node:tls`, `node:crypto`, `node:test`, and so on. Implement protocols such as PostgreSQL, MySQL, OTLP, SMTP, S3 and OIDC in the project.
+2. **Node.js 24 or later and TypeScript without a build step** (native type stripping):
+   - No `enum`, `namespace`, or constructor parameter properties.
+   - Use the `.ts` extension for imports and `import type` for type-only imports.
+3. **Start every source file with** `// SPDX-License-Identifier: AGPL-3.0-or-later`.
+4. **Always enforce access through the access-control model.** All record access goes through `RecordService` (`packages/core/src/records.ts`) and the policy engine. Only system processes may use `SYSTEM_SUBJECT`. New APIs, including TM Forum and MCP, use the same permissions as the REST API.
+5. **Only SQL databases are a source of truth** ([decisions 10 and 11](docs/06-risicos-en-beslissingen.md)). SQL must work in SQLite, PostgreSQL and MySQL (see T01 and T04).
+6. **Prefer open standards and cloud-native conventions:** CloudEvents, OpenTelemetry, OIDC, SCIM, TM Forum Open APIs and Helm.
+7. **English is the default project language.** Write documentation, contribution and task descriptions, templates, source comments, examples, code names and user-facing text in English. Translate existing Dutch content in reviewable changes. Do not silently rename stored values, public identifiers, file paths or commands as part of a wording change.
+8. **Describe Servry as an open-source product for everyone.** Avoid sales or pilot language and language about customers as sales prospects. “Customer” remains a valid domain term, for example in “customer account”.
+9. **Security:**
+   - Always bind values as SQL parameters; do not concatenate them into SQL.
+   - Validate inputs.
+   - Do not leak data or secrets in error messages or logs.
+   - Supply secrets through environment variables or files, never through source code or configuration.
+10. **Do not make new decisions on your own.** If the task and the decisions document do not settle a choice, raise it in the pull request and choose the cautious option.
 
-## Commando's
+## Commands
 
-| Commando | Wat |
+| Command | Purpose |
 |---|---|
-| `npm test` | Alle tests (`node:test`). Moeten groen zijn vóór een pull request |
-| `npm run regels` | Controleert de harde regels 1 tot en met 3: geen npm-afhankelijkheden, TypeScript zonder build-stap (geen `enum`, `namespace` of parameter properties, relatieve imports met extensie) en de SPDX-kop. Moet groen zijn vóór een pull request |
-| `npm run demo` | Server met voorbeelddata op http://127.0.0.1:4310 (gebruikerswisselaar, alleen lokaal) |
-| `helm lint deploy/helm/servry` | Controleert de Helm-chart |
+| `npm test` | Run all tests with `node:test`; must pass before a pull request |
+| `npm run regels` | Check requirements 1–3: no npm dependencies, TypeScript without a build step, relative import extensions and SPDX headers; must pass before a pull request |
+| `npm run demo` | Start the demo with fictional data at http://127.0.0.1:4310; the development user switcher is local only |
+| `helm lint deploy/helm/servry` | Lint the Helm chart |
 
-## Structuur
+## Repository layout
 
+```text
+packages/core              schema, storage, permissions, records, HTTP, events, metrics, and OpenTelemetry
+packages/case-management   cases, accounts, contacts, and contracts
+packages/crm-connectors    CRM integrations
+apps/server                server and the create-admin CLI command
+apps/web                   web interface without a framework
+deploy/helm/servry         Helm chart
+docs/                      design and decisions
+scripts/                   utilities, including the rules checker
+taken/                     implementation backlog
 ```
-packages/core              kern: schema, opslag, rechten, records, HTTP, gebeurtenissen, metrics, OpenTelemetry
-packages/case-management   eerste module: zaken, accounts, contactpersonen, contracten
-packages/crm-connectors    koppelingen met CRM's
-apps/server                de server en het CLI-commando create-admin
-apps/web                   de webinterface (zonder framework)
-deploy/helm/servry         Helm-chart
-docs/                      ontwerp en beslissingen
-scripts/                   hulpscripts, zoals de regelcontrole
-taken/                     de takenlijst: wat er gebouwd moet worden
-```
 
-## Een taak oppakken
+## Starting a task
 
-1. **Kies** een taak in [`taken/`](taken/README.md) met `status: open` waarvan alle afhankelijkheden `klaar` zijn. Volg de volgorde in `taken/README.md`. Kijk ook naar de open pull requests (`gh pr list`): een taak met een (draft) pull request is bezet, ook als er op `main` nog `status: open` staat.
-2. **Maak een branch:** `taak/<nummer>-<korte-naam>`, bijv. `taak/T02-postgres-client`. Eén taak per branch en per pull request.
-3. **Claim de taak:** zet in het taakbestand `status: bezig` en `door: <naam van de agent>`, commit dat als eerste en open direct een **draft pull request**. Zo ziet iedereen dat de taak bezet is.
-4. **Bouw binnen de scope.** Wat onder "Niet doen" staat, doe je niet. Kom je iets tegen dat buiten de taak valt, noteer het in de pull request.
-5. **Klaar als:**
-   - alle acceptatiecriteria uit de taak zijn gehaald;
-   - `npm test` en `npm run regels` groen zijn en nieuwe code eigen tests heeft;
-   - de documentatie is bijgewerkt waar de taak dat vraagt;
-   - het taakbestand op `status: review` staat.
-6. **Zet de pull request op "ready for review"**, met in de beschrijving: wat, waarom, hoe getest, en open vragen. Gebruik het sjabloon.
+1. Choose a task in [the backlog](taken/README.md) with `status: open` and dependencies marked `klaar`. Follow the backlog order and check open pull requests (`gh pr list`). A task with a pull request, including a draft, is already taken even if `main` still says `status: open`.
+2. Work on one branch and one pull request per task. Use `taak/<number>-<short-name>`, for example `taak/T02-postgres-client`.
+3. Claim the task by setting `status: bezig` and `door: <contributor name>` in the task file. Commit the claim first and open a **draft pull request** so others can see the task is taken.
+4. Work within scope. Leave anything under “Niet doen” or “Out of scope” unchanged. Record unrelated findings in the pull request.
+5. Before handing over for review, meet the acceptance criteria, add tests for new code, pass `npm test` and `npm run regels`, update the documentation where required, and set the task file to `status: review`.
+6. Mark the pull request ready for review and use the template to explain what changed, why, how it was tested and which questions remain.
 
-## Review en mergen
+## Review and merge
 
-- `main` is beschermd. Wijzigingen komen er alleen via een pull request, en die kan pas gemerged worden als:
-  - de checks `test`, `helm` en `regels` groen zijn;
-  - de branch bij is met `main` (anders eerst `main` in de branch mergen of "Update branch").
+- `main` is protected. All changes go through a pull request. The `test`, `helm` and `regels` checks must pass, and the branch must be up to date with `main`. Direct pushes, force pushes and deletion of `main` are prohibited.
+- Claude reviews each pull request and records findings in a GitHub review. Address findings on the same branch.
+- After approval, the contributor sets the task file and the table in `taken/README.md` to `status: klaar` in the final commit. The project owner then merges the pull request. Do not commit separately to `main`.
+- Do not merge or enable auto-merge yourself unless the project owner asks you to do so.
 
-  Rechtstreeks pushen, force-pushen en `main` verwijderen kan niet.
-- Claude reviewt elke pull request en zet bevindingen als review in de pull request.
-- Verwerk de bevindingen in dezelfde branch.
-- Na goedkeuring van de review zet de uitvoerder als laatste commit het taakbestand en de tabel in `taken/README.md` op `status: klaar`. Daarna merget de initiatiefnemer; een losse commit op `main` kan niet.
-- Merge nooit zelf en zet geen auto-merge aan, tenzij de initiatiefnemer daar om vraagt.
+## Task states
 
-## Statussen van een taak
-
-`open` → `bezig` → `review` → `klaar`. Kan een taak niet verder (bijv. omdat een beslissing nodig is), zet dan `status: geblokkeerd` met de reden.
+Keep the existing values: `open` → `bezig` → `review` → `klaar`. If work cannot continue, for example because a decision is needed, set `status: geblokkeerd` and explain why.
