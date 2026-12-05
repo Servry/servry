@@ -8,6 +8,7 @@ import { ForbiddenError, NotFoundError, SYSTEM_SUBJECT, UnauthorizedError, Valid
 import type { Batch, ConnectorMapping, SyncResult } from './sync.ts';
 import { CrmSync, mapItems } from './sync.ts';
 import { fetchBatch } from './rest.ts';
+import { migrations } from './migrations/index.ts';
 
 export { CrmSync, getPath, mapItems } from './sync.ts';
 export type { Batch, ConnectorMapping, EntityMapping, SyncResult } from './sync.ts';
@@ -56,6 +57,7 @@ export const crmConnectorsModule: ServryModule = {
   version: '0.1.0',
   description: 'Synchroniseer accounts, contactpersonen en SLA-niveaus met een extern CRM',
   dependsOn: ['core', 'case-management'],
+  migrations,
   tables: [
     {
       name: 'crm_connector',

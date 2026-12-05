@@ -3,12 +3,14 @@
 
 import type { ServryModule } from './platform.ts';
 import { SYSTEM_SUBJECT } from './access/engine.ts';
+import { migrations } from './migrations/index.ts';
 
 export const coreModule: ServryModule = {
   name: 'core',
   label: 'Kern',
   version: '0.1.0',
   description: 'Gebruikers, groepen, rechten en SLA-beleid',
+  migrations,
   tables: [
     {
       name: 'user',

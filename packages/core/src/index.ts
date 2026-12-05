@@ -16,3 +16,4 @@ export * from './metrics.ts';
 export * from './events.ts';
 export * from './ops.ts';
 export * from './otel/index.ts';
+export * from './migrations.ts';

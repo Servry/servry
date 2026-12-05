@@ -7,6 +7,7 @@ import { policies } from './policies.ts';
 import { enrichCustomer, hooks } from './hooks.ts';
 import { seed } from './seed.ts';
 import { caseMetrics } from './metrics.ts';
+import { migrations } from './migrations/index.ts';
 
 export { tables, CASE_STATUSES, OPEN_STATUSES } from './tables.ts';
 export { policies } from './policies.ts';
@@ -20,6 +21,7 @@ export const caseManagementModule: ServryModule = {
   description: 'Accounts, contactpersonen, contracten, zaken met SLA en een klantportaal',
   dependsOn: ['core'],
   tables,
+  migrations,
   policies,
   hooks,
   subjectEnrichers: [enrichCustomer],

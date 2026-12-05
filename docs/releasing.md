@@ -2,7 +2,8 @@
 
 This document describes how Servry is versioned, released and verified. The policy was decided on 2026-12-05
 (see the [decision log](06-risicos-en-beslissingen.md)) and is built in [T28](../taken/T28-release-pipeline.md).
-The upgrade test that every release must pass is [T29](../taken/T29-migration-registry.md).
+The upgrade test that every release must pass is [T29](../taken/T29-migration-registry.md); how migrations
+work and how to write one is in [docs/migrations.md](migrations.md).
 
 ## Versioning
 

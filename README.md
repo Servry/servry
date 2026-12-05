@@ -103,6 +103,7 @@ node apps/server/src/cli.ts create-admin --name "Beheerder" --email beheer@examp
 | [`packages/core`](packages/core) | Datamodel als metadata, opslag, **rechtenmodel**, SLA-motor (kantooruren, tijdzones, feestdagen, pauzeren), records met audit-tijdlijn, HTTP-API, CloudEvents-outbox, Prometheus-metrics, OpenTelemetry (tracing, OTLP-export, logging) | Ja: de basis voor elke module |
 | [`packages/case-management`](packages/case-management) | Accounts (met hiërarchie), contactpersonen, contracten, zaken, reacties en interne notities, SLA per contract, klantportaal-rechten | Ja |
 | [`packages/crm-connectors`](packages/crm-connectors) | Koppeling met externe CRM's: ophalen via elke JSON/REST-API of laten aanleveren via een webhook. Het SLA-niveau uit het CRM wordt een contract, zodat Servry de deadlines berekent | Ja |
+| [`packages/tmf-api`](packages/tmf-api) | TM Forum Open APIs as a translation layer over Servry records, under the same permissions as the REST API: TMF621 Trouble Ticket v5 on cases | Yes |
 | [`apps/server`](apps/server) | Stelt het platform samen uit de modules en start de server, de beheerpoort en de aflevering van gebeurtenissen; beheeropdracht `create-admin` | — |
 | [`deploy/helm/servry`](deploy/helm/servry) | Helm-chart: probes, beveiligde pod, volume, ServiceMonitor en alerts (Prometheus Operator), gebeurtenissen naar Knative of Strimzi, OpenTelemetry naar een Collector | — |
 | [`apps/web`](apps/web) | Eenvoudige web-UI in plain JavaScript (Nederlands): zaken, gesprek, tijdlijn, SLA, rechtenuitleg | — |
