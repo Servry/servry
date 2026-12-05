@@ -15,7 +15,7 @@ import { lookup as dnsLookup } from 'node:dns';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import type { HookContext, Platform, Row, ServryModule, TableDef, TableHooks } from '@servry/core';
+import type { HookContext, Platform, Row, ServryModule, Subject, TableDef, TableHooks } from '@servry/core';
 import { NotFoundError, SYSTEM_SUBJECT, ValidationError, backoffMs, log, sendJson } from '@servry/core';
 import { bodyObject, tmfRoute, type TmfContext } from './base.ts';
 import { TMF621_BASE, toTicket } from './tmf621.ts';
@@ -35,7 +35,10 @@ export type TroubleTicketEventType = (typeof TT_EVENTS)[number];
 // Callback security
 
 export interface HubSecurity {
-  /** Allow http:// callbacks. Only in development mode (SERVRY_DEV=1). */
+  /**
+   * Allow http:// callbacks to this machine only (loopback addresses), for local development (SERVRY_DEV=1).
+   * Never allows http to any other address, whatever else is set.
+   */
   allowHttp: boolean;
   /** Allow private, loopback and link-local addresses. Only when set explicitly (SERVRY_TMF_HUB_ALLOW_PRIVATE=1). */
   allowPrivate: boolean;
@@ -85,6 +88,26 @@ export function isBlockedAddress(address: string): boolean {
   return true;
 }
 
+const LOOPBACK = new BlockList();
+LOOPBACK.addSubnet('127.0.0.0', 8, 'ipv4');
+LOOPBACK.addAddress('::1', 'ipv6');
+
+export function isLoopbackAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) return LOOPBACK.check(address, 'ipv4');
+  if (family === 6) {
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+    return mapped ? LOOPBACK.check(mapped[1], 'ipv4') : LOOPBACK.check(address, 'ipv6');
+  }
+  return false;
+}
+
+/** Whether a callback may reach this address: http only to loopback in development, https outside blocked ranges. */
+function addressAllowed(address: string, sec: HubSecurity, http: boolean): boolean {
+  if (http) return sec.allowHttp && isLoopbackAddress(address);
+  return sec.allowPrivate || !isBlockedAddress(address);
+}
+
 const lookupAll = (host: string): Promise<string[]> =>
   new Promise((ok, fail) => dnsLookup(host, { all: true }, (err, list) => (err ? fail(err) : ok(list.map((a) => a.address)))));
 
@@ -97,10 +120,11 @@ export async function checkCallback(raw: unknown, sec: HubSecurity): Promise<str
   } catch {
     throw new ValidationError(`'callback' must be a URL`);
   }
-  if (u.protocol !== 'https:' && !(sec.allowHttp && u.protocol === 'http:')) throw new ValidationError(`'callback' must be an https URL`);
+  const http = u.protocol === 'http:';
+  if (u.protocol !== 'https:' && !(sec.allowHttp && http)) throw new ValidationError(`'callback' must be an https URL`);
   if (u.username || u.password) throw new ValidationError(`'callback' may not contain credentials`);
   if (u.hash) throw new ValidationError(`'callback' may not contain a fragment`);
-  if (!sec.allowPrivate) {
+  if (http || !sec.allowPrivate) {
     const host = u.hostname.replace(/^\[|\]$/g, '');
     let addresses: string[];
     try {
@@ -108,19 +132,23 @@ export async function checkCallback(raw: unknown, sec: HubSecurity): Promise<str
     } catch {
       throw new ValidationError(`The host of 'callback' cannot be resolved`);
     }
-    if (!addresses.length || addresses.some(isBlockedAddress)) {
-      throw new ValidationError(`'callback' may not point to a private, loopback or link-local address`);
+    if (!addresses.length || addresses.some((a) => !addressAllowed(a, sec, http))) {
+      throw new ValidationError(
+        http
+          ? `'callback' must be an https URL; http is only allowed to this machine in development mode`
+          : `'callback' may not point to a private, loopback or link-local address`,
+      );
     }
   }
   return u.toString();
 }
 
 /** DNS lookup for deliveries that refuses blocked addresses, so a rebinding host cannot redirect to them. */
-function guardedLookup(sec: HubSecurity): LookupFunction {
+function guardedLookup(sec: HubSecurity, http: boolean): LookupFunction {
   return ((host: string, options: unknown, callback: (...args: unknown[]) => void) => {
     dnsLookup(host, { ...(options as object), all: true }, (err, list) => {
       if (err) return callback(err);
-      const ok = sec.allowPrivate ? list : list.filter((a) => !isBlockedAddress(a.address));
+      const ok = list.filter((a) => addressAllowed(a.address, sec, http));
       if (!ok.length) return callback(new Error('callback resolves to a blocked address'));
       if ((options as { all?: boolean })?.all) return callback(null, ok);
       return callback(null, ok[0].address, ok[0].family);
@@ -136,6 +164,8 @@ export const hubTables: TableDef[] = [
     name: 'tmf_hub',
     label: 'TMF event subscriptions',
     display: 'callback',
+    // A subscription's callback is private to the subscriber: it never goes into the shared CloudEvents stream.
+    events: false,
     fields: [
       { name: 'api', type: 'string', label: 'API', required: true },
       { name: 'callback', type: 'string', label: 'Callback', required: true },
@@ -153,6 +183,8 @@ export const hubTables: TableDef[] = [
       { name: 'event_type', type: 'string', label: 'Event type', required: true },
       { name: 'record_id', type: 'string', label: 'Case', required: true },
       { name: 'snapshot', type: 'json', label: 'Case at deletion' },
+      // What changed: case field names, or `note:<id>` for a new note. Delivery checks the subscriber may see it.
+      { name: 'changed', type: 'json', label: 'Changed' },
       { name: 'status', type: 'string', label: 'Status', required: true },
       { name: 'attempts', type: 'integer', label: 'Attempts', default: 0 },
       { name: 'next_attempt_at', type: 'datetime', label: 'Next attempt', required: true },
@@ -222,7 +254,8 @@ const subscriptionHooks: TableHooks = {
 // ---------------------------------------------------------------------------------------------------------
 // Enqueue (inside the transaction of the change)
 
-async function enqueue(p: Platform, type: TroubleTicketEventType, caseId: string, snapshot?: Row): Promise<void> {
+async function enqueue(p: Platform, type: TroubleTicketEventType, caseId: string, opts: { snapshot?: Row; changed?: string[] } = {}): Promise<void> {
+  const { snapshot, changed } = opts;
   const subs = await p.store.all(`SELECT "id", "query" FROM "tmf_hub" WHERE "api" = ?`, ['troubleTicket']);
   if (!subs.length) return;
   const now = p.now().toISOString();
@@ -236,9 +269,9 @@ async function enqueue(p: Platform, type: TroubleTicketEventType, caseId: string
     if (types && !types.has(type)) continue;
     const seq = await p.store.nextSequence('tmf_hub_delivery');
     await p.store.run(
-      `INSERT INTO "tmf_hub_delivery" ("id", "seq", "subscription", "event_type", "record_id", "snapshot", "status", "attempts", "next_attempt_at", "created_at", "updated_at", "created_by", "updated_by")
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, 'system', 'system')`,
-      [randomUUID(), seq, String(sub.id), type, caseId, snapshot ? JSON.stringify(snapshot) : null, now, now, now],
+      `INSERT INTO "tmf_hub_delivery" ("id", "seq", "subscription", "event_type", "record_id", "snapshot", "changed", "status", "attempts", "next_attempt_at", "created_at", "updated_at", "created_by", "updated_by")
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, 'system', 'system')`,
+      [randomUUID(), seq, String(sub.id), type, caseId, snapshot ? JSON.stringify(snapshot) : null, changed ? JSON.stringify(changed) : null, now, now, now],
     );
   }
 }
@@ -250,21 +283,21 @@ const caseHooks: TableHooks = {
   afterCreate: async ({ platform: p, row }: HookContext) => enqueue(p, 'TroubleTicketCreateEvent', String(row.id)),
   afterUpdate: async ({ platform: p, row, prev }: HookContext) => {
     if (!prev) return;
-    if (prev.status !== row.status) await enqueue(p, 'TroubleTicketStatusChangeEvent', String(row.id));
+    if (prev.status !== row.status) await enqueue(p, 'TroubleTicketStatusChangeEvent', String(row.id), { changed: ['status'] });
     const def = p.schema.get('case');
     // System-maintained fields (deadlines, response and resolution times) follow from other changes; they do not
     // count on their own, so a status change does not also send an attribute change.
-    const other = def.fields.some(
-      (f) => !f.system && !BOOKKEEPING.has(f.name) && JSON.stringify(prev[f.name] ?? null) !== JSON.stringify(row[f.name] ?? null),
-    );
-    if (other) await enqueue(p, 'TroubleTicketAttributeValueChangeEvent', String(row.id));
+    const other = def.fields
+      .filter((f) => !f.system && !BOOKKEEPING.has(f.name) && JSON.stringify(prev[f.name] ?? null) !== JSON.stringify(row[f.name] ?? null))
+      .map((f) => f.name);
+    if (other.length) await enqueue(p, 'TroubleTicketAttributeValueChangeEvent', String(row.id), { changed: other });
   },
-  afterDelete: async ({ platform: p, row }: HookContext) => enqueue(p, 'TroubleTicketDeleteEvent', String(row.id), row),
+  afterDelete: async ({ platform: p, row }: HookContext) => enqueue(p, 'TroubleTicketDeleteEvent', String(row.id), { snapshot: row }),
 };
 
 const noteHooks: TableHooks = {
   // A new note changes the ticket's `note` attribute.
-  afterCreate: async ({ platform: p, row }: HookContext) => enqueue(p, 'TroubleTicketAttributeValueChangeEvent', String(row.case)),
+  afterCreate: async ({ platform: p, row }: HookContext) => enqueue(p, 'TroubleTicketAttributeValueChangeEvent', String(row.case), { changed: [`note:${String(row.id)}`] }),
 };
 
 export const hubHooks: Record<string, TableHooks> = { tmf_hub: subscriptionHooks, case: caseHooks, case_note: noteHooks };
@@ -398,7 +431,7 @@ export class HubDispatcher {
     // Subscriptions with a notification waiting for a retry are left out of the batch, so their backlog cannot
     // fill it and hold up other subscriptions.
     const rows = await store.all(
-      `SELECT "id", "seq", "subscription", "event_type", "record_id", "snapshot", "attempts", "next_attempt_at", "created_at"
+      `SELECT "id", "seq", "subscription", "event_type", "record_id", "snapshot", "changed", "attempts", "next_attempt_at", "created_at"
        FROM "tmf_hub_delivery" WHERE "status" = 'pending' AND "subscription" NOT IN (
          SELECT "subscription" FROM "tmf_hub_delivery" WHERE "status" = 'pending' AND "next_attempt_at" > ?
        ) ORDER BY "seq" LIMIT ?`,
@@ -477,6 +510,8 @@ export class HubDispatcher {
       // The ticket as it is now, as the subscriber may see it now.
       const row = await p.records.load('case', String(r.record_id));
       if (!row || !(await p.access.canRow(subject, 'case', 'read', row))) return 'skipped';
+      // Only announce a change the subscriber may see: a change to fields or notes hidden from them sends nothing.
+      if (!(await this.changeVisible(subject, row, r.changed))) return 'skipped';
       ticket = await toTicket(p, subject, await p.records.present(subject, 'case', row), null);
     }
     const event = {
@@ -492,6 +527,35 @@ export class HubDispatcher {
     return this.post(`${base}/${listenerPath(type)}`, event);
   }
 
+  /** True when the subscriber may see at least one of the changes; null (create, delete) means the whole ticket. */
+  private async changeVisible(subject: Subject, row: Row, raw: unknown): Promise<boolean> {
+    let changed: unknown;
+    try {
+      changed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch {
+      return false;
+    }
+    if (changed === null || changed === undefined) return true;
+    if (!Array.isArray(changed)) return false;
+    const fields = await this.p.access.readableFields(subject, 'case', row);
+    for (const c of changed) {
+      if (typeof c !== 'string') continue;
+      if (c.startsWith('note:')) {
+        const note = await this.p.records.load('case_note', c.slice(5));
+        if (
+          note &&
+          (await this.p.access.canRow(subject, 'case_note', 'read', note)) &&
+          (await this.p.access.readableFields(subject, 'case_note', note)).has('body')
+        ) {
+          return true;
+        }
+      } else if (fields.has(c)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** POSTs one notification. No redirects; the address is checked after DNS resolution. */
   private post(url: string, body: unknown): Promise<'delivered' | { error: string }> {
     const sec = this.opts.security ?? security();
@@ -501,9 +565,10 @@ export class HubDispatcher {
     } catch {
       return Promise.resolve({ error: 'invalid callback' });
     }
-    if (u.protocol !== 'https:' && !(sec.allowHttp && u.protocol === 'http:')) return Promise.resolve({ error: 'callback must be https' });
+    const http = u.protocol === 'http:';
+    if (u.protocol !== 'https:' && !(sec.allowHttp && http)) return Promise.resolve({ error: 'callback must be https' });
     const host = u.hostname.replace(/^\[|\]$/g, '');
-    if (isIP(host) && !sec.allowPrivate && isBlockedAddress(host)) return Promise.resolve({ error: 'callback address is blocked' });
+    if (isIP(host) && !addressAllowed(host, sec, http)) return Promise.resolve({ error: 'callback address is blocked' });
     const payload = Buffer.from(JSON.stringify(body));
     const send = u.protocol === 'https:' ? httpsRequest : httpRequest;
     return new Promise((done) => {
@@ -512,7 +577,7 @@ export class HubDispatcher {
         {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'content-length': String(payload.length) },
-          lookup: guardedLookup(sec),
+          lookup: guardedLookup(sec, http),
           timeout: this.opts.timeoutMs ?? 10_000,
         },
         (res) => {

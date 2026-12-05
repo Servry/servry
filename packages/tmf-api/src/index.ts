@@ -11,7 +11,7 @@ import { hubModulePart } from './hub.ts';
 
 export * from './base.ts';
 export * from './paths.ts';
-export { HUB_PATH, HubDispatcher, TT_EVENTS, checkCallback, hubSecurityFromEnv, isBlockedAddress, listenerPath, parseHubQuery, setHubSecurity } from './hub.ts';
+export { HUB_PATH, HubDispatcher, TT_EVENTS, checkCallback, hubSecurityFromEnv, isBlockedAddress, isLoopbackAddress, listenerPath, parseHubQuery, setHubSecurity } from './hub.ts';
 export type { HubDispatcherOptions, HubFlushResult, HubSecurity } from './hub.ts';
 export { ROLE_INDIVIDUAL_ACCOUNT, organizationRef, partyRef } from './party.ts';
 export { agreementStatus } from './agreement.ts';

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { HubDispatcher, isBlockedAddress, setHubSecurity } from '../src/index.ts';
+import { HubDispatcher, checkCallback, isBlockedAddress, isLoopbackAddress, setHubSecurity } from '../src/index.ts';
 import { start } from './helpers/server.ts';
 
 const TT = '/tmf-api/troubleTicket/v5/troubleTicket';
@@ -125,6 +125,56 @@ test('A subscriber gets only tickets they may read, with only the fields they ma
   assert.equal(result.skipped, 1, 'the notification about Pieter’s ticket is not sent to Eva');
 });
 
+test('A change the subscriber may not see sends nothing, even if they may read the ticket', async (t) => {
+  const { p, call, rx, hub, subscribe } = await setup(t);
+  await subscribe('u-eva');
+  await subscribe('u-audit');
+  const caseId = String((await p.store.get(`SELECT "id" FROM "case" WHERE "number" = ?`, ['CS0000003']))!.id);
+  const audience = () => rx.got.map((g) => (g.body.event.troubleTicket.relatedParty ? 'eva' : 'auditor')).sort();
+
+  // The description is hidden from the auditor: only Eva hears about it.
+  await call(`${TT}/CS0000003`, { user: 'u-sam', method: 'PATCH', type: merge, body: { description: 'Updated description' } });
+  await hub.flush();
+  assert.deepEqual(audience(), ['eva']);
+
+  // An internal work note is hidden from the customer, and notes are hidden from the auditor: nobody hears about it.
+  rx.got.length = 0;
+  const note = await call('/api/t/case_note', { user: 'u-sam', method: 'POST', body: { case: caseId, kind: 'work_note', body: 'Internal only' } });
+  assert.equal(note.status, 201, JSON.stringify(note.json));
+  const internal = await hub.flush();
+  assert.equal(internal.delivered, 0);
+  assert.equal(internal.skipped, 2);
+
+  // A comment is visible to Eva.
+  await call(`${TT}/CS0000003`, { user: 'u-sam', method: 'PATCH', type: merge, body: { note: [{ text: 'We are on it' }] } });
+  await hub.flush();
+  assert.deepEqual(audience(), ['eva']);
+
+  // A status change is visible to both.
+  rx.got.length = 0;
+  await call(`${TT}/CS0000003`, { user: 'u-sam', method: 'PATCH', type: merge, body: { status: 'pending' } });
+  await hub.flush();
+  assert.deepEqual(audience(), ['auditor', 'eva']);
+});
+
+test('Subscriptions stay out of the shared CloudEvents stream', async (t) => {
+  setHubSecurity(open);
+  t.after(() => setHubSecurity(null));
+  const { p, call } = await start(t, { events: true });
+  const rx = await receiver(t);
+  const sub = await call(HUB, { user: 'u-sam', method: 'POST', body: { callback: rx.url } });
+  assert.equal(sub.status, 201);
+  await call(`${TT}/CS0000002`, { user: 'u-sam', method: 'PATCH', type: merge, body: { name: 'Still announced' } });
+  assert.equal((await new HubDispatcher(p).flush()).delivered, 1);
+  await call(`${HUB}/${sub.json.id}`, { user: 'u-sam', method: 'DELETE' });
+  const events = await p.store.all(`SELECT "type", "payload" FROM "_outbox" ORDER BY "seq"`);
+  assert.ok(events.some((e) => String(e.type).endsWith('.case.updated')), 'normal record events are still emitted');
+  for (const e of events) {
+    assert.ok(!String(e.type).includes('tmf_hub'), `no event for ${String(e.type)}`);
+    assert.ok(!String(e.payload).includes(rx.url), 'the callback never appears in an event');
+  }
+});
+
 test('A subscription can filter on event type', async (t) => {
   const { call, rx, hub, subscribe } = await setup(t);
   await subscribe('u-sam', 'eventType=TroubleTicketStatusChangeEvent');
@@ -213,7 +263,26 @@ test('Callbacks must be https and may not point to private or loopback addresses
   assert.equal((await call(HUB, { user: 'u-sam', method: 'POST', body: {} })).status, 400, 'callback is required');
 
   assert.equal(isBlockedAddress('8.8.8.8'), false);
+  assert.equal(isLoopbackAddress('127.0.0.1'), true);
+  assert.equal(isLoopbackAddress('::ffff:127.0.0.1'), true);
+  assert.equal(isLoopbackAddress('10.0.0.1'), false);
+
   assert.equal(isBlockedAddress('2001:4860:4860::8888'), false);
   assert.equal(isBlockedAddress('172.20.0.1'), true);
   assert.equal(isBlockedAddress('fd00::1'), true);
+});
+
+test('Development mode allows http only to this machine', async () => {
+  const dev = { allowHttp: true, allowPrivate: false };
+  assert.equal(await checkCallback('http://127.0.0.1:8080/listener', dev), 'http://127.0.0.1:8080/listener');
+  assert.equal(await checkCallback('http://[::1]:8080/listener', dev), 'http://[::1]:8080/listener');
+  for (const callback of ['http://8.8.8.8/listener', 'http://10.0.0.1/listener', 'http://[2001:4860:4860::8888]/listener']) {
+    await assert.rejects(checkCallback(callback, dev), /https/, callback);
+    // Allowing private addresses does not widen http either.
+    await assert.rejects(checkCallback(callback, { allowHttp: true, allowPrivate: true }), /https/, callback);
+  }
+  // Outside development mode, http is refused even to this machine.
+  await assert.rejects(checkCallback('http://127.0.0.1:8080/listener', { allowHttp: false, allowPrivate: true }), /https/);
+  // https to this machine still needs allowPrivate, also in development mode.
+  await assert.rejects(checkCallback('https://127.0.0.1/listener', dev), /private/);
 });
