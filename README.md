@@ -3,37 +3,54 @@
 *service you own*
 
 > **Open-source service management that anyone can run, change and share.**
-> One platform with one data model and one access-control model, on which modules such as case management,
-> IT service management and field service run as apps. Self-hosted, AGPL-3.0-or-later, with no closed
-> enterprise edition.
 
-**Status:** early development, heading for the first alpha (`1.0.0-alpha.1`). Servry Core, Case Management,
-CRM connectors and the first TM Forum Open APIs work today on SQLite, PostgreSQL and MySQL. It is not ready for
-production use yet. The [roadmap](docs/09-target-architecture-and-releases.md) shows what Servry 1.0, 2.0 and
-3.0 will contain.
+Servry helps teams handle what the people they serve ask of them: customer cases, response and resolution
+deadlines, and who may see what. It runs on infrastructure you control, stores everything in an ordinary SQL
+database, and connects to other tools only through open standards. Every module is free under the
+AGPL-3.0-or-later; there is no closed enterprise edition.
 
-**Try it.** Follow the [quickstart](docs/quickstart.md): start the local demo, create a case as a customer and
-look at the same case as a support agent. Share what you find in an
+**Status:** early development, heading for the first alpha (`1.0.0-alpha.1`). Not ready for production use
+yet. **Try it** with the [quickstart](docs/quickstart.md), and share what you find in an
 [issue](https://github.com/Servry/servry/issues/new/choose).
 
----
+## The problems Servry solves
 
-## What Servry is
+| The problem | What Servry does about it |
+|---|---|
+| **Your service desk lives on someone else's platform.** Closed products price per seat, keep your data in their cloud and your processes in their scripting language. | Self-hosted and open source. Your data stays in your own SQLite, PostgreSQL or MySQL database, and every module and connector is free to use, change and share. |
+| **Nobody can say why someone sees a record.** Permissions spread over per-record scripts are hard to review or audit. | Permission rules are stored as data. One rule is both the SQL filter and the record check, and Servry explains for each record why a person may or may not see it. See the [access-control model](docs/07-access-control-model.md). |
+| **Integrations lock you in.** Vendor SDKs and product-specific connectors make every link hard to replace. | A REST API with tokens and the same permissions as any user, every change as a CloudEvent, OpenTelemetry and Prometheus for operations, and TM Forum Open APIs at the edge. Workflow tools such as Temporal, Flowable, Operaton or n8n can drive Servry from outside. |
+| **SLAs drift away from what was agreed.** Contract terms sit in the CRM while deadlines are tracked by hand in the ticket tool. | SLAs come from the customer's contract, in business hours with time zones, holidays and pausing while waiting for the customer. A CRM connector turns the CRM's SLA level into a contract, so Servry calculates the deadlines. |
+| **Running it is a project of its own.** Large platforms need many services and a long list of dependencies. | Node.js 24 and nothing else: no npm dependencies, no build step. Start with SQLite on a laptop and move to PostgreSQL or MySQL on Kubernetes with the Helm chart. |
+
+## Who it is for
+
+- **Support and service desk teams** that handle cases from customers or colleagues and want SLAs and
+  permissions they can trust and explain.
+- **Organisations that want to own their service tooling**, for example public bodies, schools, non-profits and
+  companies that need their data on their own infrastructure.
+- **Telecom operators and others in the TM Forum ecosystem** that work with Open APIs and the ODA Canvas.
+- **Developers and integrators** who automate service processes and want stable, open interfaces instead of a
+  vendor SDK.
+
+## How it fits together
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/servry-architecture-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/servry-architecture-light.svg">
+  <img alt="Servry architecture: customers, support agents and administrators use Servry. Case Management, CRM connectors and TM Forum Open APIs run on Servry Core (data model, access control, SLA engine, records with an audit timeline, REST API and a CloudEvents outbox), stored in SQLite, PostgreSQL or MySQL. Servry connects to workflow tools, event brokers, observability and external CRMs through open standards." src="docs/images/servry-architecture-light.svg" width="100%">
+</picture>
 
 - **A platform first, then apps.** Every module shares the same data model, permissions, timeline, SLA engine
   and events from [Servry Core](projects/core.md). A new module follows the same pattern and can be built and
   tested on its own.
-- **Access control at the centre.** Permissions are rules stored as data. One rule is both an SQL filter and a
-  record check, and Servry can explain for each record why someone may or may not see it. See the
-  [access-control model](docs/07-access-control-model.md).
 - **Open standards at every integration point.** CloudEvents, OpenTelemetry, Prometheus, TM Forum Open APIs
-  and Helm today; sign-in with OIDC and user provisioning with SCIM are planned for 1.0. External workflow
-  and automation tools, such as Temporal, Flowable, Operaton or n8n, can drive Servry through its REST API
-  and CloudEvents with the same permissions as any user. No proprietary protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-integrations.md).
-- **Fully open source.** Every module and connector is free to use under the AGPL. There are no paid editions
-  and no features held back.
-- **Few moving parts.** Node.js 24 or later and nothing else: no npm dependencies, no build step. Protocols
-  such as PostgreSQL, MySQL and OTLP are implemented in the project.
+  and Helm today; sign-in with OIDC and user provisioning with SCIM are planned for 1.0. No proprietary
+  protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-integrations.md).
+- **What works today and what is next.** Servry Core, Case Management, CRM connectors and the first TM Forum
+  Open APIs work on SQLite, PostgreSQL and MySQL. Email, OIDC sign-in, a knowledge base and more are listed
+  under [Not built yet](#not-built-yet); the [roadmap](docs/09-target-architecture-and-releases.md) shows
+  what Servry 1.0, 2.0 and 3.0 will contain.
 
 People who know platforms such as ServiceNow will recognise the scope: one shared platform with service desk,
 customer service and IT service management on top. Servry is not a copy of any product. It takes its own
