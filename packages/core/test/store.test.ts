@@ -235,3 +235,49 @@ test('Migration is idempotent on an existing database file', async (t) => {
 test('Database URLs are refused until the PostgreSQL and MySQL dialects exist', async () => {
   await assert.rejects(Platform.create({ db: 'postgres://localhost/servry', modules: [coreModule] }), /not supported yet/);
 });
+
+// Carried over from #23 (independent review of #21).
+test('Parent queries wait for a child savepoint to finish rolling back', async (t) => {
+  const s = await store(t);
+  await s.transaction(async () => {
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const child = s.transaction(async () => {
+      await s.run(`INSERT INTO "item" VALUES (1, ?)`, ['child']);
+      started.resolve();
+      await finish.promise;
+      throw new Error('cancel child');
+    });
+    await started.promise;
+    const parentWrite = s.run(`INSERT INTO "item" VALUES (2, ?)`, ['parent']);
+    finish.resolve();
+    await assert.rejects(child, /cancel child/);
+    await parentWrite;
+  });
+  assert.deepEqual(await names(s), ['parent']);
+});
+
+test('A failed scope settles its pending child before rolling back', async (t) => {
+  const s = await store(t);
+  for (const nested of [false, true]) {
+    let child: Promise<unknown> | undefined;
+    const fail = async () => {
+      child = s.transaction(async () => {
+        await sleep(5);
+        await s.run(`INSERT INTO "item" VALUES (1, ?)`, ['pending child']);
+      });
+      child.catch(() => undefined);
+      throw new Error('cancel scope');
+    };
+    if (nested) {
+      await s.transaction(async () => {
+        await assert.rejects(s.transaction(fail), /cancel scope/);
+        await s.run(`INSERT INTO "item" VALUES (2, ?)`, ['surviving parent']);
+      });
+    } else {
+      await assert.rejects(s.transaction(fail), /cancel scope/);
+    }
+    await child;
+    assert.deepEqual(await names(s), nested ? ['surviving parent'] : []);
+  }
+});

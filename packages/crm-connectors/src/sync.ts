@@ -85,9 +85,11 @@ export class CrmSync {
 
   private async upsert(table: string, externalId: string, data: Row): Promise<Row> {
     const existing = await this.byExternal(table, externalId);
+    // Count only after the write succeeded, so a rejected item never shows up as created or updated.
     if (!existing) {
+      const row = await this.p.records.create(SYSTEM_SUBJECT, table, { ...data, external_source: this.source, external_id: externalId });
       this.result.created++;
-      return this.p.records.create(SYSTEM_SUBJECT, table, { ...data, external_source: this.source, external_id: externalId });
+      return row;
     }
     const changes: Row = {};
     for (const [k, v] of Object.entries(data)) {
@@ -97,8 +99,9 @@ export class CrmSync {
       this.result.unchanged++;
       return existing;
     }
+    const row = await this.p.records.update(SYSTEM_SUBJECT, table, String(existing.id), changes);
     this.result.updated++;
-    return this.p.records.update(SYSTEM_SUBJECT, table, String(existing.id), changes);
+    return row;
   }
 
   private async resolvePolicy(tier: unknown): Promise<string | null> {
