@@ -1,178 +1,178 @@
-# 03 – Architectuur
+# 03 – Architecture
 
-*Voorstel. De platformkeuze wordt in fase 0 met een technische spike bevestigd.*
+*Proposal. The platform choice is confirmed in phase 0 with a technical spike.*
 
-## Principes
+## Principles
 
-1. **Platform eerst.** Eén datamodel, één CMDB, één workflowmotor, één rechtenmodel. Elk deelproject is een app op [Servry Core](../projecten/core.md).
-2. **Eén instantie per klant.** Elke klant krijgt een eigen database en omgeving, net als bij ServiceNow en bij Frappe-"sites". Dat geeft sterke isolatie; het beheer van al die instanties gebeurt centraal.
-3. **Upgradeveilig maatwerk.** Kern en maatwerk zijn strikt gescheiden (eigen velden, eigenschapsaanpassingen, eigen apps). Een upgrade breekt geen maatwerk; dat wordt automatisch getest.
-4. **Configuratie als code.** Alle configuratie is te exporteren naar git, te reviewen via pull requests en via CI uit te rollen van test naar productie. Dit vervangt de update sets van ServiceNow.
-5. **Integreren via vaste afspraken.** Externe motoren (monitoring, scanners, identiteitsbeheer) leveren gegevens aan in een vast formaat. Servry bezit de workflow, het record en de CMDB.
-6. **AI is optioneel, vervangbaar en controleerbaar.**
-7. **Alleen OSI-licenties** in alle afhankelijkheden.
-8. **Open standaarden:** OIDC/SAML/SCIM, OpenAPI, BPMN 2.0/DMN, OpenTelemetry, CycloneDX/SPDX, OSCAL, MCP.
-9. **TM Forum aan de rand.** TM Forum Open API's als vertaallaag naar buiten, met dezelfde rechten; de kern en het datamodel blijven van Servry. Zie [09 – Doelarchitectuur en opleveringen](09-doelarchitectuur-en-opleveringen.md).
+1. **Platform first.** One data model, one CMDB, one workflow engine, one access-control model. Every module is an app on [Servry Core](../projecten/core.md).
+2. **One instance per organisation.** Every organisation gets its own database and environment, as with ServiceNow and Frappe "sites". That gives strong isolation; all those instances are managed centrally.
+3. **Upgrade-safe customisation.** Core and customisation are strictly separated (custom fields, property overrides, own apps). An upgrade does not break customisation; this is tested automatically.
+4. **Configuration as code.** All configuration can be exported to git, reviewed through pull requests and rolled out through CI from test to production. This replaces ServiceNow's update sets.
+5. **Integrate through fixed contracts.** External engines (monitoring, scanners, identity management) deliver data in a fixed format. Servry owns the workflow, the record and the CMDB.
+6. **AI is optional, replaceable and verifiable.**
+7. **OSI licences only** in all dependencies.
+8. **Open standards:** OIDC/SAML/SCIM, OpenAPI, BPMN 2.0/DMN, OpenTelemetry, CycloneDX/SPDX, OSCAL, MCP.
+9. **TM Forum at the edge.** TM Forum Open APIs as an outward translation layer, with the same permissions; the core and the data model stay Servry's own. See [09 – Target architecture and releases](09-doelarchitectuur-en-opleveringen.md).
 
-## Overzicht
+## Overview
 
-*De volledige doelarchitectuur en de opleveringen (Servry 1.0, 2.0 en 3.0) staan in [09 – Doelarchitectuur en opleveringen](09-doelarchitectuur-en-opleveringen.md).*
+*The full target architecture and the releases (Servry 1.0, 2.0 and 3.0) are in [09 – Target architecture and releases](09-doelarchitectuur-en-opleveringen.md).*
 
 ```mermaid
 flowchart TB
-  subgraph Kanalen
+  subgraph Channels
     direction LR
-    Portaal[Portalen] --- Mail[E-mail] --- Chat[Chat / WhatsApp] --- Mob[Mobiel] --- API[API / MCP]
+    Portal[Portals] --- Mail[Email] --- Chat[Chat / WhatsApp] --- Mob[Mobile] --- API[API / MCP]
   end
 
-  subgraph Apps["Apps (deelprojecten)"]
+  subgraph Apps["Apps (modules)"]
     direction LR
-    ITSM --- CSM --- HR --- Field --- ITOM --- SecOps --- GRC --- Overig[...]
+    ITSM --- CSM --- HR --- Field --- ITOM --- SecOps --- GRC --- Other[...]
   end
 
   subgraph Core["Servry Core"]
     direction LR
-    Data[Datamodel + taakbasis + rechten] --- Flow[Flow: workflow, SLA, BPMN] --- CMDB[CMDB + dienstenmodel] --- AI[AI-laag + governance] --- Connect[Connect + Bridge] --- Inzicht[Inzicht]
+    Data[Data model + task base + permissions] --- Flow[Flow: workflow, SLA, BPMN] --- CMDB[CMDB + service model] --- AI[AI layer + governance] --- Connect[Connect + Bridge] --- Insight[Insight]
   end
 
-  subgraph Opslag
+  subgraph Storage
     direction LR
-    DB[(Relationele database)] --- Obj[(S3-compatibele objectopslag)] --- OLAP[(Analytische opslag - later)]
+    DB[(Relational database)] --- Obj[(S3-compatible object storage)] --- OLAP[(Analytical storage - later)]
   end
 
-  Bronnen["Externe bronnen: monitoring (Zabbix, Prometheus, OTel), scanners (DefectDojo, Wazuh), IAM (Keycloak, Entra), NetBox, cloud-API's, ERP"]
+  Sources["External sources: monitoring (Zabbix, Prometheus, OTel), scanners (DefectDojo, Wazuh), IAM (Keycloak, Entra), NetBox, cloud APIs, ERP"]
 
-  Kanalen --> Apps --> Core --> Opslag
-  Bronnen --> Connect
+  Channels --> Apps --> Core --> Storage
+  Sources --> Connect
 ```
 
-## Platformkeuze: Frappe of eigen kern
+## Platform choice: Frappe or own core
 
-**Waarom dit verandert ten opzichte van het eerste plan.** Bij één afgebakend product was nieuw bouwen in TypeScript logisch. Nu het doel de volledige breedte van ServiceNow is, wordt het hergebruik van een bestaand, metadata-gedreven platform doorslaggevend. Anders gaan er jaren op aan de basis.
+**Why this changed compared with the first plan.** For one scoped product, building anew in TypeScript was logical. Now that the goal is the full breadth of ServiceNow, reusing an existing metadata-driven platform becomes decisive. Otherwise years go into the foundation.
 
-> **Besluit (2 december 2026): eigen kern.** De eerste versie is gebouwd als lichte kern in TypeScript op Node.js, zonder externe afhankelijkheden (zie [De code](../README.md#de-code)). Redenen:
-> 1. **Rechten zijn het speerpunt.** Het rechtenmodel van Frappe (rol per DocType plus "user permissions") is te grof voor voorwaardelijke regels op record- en veldniveau die zowel lijsten filteren als losse records controleren. Zie [07 – Rechtenmodel](07-rechtenmodel.md).
-> 2. **Modules als losse pakketten.** Elk deelproject is een npm-pakket met tabellen, regels en hooks als data, en kan een eigen repository worden.
-> 3. **Bouwsnelheid.** Met AI-ondersteuning is de basis in dagen te bouwen in plaats van de geschatte 1,5–2 jaar; het voordeel van Frappe (tijd) weegt daardoor veel minder zwaar.
+> **Decision (2 December 2026): own core.** The first version is built as a light core in TypeScript on Node.js, without external dependencies (see [Run Servry](../README.md#run-servry)). Reasons:
+> 1. **Permissions are the central feature.** Frappe's permission model (role per DocType plus "user permissions") is too coarse for conditional rules at record and field level that both filter lists and check single records. See [07 – Access-control model](07-rechtenmodel.md).
+> 2. **Modules as separate packages.** Every module is an npm package with tables, rules and hooks as data, and can become its own repository.
+> 3. **Build speed.** With AI assistance the foundation can be built in days instead of the estimated 1.5–2 years; Frappe's advantage (time) therefore weighs much less.
 >
-> De spikecriteria hieronder blijven gelden als eisen aan de eigen kern. Bestaande open-source apps (Frappe Helpdesk, CRM, HR) blijven bruikbaar als inspiratie en voor import, niet als codebasis.
+> The spike criteria below still apply as requirements for our own core. Existing open-source apps (Frappe Helpdesk, CRM, HR) remain useful as inspiration and for import, not as a code base.
 
-*Oorspronkelijke afweging, ter achtergrond:*
+*Original assessment, for background:*
 
-| | **Frappe Framework** | **Eigen kern (TypeScript + PostgreSQL)** |
+| | **Frappe Framework** | **Own core (TypeScript + PostgreSQL)** |
 |---|---|---|
-| Licentie | MIT [1] | Eigen keuze |
-| Lijkt op het Now Platform | Sterk: DocTypes (metadata-gedreven tabellen en formulieren), automatische REST API, rechten, workflows, scripts, apps, sites per klant | Moet allemaal gebouwd worden |
-| Herbruikbare apps | Helpdesk en CRM (AGPLv3), ERPNext (GPLv3, incl. assets, projecten, inkoop), Frappe HR (GPLv3), Insights, Builder [1] | Geen |
-| Tijd tot een bruikbare basis | Maanden | 1,5–2 jaar |
-| Database | MariaDB standaard; PostgreSQL in bèta en grotendeels door de community onderhouden [2] | PostgreSQL |
-| Taal en stack | Python + Vue (Frappe UI) | TypeScript + React |
-| Risico's | Afhankelijk van de koers van Frappe Technologies (te beperken: MIT, forkbaar); de oude "Desk"-interface oogt als ERP; overerving tussen tabellen niet standaard | Veel bouwwerk; de breedte komt traag |
+| Licence | MIT [1] | Our own choice |
+| Resembles the Now Platform | Strongly: DocTypes (metadata-driven tables and forms), automatic REST API, permissions, workflows, scripts, apps, sites per organisation | Everything must be built |
+| Reusable apps | Helpdesk and CRM (AGPLv3), ERPNext (GPLv3, incl. assets, projects, procurement), Frappe HR (GPLv3), Insights, Builder [1] | None |
+| Time to a usable foundation | Months | 1.5–2 years |
+| Database | MariaDB by default; PostgreSQL in beta and largely maintained by the community [2] | PostgreSQL |
+| Language and stack | Python + Vue (Frappe UI) | TypeScript + React |
+| Risks | Depends on the direction of Frappe Technologies (mitigated: MIT, forkable); the old "Desk" interface looks like an ERP; inheritance between tables not standard | A lot of building; the breadth comes slowly |
 
-### Spikecriteria
+### Spike criteria
 
-Vier weken, met één echte flow (incident → probleem → change, met CMDB-koppeling en een klantzaak die escaleert):
+Four weeks, with one real flow (incident → problem → change, with a CMDB link and a customer case that escalates):
 
-| # | Criterium | Hard? |
+| # | Criterion | Hard? |
 |---|---|---|
-| 1 | **Gedeelde taakbasis** te modelleren: één wachtrij "mijn werk" over ITSM, CSM en HR heen, met gedeelde SLA-motor (zie hieronder) | Ja |
-| 2 | **Prestaties:** lijst- en zoekresponstijd p95 < 1 s bij 10 mln taken en 2 mln CI's | Ja |
-| 3 | **Rechten op record- en veldniveau**, inclusief voorwaardelijke regels ("alleen eigen groep", "alleen eigen account") | Ja |
-| 4 | **Upgradeveilig maatwerk:** maatwerk overleeft een minor- en een major-upgrade van het framework | Ja |
-| 5 | **Configuratie als code:** volledige app-configuratie via git exporteren en importeren, zonder handwerk | Ja |
-| 6 | **Interface:** de agentwerkplek in Frappe UI haalt het niveau van moderne tools (getest met 5 servicedeskmedewerkers) | Nee, wel zwaar |
-| 7 | **Database:** MariaDB volstaat; vectorzoeken via MariaDB (vectorondersteuning in recente versies, controleren) of aparte vectoropslag | Nee |
-| 8 | **Governance:** contact met Frappe-maintainers; een fork-scenario is uitgewerkt | Nee |
+| 1 | **Shared task base** can be modelled: one "my work" queue across ITSM, CSM and HR, with a shared SLA engine (see below) | Yes |
+| 2 | **Performance:** list and search response time p95 < 1 s with 10 million tasks and 2 million CIs | Yes |
+| 3 | **Permissions at record and field level**, including conditional rules ("own group only", "own account only") | Yes |
+| 4 | **Upgrade-safe customisation:** customisation survives a minor and a major upgrade of the framework | Yes |
+| 5 | **Configuration as code:** export and import the full app configuration through git, without manual work | Yes |
+| 6 | **Interface:** the agent workspace in Frappe UI reaches the level of modern tools (tested with 5 service desk agents) | No, but weighs heavily |
+| 7 | **Database:** MariaDB is enough; vector search through MariaDB (vector support in recent versions, to be checked) or separate vector storage | No |
+| 8 | **Governance:** contact with Frappe maintainers; a fork scenario is worked out | No |
 
-**Valt één hard criterium af?** Dan bouwen we een eigen kern in TypeScript + PostgreSQL. Dat is langzamer; de eerste golf van de roadmap schuift dan ~6–9 maanden op.
+**Does one hard criterion fail?** Then we build our own core in TypeScript + PostgreSQL. That is slower; the first wave of the roadmap then moves by ~6–9 months.
 
-## Modulaire opbouw
+## Modular structure
 
-- **Elk deelproject is een eigen pakket en repository** (`@servry/core`, `@servry/case-management`, `@servry/crm-connectors`, later `@servry/itsm`, ...). Klanten installeren alleen wat ze gebruiken.
-- **Taakbasis.** ServiceNow laat alle werkitems erven van één tabel `task`. Servry gebruikt geen overerving tussen tabellen, dus het voorstel is:
-  - Elk werkitem (Incident, Case, HRCase, WorkOrder, SecurityIncident...) is een eigen DocType dat een gedeelde **taakinterface** implementeert (velden + gedrag via een gedeelde controller).
-  - Een centrale **TaakIndex** houdt per werkitem de gedeelde velden bij (toegewezen aan, groep, prioriteit, SLA-stand, status). Wachtrijen, de SLA-motor, "mijn werk" en rapportages over apps heen draaien daarop.
-- **Uitbreidingspunten in Core:** hooks voor taakgebeurtenissen, gedeelde componenten voor de werkplek, registratie van AI-taken, CMDB-klassen, portaalwidgets.
-- **Een app mag Core niet forken.** Heeft een app iets nodig, dan gaat dat via de architectuurraad naar Core.
+- **Every module is its own package and repository** (`@servry/core`, `@servry/case-management`, `@servry/crm-connectors`, later `@servry/itsm`, ...). Installations only include what they use.
+- **Task base.** ServiceNow lets all work items inherit from one `task` table. Servry does not use inheritance between tables, so the proposal is:
+  - Every work item (Incident, Case, HRCase, WorkOrder, SecurityIncident...) is its own DocType that implements a shared **task interface** (fields + behaviour through a shared controller).
+  - A central **TaskIndex** keeps the shared fields per work item (assigned to, group, priority, SLA state, status). Queues, the SLA engine, "my work" and reports across apps run on it.
+- **Extension points in Core:** hooks for task events, shared components for the workspace, registration of AI tasks, CMDB classes, portal widgets.
+- **An app may not fork Core.** If an app needs something, it goes to Core through the architecture board.
 
-## Kern van het datamodel
+## Core of the data model
 
 ```
 Core
- ├─ Organisatie, Persoon, Afdeling, Locatie, Kantooruren
- ├─ Gebruiker, Groep, Rol, Toegangsregel
- ├─ TaakIndex           (gedeelde velden van elk werkitem)
- ├─ Tijdlijn            (onveranderlijk: wijzigingen, notities, berichten, AI-acties)
- ├─ SLA-beleid, SLA-timer, Goedkeuring
- ├─ Kennisartikel       (+ vector)
- ├─ ConfiguratieItem, CI-relatie, CI-klasse
- ├─ Dienst-model        (bedrijfsdienst → dienstaanbod → applicatiedienst → CI; technische dienst)
- ├─ AI-actie            (model, prompt-versie, input-hash, output, geaccepteerd/aangepast/afgewezen, door wie)
- ├─ AI-agent            (register: doel, rechten, eigenaar, status)
- └─ EigenVeld-definitie (per objecttype)
+ ├─ Organisation, Person, Department, Location, BusinessHours
+ ├─ User, Group, Role, AccessRule
+ ├─ TaskIndex           (shared fields of every work item)
+ ├─ Timeline            (immutable: changes, notes, messages, AI actions)
+ ├─ SLAPolicy, SLATimer, Approval
+ ├─ KnowledgeArticle    (+ vector)
+ ├─ ConfigurationItem, CIRelation, CIClass
+ ├─ Service model       (business service → service offering → application service → CI; technical service)
+ ├─ AIAction            (model, prompt version, input hash, output, accepted/edited/rejected, by whom)
+ ├─ AIAgent             (register: purpose, permissions, owner, status)
+ └─ CustomFieldDefinition (per object type)
 
-Apps (voorbeelden)
- ├─ ITSM:  Incident, Probleem, Change, Verzoek, CatalogusItem, CbwMelding
- ├─ CSM:   Account, Contract, Entitlement, InstalledBaseItem, Klantzaak, Enquête
- ├─ HR:    HRZaak, Levensgebeurtenis, Medewerkerdocument
- └─ Field: Werkorder, Afspraak, Monteur, Onderdeelgebruik
+Apps (examples)
+ ├─ ITSM:  Incident, Problem, Change, Request, CatalogItem, CbwReport
+ ├─ CSM:   Account, Contract, Entitlement, InstalledBaseItem, CustomerCase, Survey
+ ├─ HR:    HRCase, LifeEvent, EmployeeDocument
+ └─ Field: WorkOrder, Appointment, Technician, PartUsage
 ```
 
-Het **dienstenmodel** volgt de logica van ServiceNow's CSDM (bedrijfsdiensten, applicatiediensten, technische diensten). Het wordt als open specificatie gepubliceerd, zodat ook andere tools het kunnen gebruiken.
+The **service model** follows the logic of ServiceNow's CSDM (business services, application services, technical services). It is published as an open specification so that other tools can use it too.
 
-## Integratie: Connect en Bridge
+## Integration: Connect and Bridge
 
-- **Cloud native eerst.** Waar Servry iets koppelt, ondersteunt het standaard de CNCF-manier: CloudEvents voor gebeurtenissen (naar Knative, Argo Events, Dapr of Kafka via Strimzi), Prometheus en OpenTelemetry (OTLP) voor metrics, traces en logs, Helm voor de uitrol, later CloudNativePG en OIDC (Keycloak/Dex). Servry zelf hoeft geen CNCF-project te worden. Zie [08 – Cloud native koppelingen](08-cloud-native-koppelingen.md).
-- **Connect** is de integratielaag: connectoren met een vast contract (authenticatie, mapping, foutafhandeling, logging), plus een bibliotheek van kant-en-klare koppelingen. De Activepieces-kern (MIT) wordt geëvalueerd als basis. n8n is ongeschikt als ingebouwde motor vanwege de licentie.
-- **Bridge** is de tegenhanger van de MID Server: een lichte agent in het netwerk van de klant. Hij maakt alleen uitgaande verbindingen en doet discovery (osquery, SNMP, cloud-API's) en koppelingen met systemen op locatie.
-- **Inname van events:** webhooks voor Prometheus Alertmanager en Zabbix, plus OpenTelemetry. Ontdubbelen en correleren gebeurt in Servry Events.
-- **Identificatie en reconciliatie:** elke import (discovery, NetBox, Intune, ERP) loopt door één motor die bepaalt welk CI het is en welke bron leidend is, net als de Identification & Reconciliation Engine van ServiceNow.
+- **Cloud native first.** Where Servry integrates, it supports the CNCF way by default: CloudEvents for events (to Knative, Argo Events, Dapr or Kafka through Strimzi), Prometheus and OpenTelemetry (OTLP) for metrics, traces and logs, Helm for deployment, later CloudNativePG and OIDC (Keycloak/Dex). Servry itself does not need to become a CNCF project. See [08 – Cloud-native integrations](08-cloud-native-koppelingen.md).
+- **Connect** is the integration layer: connectors with a fixed contract (authentication, mapping, error handling, logging), plus a library of ready-made integrations. The Activepieces core (MIT) is being evaluated as a foundation. n8n is unsuitable as a built-in engine because of its licence.
+- **Bridge** is the counterpart of the MID Server: a light agent in the organisation's network. It only makes outgoing connections and does discovery (osquery, SNMP, cloud APIs) and integrations with on-premises systems.
+- **Event intake:** webhooks for Prometheus Alertmanager and Zabbix, plus OpenTelemetry. Deduplication and correlation happen in Servry Events.
+- **Identification and reconciliation:** every import (discovery, NetBox, Intune, ERP) runs through one engine that decides which CI it is and which source leads, like ServiceNow's Identification & Reconciliation Engine.
 
-## AI-laag en governance
+## AI layer and governance
 
-- **AI-gateway** met een OpenAI-compatibele interface: Mistral (EU), Azure OpenAI (EU-regio), Anthropic, en lokaal via vLLM of Ollama. Te kiezen per instantie.
-- **RAG** op kennis, opgeloste werkitems en de CMDB.
-- **Agents** krijgen expliciete rechten (zoals een gebruiker), staan in het agentregister en kunnen per actie worden uitgezet. Automatisch uitvoeren gebeurt alleen met goedkeuring en een mogelijkheid om terug te draaien.
-- **MCP-server:** externe agents (ook die van klanten) werken via dezelfde rechten en dezelfde audit. Dit is het open antwoord op ServiceNow's Action Fabric en AI Control Tower.
-- **Evaluatie:** elke geaccepteerde, aangepaste of afgewezen suggestie wordt een meetpunt; per instantie is zichtbaar hoe goed de AI werkt. Dat ondersteunt ook de transparantie-eisen uit de EU AI Act.
-- **Privacy:** persoonsgegevens kunnen optioneel worden gemaskeerd voor externe providers. Geen training op klantdata zonder toestemming.
+- **AI gateway** with an OpenAI-compatible interface: Mistral (EU), Azure OpenAI (EU region), Anthropic, and locally through vLLM or Ollama. Selectable per instance.
+- **RAG** over knowledge, resolved work items and the CMDB.
+- **Agents** get explicit permissions (like a user), are listed in the agent register and can be switched off per action. Automatic execution only happens with approval and a way to roll back.
+- **MCP server:** external agents (including those of the organisations using Servry) work through the same permissions and the same audit. This is the open answer to ServiceNow's Action Fabric and AI Control Tower.
+- **Evaluation:** every accepted, edited or rejected suggestion becomes a data point; per instance it is visible how well the AI works. That also supports the transparency requirements of the EU AI Act.
+- **Privacy:** personal data can optionally be masked for external providers. No training on an organisation's data without consent.
 
-## Configuratie als code en upgrades
+## Configuration as code and upgrades
 
-- Alle configuratie (eigen velden, formulieren, rechten, flows, SLA-beleid, catalogusitems) is te exporteren als YAML/JSON naar een git-repository per klant.
-- **Werkwijze:** wijzigen in de testomgeving → exporteren → pull request → review → CI past toe op acceptatie en productie.
-- Upgrades draaien eerst automatisch op een kopie, met een rapport van conflicten. Zo ontstaan er geen verrassingen achteraf.
+- All configuration (custom fields, forms, permissions, flows, SLA policies, catalogue items) can be exported as YAML/JSON to a git repository per installation.
+- **Way of working:** change in the test environment → export → pull request → review → CI applies it to acceptance and production.
+- Upgrades first run automatically on a copy, with a report of conflicts. That way there are no surprises afterwards.
 
-## Hosting en uitrol
+## Hosting and deployment
 
-| Variant | Voor wie | Hoe |
+| Variant | For whom | How |
 |---|---|---|
-| **Zelf hosten (klein)** | Scholen, kleine organisaties, MSP's | Docker Compose |
-| **Zelf hosten (groot)** | Grotere organisaties | Helm-chart voor Kubernetes (gebouwd: [`deploy/helm/servry`](../deploy/helm/servry)); eenvoudig met PostgreSQL (CloudNativePG) of met een eigen database via een connector |
-| **Servry Cloud** | Iedereen die het niet zelf wil | Eén instantie per klant op een Europese cloudprovider (keuze in fase 0/1: bijv. Scaleway, OVHcloud of Hetzner); data uitsluitend in de EU |
+| **Self-hosted (small)** | Schools, small organisations, MSPs | Docker Compose |
+| **Self-hosted (large)** | Larger organisations | Helm chart for Kubernetes (built: [`deploy/helm/servry`](../deploy/helm/servry)); simple with PostgreSQL (CloudNativePG) or with an own database through a connector |
+| **Servry Cloud** | Anyone who does not want to host it themselves | One instance per organisation on a European cloud provider (choice in phase 0/1: for example Scaleway, OVHcloud or Hetzner); data only in the EU |
 
-## Beveiliging en compliance
+## Security and compliance
 
-- Streefniveau **OWASP ASVS niveau 2**; jaarlijkse pentest per app vanaf v1.0.
-- **Supply chain:** SBOM per release, ondertekende images, afhankelijkheden automatisch scannen.
-- **ISO 27001** voor Servry Cloud; **BIO**-mapping voor overheidsklanten.
-- AVG: verwerkersovereenkomst-sjabloon, bewaartermijnen per objecttype, export en verwijdering per persoon.
-- Audit log is alleen aan te vullen; export naar een SIEM.
+- Target level **OWASP ASVS level 2**; a yearly penetration test per app from v1.0.
+- **Supply chain:** an SBOM per release, signed images, automatic dependency scanning.
+- **ISO 27001** for Servry Cloud; a **BIO** mapping for Dutch government organisations.
+- GDPR: a data processing agreement template, retention periods per object type, export and deletion per person.
+- The audit log is append-only; export to a SIEM.
 
-## Open technische keuzes
+## Open technical choices
 
-| Keuze | Opties | Voorlopig |
+| Choice | Options | For now |
 |---|---|---|
-| Platform | Frappe · eigen kern (TypeScript + PostgreSQL) | **Eigen kern** (besloten, gebouwd) |
-| Database | Alleen PostgreSQL · meerdere databases via connectors | **Beide** (besloten): eenvoudig met meegeleverde PostgreSQL, of via `servry setup` een connector voor de PostgreSQL- of MySQL-familie. SQLite alleen om te proberen en voor tests. NoSQL alleen als aanvulling via de gebeurtenissen ([beslissing 11](06-risicos-en-beslissingen.md#11-nosql--besloten-alleen-als-aanvulling)). Zie [09](09-doelarchitectuur-en-opleveringen.md#database-eenvoudig-of-met-connector) |
-| Gebeurtenissen | Eigen webhooks · CloudEvents via een broker | **CloudEvents met transactionele outbox** naar één broker (besloten, gebouwd) |
-| Observability | Alleen Prometheus · OpenTelemetry-SDK (npm) · eigen OTel-implementatie | **Prometheus-`/metrics` plus OpenTelemetry via OTLP/HTTP** met de standaard `OTEL_*`-variabelen, zonder npm-afhankelijkheden (gebouwd). gRPC en databasespans later |
-| Workflowmotor | Frappe Workflow + eigen uitbreiding · SpiffWorkflow (BPMN, LGPL) · Flowable (Apache 2.0) | Frappe Workflow in v1; BPMN evalueren voor Studio |
-| Integratiebasis | Activepieces-kern (MIT) · eigen connectorframework | Evalueren in project Studio & Connect |
-| Analytische laag | Frappe Insights · Apache Superset · ClickHouse/DuckDB | Insights in v1; analytische opslag later |
-| Cloudprovider | Scaleway · OVHcloud · Hetzner · anders | Kiezen in fase 0/1 |
+| Platform | Frappe · own core (TypeScript + PostgreSQL) | **Own core** (decided, built) |
+| Database | PostgreSQL only · several databases through connectors | **Both** (decided): simple with bundled PostgreSQL, or through `servry setup` a connector for the PostgreSQL or MySQL family. SQLite only for trying and for tests. NoSQL only as a supplement through the events ([decision 11](06-risicos-en-beslissingen.md#11-nosql--decided-only-as-a-supplement)). See [09](09-doelarchitectuur-en-opleveringen.md#database-eenvoudig-of-met-connector) |
+| Events | Own webhooks · CloudEvents through a broker | **CloudEvents with a transactional outbox** to one broker (decided, built) |
+| Observability | Prometheus only · OpenTelemetry SDK (npm) · own OTel implementation | **Prometheus `/metrics` plus OpenTelemetry over OTLP/HTTP** with the standard `OTEL_*` variables, without npm dependencies (built). gRPC and database spans later |
+| Workflow engine | Frappe Workflow + own extension · SpiffWorkflow (BPMN, LGPL) · Flowable (Apache 2.0) | Frappe Workflow in v1; evaluate BPMN for Studio |
+| Integration foundation | Activepieces core (MIT) · own connector framework | Evaluate in the Studio & Connect project |
+| Analytical layer | Frappe Insights · Apache Superset · ClickHouse/DuckDB | Insights in v1; analytical storage later |
+| Cloud provider | Scaleway · OVHcloud · Hetzner · other | Choose in phase 0/1 |
 
-## Bronnen
+## Sources
 
 1. [Frappe – License and trademark](https://docs.frappe.io/legal/others/license-and-trademark)
-2. [Frappe Framework – Basics (MariaDB standaard, PostgreSQL bèta)](https://docs.frappe.io/framework/basics) en [Frappe Forum – Postgres support](https://discuss.frappe.io/t/postgres-support/162440)
+2. [Frappe Framework – Basics (MariaDB by default, PostgreSQL in beta)](https://docs.frappe.io/framework/basics) and [Frappe Forum – Postgres support](https://discuss.frappe.io/t/postgres-support/162440)
