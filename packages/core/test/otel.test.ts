@@ -309,7 +309,7 @@ test('OTLP-exporter probeert opnieuw bij 503 (met Retry-After), niet bij 400', a
   assert.equal(calls, 2);
   assert.deepEqual(await exp.export({ resourceSpans: [] }), { ok: false, error: 'HTTP 400' });
   assert.equal(calls, 3);
-  assert.throws(() => new OtlpExporter('traces', { url: 'file:///etc/passwd', protocol: 'http/json' }), /http of https/);
+  assert.throws(() => new OtlpExporter('traces', { url: 'file:///etc/passwd', protocol: 'http/json' }), /http or https/);
 });
 
 test('Batchwachtrij: volle wachtrij gooit weg, flush exporteert in batches', async () => {
