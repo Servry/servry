@@ -91,7 +91,8 @@ interface Frame {
   /**
    * Everything issued in this frame (its own queries and its nested transactions) runs strictly in issue order.
    * A nested transaction therefore never overlaps with a query of its parent: rolling back the savepoint can
-   * only undo the nested part, never a write that belongs to the parent.
+   * only undo the nested part, never a write that belongs to the parent. Consequence: code inside a nested
+   * transaction must not wait for a parent query that was issued after the nested transaction started.
    */
   queue: Promise<unknown>;
   /** Set once the frame has committed, released or rolled back; later queries are refused. */
