@@ -244,3 +244,27 @@ test('Batch retry commits each valid account and its event once; a rejected item
   const saved = await p.records.load('crm_connector', connector.id);
   assert.deepEqual(saved?.last_result, { kind: 'push', ...result });
 });
+
+test('CRM external ids match exactly in every database: a trailing space or other case is another id', async (t) => {
+  const p = await setup();
+  t.after(() => p.close());
+  const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
+  const batch = {
+    accounts: [
+      { external_id: 'EXT-9', name: 'Exact' },
+      { external_id: 'EXT-9 ', name: 'Trailing space' },
+      { external_id: 'ext-9', name: 'Lower case' },
+    ],
+  };
+  const first = await applyBatch(p, connector, batch, 'push');
+  assert.deepEqual(first.errors, []);
+  const names = async (external_id: string) =>
+    (await p.records.find('account', { external_source: 'demo-crm', external_id })).map((a) => String(a.name));
+  assert.deepEqual(await names('EXT-9'), ['Exact']);
+  assert.deepEqual(await names('EXT-9 '), ['Trailing space']);
+  assert.deepEqual(await names('ext-9'), ['Lower case']);
+  // A second run finds each account again by its own id and creates nothing new.
+  const again = await applyBatch(p, connector, batch, 'push');
+  assert.equal(again.created, 0);
+  assert.equal((await p.records.find('account', { external_source: 'demo-crm' })).filter((a) => /^ext-9 ?$/i.test(String(a.external_id))).length, 3);
+});

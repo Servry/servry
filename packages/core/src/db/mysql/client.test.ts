@@ -7,7 +7,7 @@ import { createServer } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import test from 'node:test';
 import { createMysqlDriver } from './index.ts';
-import { binaryRow } from './binary.ts';
+import { binaryRow, parameters } from './binary.ts';
 
 const flags = 0x0108a20b;
 const ok = Buffer.from([0, 0, 0, 2, 0, 0, 0]);
@@ -174,6 +174,15 @@ test('fuzz: ongeldige lengtes, volgnummers, binaire rijen en afgebroken handshak
     bytes[0] = 0;
     assert.throws(() => binaryRow(bytes, [{ name: 'v', type: 8, charset: 63, unsigned: false }]), Error);
   }
+});
+
+test('A number beyond the safe integer range is sent as DOUBLE, a safe integer as LONGLONG', () => {
+  // Header: statement id (4), flags (1), iteration count (4); then the NULL bitmap (1), new-params flag (1), types.
+  const types = (v: number) => parameters(1, [v]).subarray(11, 13);
+  assert.deepEqual([...types(42)], [8, 0]);
+  assert.deepEqual([...types(1e20)], [5, 0]);
+  assert.deepEqual([...types(2.5)], [5, 0]);
+  assert.equal(parameters(1, [1e20]).subarray(13).readDoubleLE(), 1e20);
 });
 
 test('MySQL met TLS, parameters, transacties, FOUND_ROWS en grote pakketten', { skip: !process.env.SERVRY_TEST_MYSQL_URL }, async () => {

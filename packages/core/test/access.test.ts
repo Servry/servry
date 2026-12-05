@@ -93,7 +93,8 @@ const DOMAIN: Record<string, unknown[]> = {
   owner: ['u1', 'u2', null],
   title: ['x', 'y', 'z'],
 };
-const EXTRA_OPERANDS: unknown[] = ['1', 1, true, false, 'abc', 2.0, '2026-03-01', '$user.team', '$user.level', '$user.list', '$user.none', '$user.id', '$user.groups'];
+// 2.5, '1.5', -0.5 and 1e20 are fractional or out-of-range thresholds for the integer field 'level'.
+const EXTRA_OPERANDS: unknown[] = ['1', 1, true, false, 'abc', 2.0, 2.5, '1.5', -0.5, 1e20, '2026-03-01', '$user.team', '$user.level', '$user.list', '$user.none', '$user.id', '$user.groups'];
 const FIELDS = Object.keys(DOMAIN);
 const OPS = ['$eq', '$ne', '$in', '$nin', '$gt', '$gte', '$lt', '$lte', '$null'];
 

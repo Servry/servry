@@ -15,7 +15,7 @@
   "scripts": {
     "start": "node apps/server/src/main.ts",
     "dev": "SERVRY_DEV=1 node --watch apps/server/src/main.ts",
-    "demo": "SERVRY_DEV=1 SERVRY_DB=:memory: node apps/server/src/main.ts",
+    "demo": "SERVRY_DEV=1 SERVRY_DB_URL=:memory: SERVRY_DB=:memory: node apps/server/src/main.ts",
     "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"scripts/*.test.ts\"",
     "test:postgres": "scripts/test-db/postgres.sh",
     "test:mysql": "scripts/test-db/mysql.sh",

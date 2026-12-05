@@ -37,12 +37,15 @@ const readSecret = (path: string, name: string): string => {
 };
 
 /**
- * Reads SERVRY_DB_URL (or SERVRY_DB, a SQLite path, for compatibility), SERVRY_DB_PASSWORD or
- * SERVRY_DB_PASSWORD_FILE, and SERVRY_DB_CA_FILE.
+ * Reads SERVRY_DB_URL (or SERVRY_DB, a SQLite path, for compatibility), and for PostgreSQL and MySQL also
+ * SERVRY_DB_PASSWORD or SERVRY_DB_PASSWORD_FILE, and SERVRY_DB_CA_FILE.
  */
 export function dbConfigFromEnv(env: NodeJS.ProcessEnv, fallback: string): DbConfig {
   const db = env.SERVRY_DB_URL || env.SERVRY_DB || fallback;
   const options: DbOptions = {};
+  // SQLite needs no password or CA; ignoring them keeps a local SQLite run (such as the demo) independent of
+  // database settings inherited from the shell.
+  if (dbKind(db) === 'sqlite') return { db, options };
   if (env.SERVRY_DB_PASSWORD !== undefined && env.SERVRY_DB_PASSWORD_FILE) {
     throw new Error('Set SERVRY_DB_PASSWORD or SERVRY_DB_PASSWORD_FILE, not both');
   }

@@ -230,10 +230,14 @@ export const postgresDialect: Dialect = {
 // MySQL -----------------------------------------------------------------------------------------------------
 
 /**
- * Tables use utf8mb4 with the binary collation utf8mb4_bin. MySQL's default collations compare case-insensitively,
- * so 'Open' = 'open' would be true in SQL and false in the JavaScript policy evaluation.
+ * Tables use utf8mb4 with the binary collation utf8mb4_0900_bin (MySQL 8.0 and newer). MySQL's default collations
+ * compare case-insensitively, so 'Open' = 'open' would be true in SQL and false in the JavaScript policy evaluation.
+ * The older utf8mb4_bin is binary too, but pads with spaces: there 'X1' = 'X1 ' is true, so an external id or a
+ * primary key with a trailing space would match another one. utf8mb4_0900_bin does not pad (NO PAD), like
+ * SQLite, PostgreSQL and JavaScript.
  */
-const MYSQL_TABLE_OPTIONS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin';
+const MYSQL_COLLATION = 'utf8mb4_0900_bin';
+const MYSQL_TABLE_OPTIONS = `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=${MYSQL_COLLATION}`;
 
 /** Short text that can be a key or be indexed in full: 191 characters of utf8mb4 fit in an index. */
 const MYSQL_SHORT = 'VARCHAR(191)';

@@ -248,6 +248,18 @@ test('The tests run on the database that SERVRY_TEST_DB names', async (t) => {
   assert.equal(p.store.dialect.name, testDbKind());
 });
 
+test('Text matches exactly in every database: case and trailing spaces count', async (t) => {
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule] });
+  t.after(() => p.close());
+  for (const [id, name] of [['k', 'X1'], ['k ', 'X1 '], ['K', 'x1']]) await p.records.create(SYSTEM_SUBJECT, 'group', { id, name });
+  assert.deepEqual((await p.records.find('group', { name: 'X1' })).map((g) => g.id), ['k']);
+  assert.deepEqual((await p.records.find('group', { name: 'X1 ' })).map((g) => g.id), ['k ']);
+  assert.equal((await p.records.load('group', 'k '))!.name, 'X1 ');
+  assert.equal((await p.records.load('group', 'K'))!.name, 'x1');
+  const sorted = (await p.records.list(SYSTEM_SUBJECT, 'group', { sort: 'name', order: 'asc', limit: 200 })).rows.map((g) => String(g.name));
+  assert.deepEqual(sorted.filter((n) => /^x1 ?$/i.test(n)), ['X1', 'X1 ', 'x1'], 'byte order, as in JavaScript');
+});
+
 test('The connection string chooses the database', () => {
   assert.equal(dbKind(':memory:'), 'sqlite');
   assert.equal(dbKind('data/servry.db'), 'sqlite');
@@ -270,10 +282,12 @@ test('Database settings come from the environment, with the password apart from 
   assert.equal(dbConfigFromEnv({ SERVRY_DB: 'a.db', SERVRY_DB_URL: url }, 'x').db, url);
   assert.equal(dbConfigFromEnv({ SERVRY_DB_URL: url, SERVRY_DB_PASSWORD: 'secret' }, 'x').options.password, 'secret');
   writeFileSync(join(dir, 'pw'), 'from-file\n');
-  assert.equal(dbConfigFromEnv({ SERVRY_DB_PASSWORD_FILE: join(dir, 'pw') }, 'x').options.password, 'from-file');
-  assert.throws(() => dbConfigFromEnv({ SERVRY_DB_PASSWORD: 'a', SERVRY_DB_PASSWORD_FILE: join(dir, 'pw') }, 'x'), /not both/);
+  assert.equal(dbConfigFromEnv({ SERVRY_DB_URL: url, SERVRY_DB_PASSWORD_FILE: join(dir, 'pw') }, 'x').options.password, 'from-file');
+  assert.throws(() => dbConfigFromEnv({ SERVRY_DB_URL: url, SERVRY_DB_PASSWORD: 'a', SERVRY_DB_PASSWORD_FILE: join(dir, 'pw') }, 'x'), /not both/);
+  // SQLite ignores password and CA settings, even broken ones inherited from the shell.
+  assert.deepEqual(dbConfigFromEnv({ SERVRY_DB_URL: ':memory:', SERVRY_DB_PASSWORD_FILE: join(dir, 'missing') }, 'x'), { db: ':memory:', options: {} });
   assert.throws(
-    () => dbConfigFromEnv({ SERVRY_DB_PASSWORD_FILE: join(dir, 'missing') }, 'x'),
+    () => dbConfigFromEnv({ SERVRY_DB_URL: url, SERVRY_DB_PASSWORD_FILE: join(dir, 'missing') }, 'x'),
     (e: Error) => e.message === 'SERVRY_DB_PASSWORD_FILE cannot be read',
   );
   // A password in the URL is refused by the drivers, so it cannot end up in logs or process listings.
@@ -293,7 +307,7 @@ test('MySQL dialect quotes identifiers with backticks and indexes long text by p
   assert.equal(mysqlDialect.fieldType({ name: 'id', type: 'string' } as any, true), 'VARCHAR(191)');
   assert.equal(mysqlDialect.fieldType({ name: 'title', type: 'string' } as any, true), 'LONGTEXT');
   assert.equal(mysqlDialect.createIndex('ix', 't', ['a', 'b'], ['LONGTEXT', 'VARCHAR(191)']), 'CREATE INDEX `ix` ON `t` (`a`(191), `b`)');
-  assert.match(mysqlDialect.createTable('t', ['`id` VARCHAR(191)']), /COLLATE=utf8mb4_bin$/);
+  assert.match(mysqlDialect.createTable('t', ['`id` VARCHAR(191)']), /COLLATE=utf8mb4_0900_bin$/);
 });
 
 // Carried over from #23 (independent review of #21).

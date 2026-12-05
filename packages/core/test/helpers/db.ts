@@ -67,7 +67,7 @@ export async function testDb(): Promise<TestDb> {
     await s.admin.exec(`CREATE SCHEMA "${name}"`);
     url.searchParams.set('schema', name);
   } else {
-    await s.admin.exec(`CREATE DATABASE "${name}" CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`);
+    await s.admin.exec(`CREATE DATABASE "${name}" CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin`);
     url.pathname = `/${name}`;
   }
   s.created.push(name);

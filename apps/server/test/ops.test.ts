@@ -110,3 +110,54 @@ test('Beheeropdracht maakt de eerste beheerder aan met een API-token', async (t)
     /Er bestaat al een gebruiker/,
   );
 });
+
+test('The demo stays on in-memory SQLite, whatever database settings the shell passes on', async (t) => {
+  const { spawn } = await import('node:child_process');
+  const { existsSync, readFileSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'servry-demo-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+  const script = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts.demo;
+  const inherited = join(dir, 'inherited.db');
+  const child = spawn('sh', ['-c', script], {
+    cwd: root,
+    env: {
+      ...process.env,
+      PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ''}`,
+      SERVRY_DB_URL: inherited,
+      SERVRY_DB: join(dir, 'other.db'),
+      SERVRY_DB_PASSWORD_FILE: join(dir, 'missing'),
+      PORT: '0',
+      SERVRY_OPS_PORT: 'off',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // Own process group, so the shell and the server it starts stop together.
+    detached: true,
+  });
+  t.after(() => {
+    try {
+      process.kill(-child.pid!, 'SIGKILL');
+    } catch {
+      // Already gone.
+    }
+  });
+  let output = '';
+  await new Promise<void>((done, fail) => {
+    const timer = setTimeout(() => fail(new Error(`demo did not start:\n${output}`)), 20000);
+    const read = (b: Buffer) => {
+      output += b.toString();
+      if (output.includes('Voorbeelddata geladen') && /draait op/.test(output)) {
+        clearTimeout(timer);
+        done();
+      }
+    };
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      fail(new Error(`demo exited with ${code}:\n${output}`));
+    });
+  });
+  assert.equal(existsSync(inherited), false, 'no database file from SERVRY_DB_URL');
+  assert.equal(existsSync(join(dir, 'other.db')), false, 'no database file from SERVRY_DB');
+});
