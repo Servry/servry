@@ -6,14 +6,14 @@
 > Eén platform met één datamodel en één CMDB, waarop losse deelprojecten (ITSM, CSM, HR, buitendienst, GRC, ...) als apps draaien. Zelf te hosten of in de EU gehost, 100% AGPLv3, zonder gesloten enterprise-editie.
 
 **Status:** eerste werkende versie: Core, Case Management en CRM-koppelingen, met cloud native koppelingen (CloudEvents, Kafka via Strimzi, Prometheus, OpenTelemetry, Helm) (3 december 2026). Zie [De code](#de-code).
-**Volgende stap:** de demo voorleggen aan 3–5 organisaties die nu ServiceNow, TOPdesk of Zendesk gebruiken, en de eerste pilot inrichten (zie [Fase 0](docs/04-deelprojecten-en-roadmap.md#fase-0--validatie-en-technische-spike-maand-13)).
+**Probeer Servry zelf.** Start de [lokale demo](#de-code), maak een zaak aan als contactpersoon en bekijk diezelfde zaak als behandelaar. Deel wat je tegenkomt via een issue. De [roadmap naar 1.0](docs/09-doelarchitectuur-en-opleveringen.md) laat zien welke onderdelen nog in ontwikkeling zijn.
 
 ---
 
 ## In het kort
 
 - **Doel:** de volledige functionaliteit van ServiceNow als open source: IT, klantenservice, HR, buitendienst, beveiliging, risico en meer. Zie de [functiekaart](docs/02-product-en-functiekaart.md).
-- **Aanpak:** een gedeelde kern ([Servry Core](projecten/core.md)) met losse **deelprojecten**. Elk project heeft een eigen team, validatie, financiering en v1.0.
+- **Aanpak:** losse modules delen het datamodel, de rechten en de tijdlijn van [Servry Core](projecten/core.md). Bijdragers kunnen per module bouwen, testen en documenteren.
 - **Eerste module:** Case Management ([CSM](projecten/csm.md)), op een eigen lichte kern. ITSM volgt op dezelfde kern.
 - **Haalbaarheid:** de code van een module is snel geschreven (deze versie is in één sessie gebouwd). Wat tijd kost, is een module productierijp maken: echte gebruikers, beveiligingsaudits, koppelingen met echte systemen, migraties en onderhoud. De eerdere schatting van 4–5 jaar voor de volledige breedte ging uit van een menselijk team zonder AI-ondersteuning. Zie [haalbaarheid](docs/01-haalbaarheid.md).
 
@@ -26,25 +26,25 @@ Dit zijn de verbeteringen die in het plan zijn verwerkt, bovenop "ServiceNow nab
 | 1 | **Platform eerst, dan apps.** Eén datamodel, taakbasis, CMDB, rechten en AI-laag voor alle projecten | De echte kracht van ServiceNow is het platform; zonder gedeelde kern krijg je losse tools | [Core](projecten/core.md), [architectuur](docs/03-architectuur.md#modulaire-opbouw) |
 | 2 | **Eigen lichte kern met een modern rechtenmodel**: regels als data, één regel = SQL-filter én recordcontrole, uitleg per record | Rechten zijn het speerpunt; ServiceNow-achtige ACL's per record zijn traag en lastig te doorgronden | [Rechtenmodel](docs/07-rechtenmodel.md), [architectuur](docs/03-architectuur.md#platformkeuze-frappe-of-eigen-kern) |
 | 3 | **Integreren waar goede open source bestaat, cloud native eerst**: waar Servry iets koppelt, ondersteunt het standaard de CNCF-manier (CloudEvents, Kafka via Strimzi, Knative, Prometheus, OpenTelemetry, Helm; later CloudNativePG en Keycloak/Dex). Daarnaast Zabbix, DefectDojo, OpenCTI, NetBox, ... | Niet alles zelf bouwen, geen eigen protocollen; Servry bezit de workflow en de CMDB | [Cloud native koppelingen](docs/08-cloud-native-koppelingen.md), [functiekaart](docs/02-product-en-functiekaart.md) |
-| 4 | **Deelprojecten met een eigen go/no-go** | De breedte groeit mee met validatie en geld; partners kunnen projecten trekken | [Deelprojecten](docs/04-deelprojecten-en-roadmap.md) |
+| 4 | **Afgebakende deelprojecten** | Een module heeft eigen gebruiksscenario’s en kan op de gedeelde kern worden getest | [Deelprojecten](docs/04-deelprojecten-en-roadmap.md) |
 | 5 | **Configuratie als code (git)** in plaats van update sets | Een van de grootste ergernissen bij ServiceNow | [Architectuur](docs/03-architectuur.md#configuratie-als-code-en-upgrades) |
 | 6 | **Upgradeveilig maatwerk** met automatische upgradetests | Upgrades die maatwerk breken zijn een bekende pijn | [Architectuur](docs/03-architectuur.md#principes) |
 | 7 | **Open, controleerbare AI**: model naar keuze (ook lokaal), agentregister, audit van elke actie, MCP-server | Het open antwoord op Otto, Action Fabric en AI Control Tower | [Architectuur](docs/03-architectuur.md#ai-laag-en-governance) |
 | 8 | **Open standaarden** (BPMN, OSCAL, OpenTelemetry, CycloneDX, SCIM) en een **open dienstenmodel** | Uitwisselbaar, geen lock-in | [Functiekaart](docs/02-product-en-functiekaart.md#ontwerpregels) |
 | 9 | **Nederlandse en Europese compliance standaard meegeleverd**: Cbw/NIS2, BIO, AVG, DORA | Onderscheidend in de EU; nu moet je dat zelf inrichten | [Functiekaart](docs/02-product-en-functiekaart.md#wat-servry-beter-wil-doen-dan-servicenow) |
-| 10 | **100% open source + stichting** die merk en licentie bewaakt | Vertrouwen na de licentiewisselingen van HashiCorp, Elastic en Redis | [Businessmodel](docs/05-businessmodel.md) |
-| 11 | **Eenvoudige prijs**: alle apps inbegrepen in de cloud, eindgebruikers gratis | Tegenovergestelde van ServiceNow's modulaire prijsopbouw | [Businessmodel](docs/05-businessmodel.md#prijshypotheses-te-valideren-in-fase-0) |
+| 10 | **Volledig open source** | Iedereen kan dezelfde code installeren, aanpassen en delen | [Licentie en onderhoud](docs/05-businessmodel.md) |
+| 11 | **Alle apps en koppelingen vrij beschikbaar** | Een beheerder kiest welke modules de installatie gebruikt | [Zelf hosten](docs/05-businessmodel.md) |
 | 12 | **Migratie als product**: importtools voor ServiceNow, TOPdesk, GLPI, Zendesk en Freshdesk | Overstapkosten zijn de grootste drempel | [ITSM](projecten/itsm.md), [CSM](projecten/csm.md) |
 
 ## Documenten
 
 | Document | Inhoud |
 |---|---|
-| [01 – Haalbaarheid](docs/01-haalbaarheid.md) | Oordeel, markt, concurrenten, mee- en tegenwind, wat de volledige breedte vraagt, bronnen |
+| [01 – Haalbaarheid](docs/01-haalbaarheid.md) | Gedeelde kern, bestaande systemen, migratie en onderhoud |
 | [02 – Product en functiekaart](docs/02-product-en-functiekaart.md) | Visie, ontwerpregels, doelgroepen, **alle ServiceNow-functies → Servry-modules** |
 | [03 – Architectuur](docs/03-architectuur.md) | Principes, platformkeuze en spike, taakbasis, datamodel, integratie, AI, hosting |
-| [04 – Deelprojecten en roadmap](docs/04-deelprojecten-en-roadmap.md) | Overzicht van alle projecten, afhankelijkheden, volgorde, fase 0, sturing, budget |
-| [05 – Businessmodel](docs/05-businessmodel.md) | 100% open source, inkomsten, prijzen, rekenvoorbeeld, go-to-market, financiering |
+| [04 – Deelprojecten en roadmap](docs/04-deelprojecten-en-roadmap.md) | Afhankelijkheden, opleveringen en bijdragen per project |
+| [05 – Gebruik en onderhoud](docs/05-businessmodel.md) | Licentie, zelf hosten, bijdragen en ondersteuning |
 | [06 – Risico's en beslissingen](docs/06-risicos-en-beslissingen.md) | 14 risico's, genomen en open beslissingen, beslislog |
 | [07 – Rechtenmodel](docs/07-rechtenmodel.md) | Regels als data, hoe een beslissing tot stand komt, uitleg-API, vergelijking met ServiceNow |
 | [08 – Cloud native koppelingen](docs/08-cloud-native-koppelingen.md) | Kaart behoefte → CNCF-project → Servry, gebeurtenissen (CloudEvents, Strimzi, Knative), metrics, OpenTelemetry, Kubernetes |
@@ -58,9 +58,9 @@ Wat er nog gebouwd moet worden, staat als losse taken in [`taken/`](taken/README
 
 | Project | Status |
 |---|---|
-| [Core](projecten/core.md) – gedeeld platform | Concept |
-| [ITSM](projecten/itsm.md) – IT-servicemanagement | Concept, voorgesteld als eerste |
-| [CSM](projecten/csm.md) – klantenservice (uitgewerkt voorbeeld) | Concept, voorgesteld als tweede |
+| [Core](projecten/core.md) – gedeeld platform | Werkende basis |
+| [ITSM](projecten/itsm.md) – IT-servicemanagement | Gepland voor Servry 3.0 |
+| [CSM](projecten/csm.md) – klantenservice | Eerste module, met werkend Case Management |
 | [Sjabloon](projecten/_sjabloon.md) – voor nieuwe deelprojecten | — |
 
 ## Kernbeslissingen
@@ -85,7 +85,7 @@ Volledig open source (AGPL-3.0-or-later) en gratis. Geen externe afhankelijkhede
 ```bash
 npm install     # koppelt alleen de lokale pakketten; er wordt niets gedownload
 npm run demo    # start op http://127.0.0.1:4310 met voorbeelddata in het geheugen
-npm test        # 63 tests
+npm test        # voert de projecttests uit
 ```
 
 `npm run dev` bewaart de data in `data/servry.db` en herstart bij wijzigingen. In de demo kies je rechtsboven een gebruiker (medewerker of klant) om te zien hoe de rechten werken. Buiten ontwikkelmodus log je in met een API-token dat een beheerder uitgeeft. De eerste beheerder maak je aan met:
