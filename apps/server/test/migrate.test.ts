@@ -91,3 +91,26 @@ test('migrate-status does not create a missing SQLite database', { skip: testDbK
   assert.match(r.out, /No SQLite database at/);
   assert.equal(existsSync(db), false);
 });
+
+test('migrate-status leaves an existing SQLite database unchanged, including its journal mode', { skip: testDbKind() !== 'sqlite' }, async (t) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createHash } = await import('node:crypto');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const target = await setup(t);
+  // The server uses WAL; switch this database to the rollback journal so that a change would show.
+  const db = new DatabaseSync(target.db);
+  db.exec('PRAGMA journal_mode = DELETE');
+  db.close();
+  const dir = dirname(target.db);
+  const files = () => readdirSync(dir).sort();
+  const hash = () => createHash('sha256').update(readFileSync(target.db)).digest('hex');
+  const before = { files: files(), hash: hash() };
+
+  const r = run(['migrate-status'], target.env);
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(files(), before.files, 'no -wal or -shm file appeared');
+  assert.equal(hash(), before.hash, 'the database file is byte for byte the same');
+  const check = new DatabaseSync(target.db, { readOnly: true });
+  assert.equal((check.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode, 'delete');
+  check.close();
+});

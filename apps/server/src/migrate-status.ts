@@ -46,7 +46,7 @@ export async function migrateStatus(opts: { db: string; dbOptions: DbOptions; mo
   }
   let store: Store;
   try {
-    store = Store.open(opts.db, opts.dbOptions);
+    store = Store.open(opts.db, { ...opts.dbOptions, readOnly: true });
   } catch (err) {
     console.error(`Cannot open the database: ${err instanceof Error ? err.message : String(err)}`);
     return 2;

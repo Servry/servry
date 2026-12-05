@@ -144,8 +144,8 @@ export class Platform {
   private enrichers: SubjectEnricher[] = [];
 
   /**
-   * Builds a platform: schema and policies first, then the database: the registry check (refuses a database that is
-   * newer than the code, with a MigrationError), the declarative sync and the pending numbered migrations. Then the
+   * Builds a platform: schema and policies first, then the database: the registry check (read-only; refuses a
+   * database that is newer than the code, with a MigrationError, before writing anything), the declarative sync and the pending numbered migrations. Then the
    * system user and the modules' onReady. Use this instead of the constructor.
    */
   static async create(opts: PlatformOptions): Promise<Platform> {
@@ -154,8 +154,9 @@ export class Platform {
     try {
       p = new Platform(opts, store);
       const modules = p.modules.map((m) => ({ name: m.name, migrations: m.migrations ?? [] }));
-      await ensureRegistry(store);
+      // Check first, read-only: a database that is newer than the code is refused before anything is written to it.
       await checkRegistry(store, modules, p.version);
+      await ensureRegistry(store);
       await store.migrate(p.schema, p.access.referencedFields());
       await runPendingMigrations(store, modules, p.version, {
         now: () => p.now(),

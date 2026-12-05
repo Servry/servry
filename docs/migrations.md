@@ -6,7 +6,7 @@ An upgrade within a major version works without manual steps: start the new vers
 
 At every start, before it accepts requests, Servry:
 
-1. **Checks the migration registry** and refuses to start on a database that is newer than the code (see [Refusing to start](#refusing-to-start)).
+1. **Checks the migration registry**, read-only, and refuses to start on a database that is newer than the code (see [Refusing to start](#refusing-to-start)). A refused database is left exactly as it was: nothing is created or changed.
 2. **Runs the declarative sync** (`Store.migrate`): it creates missing tables, columns and indexes from the metadata of the loaded modules, including custom tables. It only adds; it never renames, changes or removes anything.
 3. **Runs the pending numbered migrations**, module by module in dependency order (`core` first) and per module in number order, and records each one.
 4. **Raises `schema_version`** to the running version. It never lowers it.
@@ -43,7 +43,7 @@ node apps/server/src/main.ts migrate-status          # text
 node apps/server/src/main.ts migrate-status --json   # for scripts
 ```
 
-Lists the applied and pending migrations per module and the database's `schema_version`, and says whether this version may start. It uses the same database settings as the server (`SERVRY_DB_URL` or `SERVRY_DB`) and is read-only: it creates and changes nothing. Exit code 0 when Servry can start (pending migrations run at the next start), 1 when it would refuse, 2 on a usage or connection error.
+Lists the applied and pending migrations per module and the database's `schema_version`, and says whether this version may start. It uses the same database settings as the server (`SERVRY_DB_URL` or `SERVRY_DB`) and is read-only: it creates and changes nothing. On SQLite it opens the file read-only, so even the journal mode stays as it is. Exit code 0 when Servry can start (pending migrations run at the next start), 1 when it would refuse, 2 on a usage or connection error.
 
 In Kubernetes: `kubectl exec deploy/<name> -- node apps/server/src/main.ts migrate-status`.
 

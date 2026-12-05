@@ -8,11 +8,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import type { Migration, ServryModule, Store } from '../src/index.ts';
+import type { Migration, ServryModule } from '../src/index.ts';
 import {
   MigrationError,
   Platform,
   SERVRY_VERSION,
+  Store,
   checkMigrationList,
   compareVersions,
   coreModule,
@@ -172,6 +173,26 @@ test('Applied migrations of a module that is not loaded do not block start-up', 
   const status = await migrationStatus(p.store, [{ name: 'core', migrations: [] }], '1.0.0');
   assert.deepEqual(status.problems, []);
   assert.deepEqual(status.otherModules.map((m) => [m.module, m.number, m.state]), [['widgets', 1, 'module-not-loaded']]);
+});
+
+test('A refused start writes nothing to the database', async (t) => {
+  const target = await persistentDb(t);
+  const first = await start(t, target, [migration(1, 'first')], '1.0.0');
+  // A registry that is only partly there: the refusal must not complete it.
+  await first.store.exec(`DROP TABLE "_servry_migration"`);
+  await first.store.run(`UPDATE "_servry_meta" SET "value" = '2.0.0' WHERE "key" = 'schema_version'`);
+  await first.close();
+
+  const gadgets: ServryModule = { name: 'gadgets', label: 'Gadgets', version: '0', dependsOn: ['core'], tables: [{ name: 'gadget', label: 'Gadgets', fields: [{ name: 'name', type: 'string' }] }] };
+  await assert.rejects(Platform.create({ ...target, modules: [coreModule, widgets([]), gadgets], version: '1.0.0' }), MigrationError);
+
+  // The check runs before the registry tables and the declarative sync, so neither the dropped registry table
+  // nor the new module's table was created by the refused start.
+  const s = Store.open(target.db, target.dbOptions);
+  t.after(() => s.close());
+  assert.equal((await s.dialect.columns(s, '_servry_migration')).size, 0, 'the registry table was not recreated');
+  assert.equal((await s.dialect.columns(s, 'gadget')).size, 0, 'no table of the new module');
+  assert.equal((await s.get(`SELECT "value" FROM "_servry_meta" WHERE "key" = 'schema_version'`))?.value, '2.0.0');
 });
 
 test('A higher schema_version refuses to start; a lower patch starts; schema_version never goes down', async (t) => {

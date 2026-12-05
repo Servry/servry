@@ -19,6 +19,11 @@ export interface DbOptions {
   ca?: string;
   /** Largest number of connections in the pool (PostgreSQL and MySQL). */
   max?: number;
+  /**
+   * SQLite only: open the file read-only and leave its settings (such as the journal mode) as they are. Used by
+   * read-only commands such as migrate-status. PostgreSQL and MySQL ignore it; those commands only read.
+   */
+  readOnly?: boolean;
 }
 
 /** Database settings from the environment, as used by the server and the CLI. */
@@ -71,5 +76,5 @@ export function openDriver(db: string, options: DbOptions = {}): DbDriver {
   if (kind === 'mysql') {
     return createMysqlDriver<Dialect>(db, mysqlDialect, { password: options.password, ca: options.ca, max: options.max });
   }
-  return new SqliteDriver(db.startsWith('sqlite:') ? db.slice('sqlite:'.length) : db);
+  return new SqliteDriver(db.startsWith('sqlite:') ? db.slice('sqlite:'.length) : db, { readOnly: options.readOnly });
 }

@@ -27,9 +27,10 @@ export class SqliteDriver implements DbDriver<Dialect> {
   private waiters: Array<() => void> = [];
   private closed = false;
 
-  constructor(path = ':memory:') {
-    this.db = new DatabaseSync(path);
-    if (path !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
+  /** With readOnly, the file is opened read-only and its journal mode is left as it is. */
+  constructor(path = ':memory:', opts: { readOnly?: boolean } = {}) {
+    this.db = new DatabaseSync(path, { readOnly: !!opts.readOnly });
+    if (path !== ':memory:' && !opts.readOnly) this.db.exec('PRAGMA journal_mode = WAL');
     this.db.exec('PRAGMA busy_timeout = 5000');
   }
 
