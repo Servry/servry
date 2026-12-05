@@ -1,19 +1,19 @@
-# 07 – Rechtenmodel
+# 07 – Access-control model
 
-Rechtenbeheer is een speerpunt van Servry. Dit document beschrijft hoe het werkt, waarom het eenvoudiger en veiliger is dan het ACL-model van ServiceNow, en wat er nog moet gebeuren.
+Access control is a central part of Servry. This document describes how it works, why it is simpler and safer than the ACL model of ServiceNow, and what remains to be done.
 
-De code staat in [`packages/core/src/access/`](../packages/core/src/access/); het beleid van Case Management in [`packages/case-management/src/policies.ts`](../packages/case-management/src/policies.ts).
+The code is in [`packages/core/src/access/`](../packages/core/src/access/); the Case Management policies are in [`packages/case-management/src/policies.ts`](../packages/case-management/src/policies.ts).
 
-## In één alinea
+## In one paragraph
 
-Rechten zijn **regels als data** (policy-as-code). Standaard is alles geweigerd. Elke regel geeft een rol toegang tot een actie op een tabel, eventueel onder een voorwaarde op het record en met een beperking van velden. Regels tellen bij elkaar op; één passende weigerregel wint altijd. **Eén en dezelfde regel** wordt vertaald naar een SQL-filter (voor lijsten) én naar een controle per record (voor openen en wijzigen). Een willekeurig-gegenereerde test bewaakt dat die twee altijd hetzelfde antwoord geven.
+Permissions are **rules stored as data** (policy as code). Everything is denied by default. Each rule gives a role access to an action on a table, optionally under a condition on the record and with a restriction on fields. Rules add up; one matching deny rule always wins. **One and the same rule** is translated into an SQL filter (for lists) and into a check per record (for opening and changing). A randomly generated test makes sure the two always give the same answer.
 
-## Een regel
+## A rule
 
 ```ts
 {
   id: 'cm.case.customer-admin.read',
-  description: 'Klantbeheerders zien alle zaken van hun account(s), inclusief onderliggende accounts.',
+  description: 'Customer administrators see all cases of their account(s), including child accounts.',
   table: 'case',
   actions: ['read'],
   roles: ['customer_admin'],
@@ -22,62 +22,62 @@ Rechten zijn **regels als data** (policy-as-code). Standaard is alles geweigerd.
 }
 ```
 
-| Onderdeel | Betekenis |
+| Part | Meaning |
 |---|---|
-| `table`, `actions` | Waar de regel over gaat: `read`, `create`, `update`, `delete`. `table: '*'` alleen zonder voorwaarde (bijv. beheerders). |
-| `roles` | Voor wie. Leeg = elke ingelogde gebruiker. |
-| `effect` | `allow` (standaard) of `deny`. Een deny wint altijd; met `exceptRoles` kun je rollen uitzonderen. |
-| `when` | Voorwaarde op het bestaande record. Operatoren: `$eq $ne $in $nin $gt $gte $lt $lte $null`, combineren met `$and $or $not`. |
-| `$user.…` | Verwijst naar de ingelogde gebruiker: `$user.id`, `$user.groups`, `$user.roles` of een afgeleide eigenschap. |
-| `$can` | Rechten erven via een verwijzing: `{ case: { $can: 'read' } }` betekent "je mag de zaak zien waar deze notitie bij hoort". Wordt een `EXISTS`-subquery; diepte begrensd. |
-| `check` | Voorwaarde waaraan het record **na** aanmaken of wijzigen moet voldoen (zoals `WITH CHECK` in PostgreSQL). Standaard gelijk aan `when`, zodat niemand een record buiten zijn eigen bereik kan schuiven. |
-| `fields` | `read`, `write` en `exclude`. Zonder `fields` alle velden. |
+| `table`, `actions` | What the rule is about: `read`, `create`, `update`, `delete`. `table: '*'` only without a condition (for example for administrators). |
+| `roles` | Who it is for. Empty means every signed-in user. |
+| `effect` | `allow` (default) or `deny`. A deny always wins; `exceptRoles` exempts roles. |
+| `when` | Condition on the existing record. Operators: `$eq $ne $in $nin $gt $gte $lt $lte $null`, combined with `$and $or $not`. |
+| `$user.…` | Refers to the signed-in user: `$user.id`, `$user.groups`, `$user.roles` or a derived attribute. |
+| `$can` | Inherits permissions through a reference: `{ case: { $can: 'read' } }` means "you may see the case this note belongs to". Becomes an `EXISTS` subquery; the depth is limited. |
+| `check` | Condition the record must meet **after** it is created or changed (like `WITH CHECK` in PostgreSQL). Defaults to `when`, so nobody can move a record outside their own scope. |
+| `fields` | `read`, `write` and `exclude`. Without `fields`, all fields. |
 
-## Hoe een beslissing tot stand komt
+## How a decision is made
 
-1. **Rol.** Alleen regels voor de rollen van de gebruiker tellen mee. Rollen komen uit drie bronnen: opgeslagen (`agent`), de soort gebruiker (`staff`, `customer`) en **afgeleid** door modules (`customer_admin` als iemand beheerder is van een klantaccount).
-2. **Record.** Minstens één `allow` moet passen, en geen enkele `deny`.
-3. **Velden.** Zichtbare velden zijn de vereniging van de veldregels van alle regels die *dit* record toestaan. Een agent kan dus bij de ene zaak meer zien dan bij de andere.
-4. **Filteren en sorteren** mag alleen op velden die in *elk* leesbaar record zichtbaar zijn. Anders kun je via een filter (`assignment_group = X`) afleiden wat je niet mag zien.
-5. **Schrijven.** Alleen schrijfbare velden die écht veranderen worden gecontroleerd; daarna moet het nieuwe record aan `check` voldoen.
-6. **Niet zichtbaar = bestaat niet.** Een record dat je niet mag lezen geeft 404, ook bij wijzigen, de tijdlijn of als verwijzing in een ander record.
+1. **Role.** Only rules for the user's roles count. Roles come from three sources: stored (`agent`), the kind of user (`staff`, `customer`) and **derived** by modules (`customer_admin` when someone administers a customer account).
+2. **Record.** At least one `allow` must match, and no `deny`.
+3. **Fields.** The visible fields are the union of the field rules of all rules that allow *this* record. An agent can therefore see more on one case than on another.
+4. **Filtering and sorting** is only allowed on fields that are visible in *every* readable record. Otherwise a filter (`assignment_group = X`) could reveal what you may not see.
+5. **Writing.** Only writable fields that actually change are checked; then the new record must meet `check`.
+6. **Not visible means it does not exist.** A record you may not read returns 404, also when changing it, in the timeline, or as a reference in another record.
 
-Systeemvelden (`id`, `created_at`, deadlines die de SLA-motor zet) zijn nooit via de API te schrijven. Geheime velden (token-hashes) zijn nooit te lezen of te schrijven, ongeacht het beleid.
+System fields (`id`, `created_at`, deadlines set by the SLA engine) can never be written through the API. Secret fields (token hashes) can never be read or written, whatever the policy says.
 
-## Afgeleide eigenschappen: één keer per verzoek
+## Derived attributes: once per request
 
-Bij ServiceNow staat "zit deze klant in dit account of een dochter ervan?" vaak in een script dat per record draait. In Servry berekent een module dat **één keer per verzoek** (een *subject enricher*): Case Management zet `contact_ids`, `account_ids` en `admin_account_ids` (met een recursieve query door de accounthiërarchie) op de gebruiker. Daarna is elke regel een eenvoudige, indexeerbare `IN`-lijst in SQL.
+In ServiceNow, "is this customer in this account or one of its children?" often lives in a script that runs per record. In Servry a module calculates it **once per request** (a *subject enricher*): Case Management sets `contact_ids`, `account_ids` and `admin_account_ids` (with a recursive query through the account hierarchy) on the user. After that, every rule is a simple, indexable `IN` list in SQL.
 
-## Uitleg: "Waarom mag ik dit (niet)?"
+## Explanation: "Why may I (not) do this?"
 
-`GET /api/access/explain?table=case&id=…&action=read` geeft per regel terug of de rol past en welk deel van de voorwaarde waar of onwaar is, met de waarden. In de web-UI zit dit achter de knop **Waarom heb ik toegang?** Beheerders kunnen de uitleg opvragen *voor een andere gebruiker* ("waarom ziet Fatima deze vertrouwelijke zaak niet?"). Voor gewone gebruikers worden alleen hun eigen regels getoond en worden waarden van velden die ze niet mogen zien afgeschermd.
+`GET /api/access/explain?table=case&id=…&action=read` returns, per rule, whether the role matches and which part of the condition is true or false, with the values. In the web interface this is behind the **Why do I have access?** button. Administrators can request the explanation *for another user* ("why does Fatima not see this confidential case?"). Ordinary users only see their own rules, and values of fields they may not see are masked.
 
-## Vergelijking met ServiceNow
+## Comparison with ServiceNow
 
 | | ServiceNow | Servry |
 |---|---|---|
-| Vorm | ACL-records per tabel, veld en operatie, vaak met een script | Regels als data in de code van de module, in git, met review |
-| Lijsten | Records worden ná de query per stuk gecontroleerd ("rows removed by security constraints"); efficiënt filteren vraagt aparte before-query-regels | Dezelfde regel wordt het SQL-filter; lijsten tonen precies wat je mag openen, en pagineren klopt |
-| Velden | Aparte veld-ACL's naast tabel-ACL's | Veldregels zitten in dezelfde regel; vereniging per record |
-| Afleiden via filters | Aparte maatregelen nodig | Ingebouwd: alleen filteren op velden die overal zichtbaar zijn |
-| Erven via relaties | Script of extra ACL's | `$can` op een verwijzing |
-| Na een wijziging | Niet standaard | `check`: het record moet daarna nog binnen je bereik vallen |
-| Fouten in regels | Pas zichtbaar in gebruik | Bij het opstarten gevalideerd: onbekend veld of operator = fout |
-| Uitleg | Debug-modus voor beheerders | Uitleg-API voor iedereen (eigen rechten) en beheerders (anderen) |
-| Prestaties | Scripts per record | Eén query; velden uit regels krijgen automatisch een index |
+| Form | ACL records per table, field and operation, often with a script | Rules as data in the module's code, in git, with review |
+| Lists | Records are checked one by one after the query ("rows removed by security constraints"); efficient filtering needs separate before-query rules | The same rule becomes the SQL filter; lists show exactly what you may open, and paging is correct |
+| Fields | Separate field ACLs next to table ACLs | Field rules are part of the same rule; union per record |
+| Inferring through filters | Needs separate measures | Built in: filtering only on fields that are visible everywhere |
+| Inheriting through relations | Script or extra ACLs | `$can` on a reference |
+| After a change | Not by default | `check`: the record must still be within your scope afterwards |
+| Errors in rules | Only visible in use | Validated at startup: an unknown field or operator is an error |
+| Explanation | Debug mode for administrators | Explanation API for everyone (own permissions) and administrators (others) |
+| Performance | Scripts per record | One query; fields used in rules get an index automatically |
 
-## Wat de tests bewaken
+## What the tests guard
 
-- **SQL en JS geven hetzelfde antwoord**: 1.500 willekeurige voorwaarden × 7 gebruikers over willekeurige data met lege waarden, verkeerde typen, lijsten en `$can`.
-- **Lijst = som van losse controles**: voor elke gebruiker bevat de lijst precies de records die je per stuk mag openen.
-- Deny wint, veldrechten per record, `check`, 404 voor onzichtbare records, validatie bij het laden, afscherming in de uitleg.
-- Per module: de rechten van Case Management voor elke rol (zie [`case.test.ts`](../packages/case-management/test/case.test.ts)).
+- **SQL and JavaScript give the same answer:** 1,500 random conditions × 7 users over random data with empty values, wrong types, lists and `$can`.
+- **A list equals the sum of single checks:** for every user the list contains exactly the records you may open one by one.
+- Deny wins, field permissions per record, `check`, 404 for invisible records, validation at load time, masking in the explanation.
+- Per module: the Case Management permissions for every role (see [`case.test.ts`](../packages/case-management/test/case.test.ts)).
 
-## Nog te doen
+## Still to do
 
-1. **Beleidstests per installatie**: een klant legt vast "Fatima mag zaak X niet zien" en de test draait bij elke wijziging van beleid.
-2. **Beheer-UI voor beleid** met export naar git (nu staan regels in de code van de module).
-3. **PostgreSQL row-level security** als tweede verdedigingslinie, gegenereerd uit hetzelfde beleid.
-4. **Meer voorwaarden**: tijd (alleen tijdens dienst), herkomst (IP, apparaat), tijdelijke delegatie en "break glass" met audit.
-5. **Audit van beleid**: wie wijzigde welke regel wanneer, met de uitleg van het effect.
-6. **Externe identiteit**: rollen en groepen uit Keycloak, Entra ID of een andere OIDC/SCIM-bron.
+1. **Policy tests per installation:** an administrator records "Fatima may not see case X" and the test runs on every policy change.
+2. **Admin UI for policies** with export to git (rules now live in the module's code).
+3. **PostgreSQL row-level security** as a second line of defence, generated from the same policies.
+4. **More conditions:** time (only during a shift), origin (IP, device), temporary delegation and "break glass" with an audit trail.
+5. **Policy audit:** who changed which rule when, with an explanation of the effect.
+6. **External identity:** roles and groups from Keycloak, Entra ID or another OIDC or SCIM source.
