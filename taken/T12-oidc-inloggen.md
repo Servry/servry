@@ -1,21 +1,21 @@
-# T12 — Inloggen via OIDC (Keycloak, Dex, Entra)
+# T12 — Sign-in through OIDC (Keycloak, Dex, Entra)
 
 status: open
 door: —
-oplevering: Servry 1.0 · mijlpaal productieklaar
+oplevering: Servry 1.0 · milestone production-ready
 afhankelijk van: T01
 
-## Doel
-Gebruikers loggen in via een OIDC-provider; API-aanroepen kunnen met een access token (JWT) van die provider. Zonder npm-pakketten.
+## Goal
+Users sign in through an OIDC provider; API calls can use an access token (JWT) from that provider. Without npm packages.
 
 ## Scope
-- **Discovery** (`/.well-known/openid-configuration`) en **JWKS** (met cache en sleutelrotatie).
-- **Webinterface:** Authorization Code met PKCE, `state` en `nonce`; ID-token controleren (handtekening RS256/ES256 met `node:crypto`, `iss`, `aud`, `exp`, `nonce`); sessie in een ondertekende cookie (`HttpOnly`, `Secure`, `SameSite=Lax`), sleutel uit een geheim; uitloggen.
-- **API:** `Authorization: Bearer <JWT>` naast de bestaande API-tokens; controle zoals hierboven, met een ingestelde `audience`.
-- **Gebruikers:** koppelen op `sub` (nieuw veld), optioneel automatisch aanmaken met een standaardrol; groepen of rollen uit een claim vertalen naar Servry-groepen en -rollen via configuratie.
-- De gebruikerswisselaar blijft alleen in ontwikkelmodus.
-- Configuratie via omgevingsvariabelen en Helm-values.
+- **Discovery** (`/.well-known/openid-configuration`) and **JWKS** (with a cache and key rotation).
+- **Web interface:** Authorization Code with PKCE, `state` and `nonce`; verify the ID token (signature RS256/ES256 with `node:crypto`, `iss`, `aud`, `exp`, `nonce`); the session in a signed cookie (`HttpOnly`, `Secure`, `SameSite=Lax`), with the key from a secret; sign-out.
+- **API:** `Authorization: Bearer <JWT>` next to the existing API tokens; verification as above, with a configured `audience`.
+- **Users:** link on `sub` (new field), optionally create automatically with a default role; translate groups or roles from a claim into Servry groups and roles through configuration.
+- The user switcher stays development-mode only.
+- Configuration through environment variables and Helm values.
 
-## Acceptatiecriteria
-- Tests met een nep-provider (eigen sleutels, eigen discovery): geldige login, verlopen token, verkeerde `aud`, verkeerde handtekening, hergebruikte `state`, sleutelrotatie.
-- Documentatie voor Keycloak, Dex en Entra (welke instellingen).
+## Acceptance criteria
+- Tests with a fake provider (own keys, own discovery): valid sign-in, expired token, wrong `aud`, wrong signature, reused `state`, key rotation.
+- Documentation for Keycloak, Dex and Entra (which settings).

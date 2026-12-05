@@ -1,20 +1,20 @@
-# T16 — Back-up en herstel
+# T16 — Backup and restore
 
 status: open
 door: —
-oplevering: Servry 1.0 · mijlpaal productieklaar
+oplevering: Servry 1.0 · milestone production-ready
 afhankelijk van: T07
 
-## Doel
-Voor elke manier van opzetten is er een geteste, beschreven procedure voor back-up en herstel.
+## Goal
+For every way of setting up Servry there is a tested, documented backup and restore procedure.
 
 ## Scope
-- **Eenvoudig in Kubernetes:** back-ups van CloudNativePG naar S3-compatibele opslag (geplande back-ups, herstel naar een tijdstip) via Helm-values.
-- **Eenvoudig met Compose:** een `pg_dump`-voorbeeld en herstel.
-- **SQLite (proberen):** `servry backup <bestand>` via `VACUUM INTO`.
-- **Connectorvariant:** beschrijven dat de eigenaar van de database verantwoordelijk is, en wat Servry nodig heeft.
-- **Na herstel:** gebeurtenissen in de outbox kunnen opnieuw worden verstuurd; beschrijf dat afnemers op `id` moeten ontdubbelen.
+- **Simple in Kubernetes:** CloudNativePG backups to S3-compatible storage (scheduled backups, point-in-time recovery) through Helm values.
+- **Simple with Compose:** a `pg_dump` example and restore.
+- **SQLite (for trying):** `servry backup <file>` through `VACUUM INTO`.
+- **Connector variant:** describe that the owner of the database is responsible, and what Servry needs.
+- **After a restore:** events in the outbox can be sent again; describe that consumers must deduplicate on `id`.
 
-## Acceptatiecriteria
-- Elke procedure is minstens één keer echt uitgevoerd (beschrijf in de pull request hoe).
-- Documentatie in een nieuw beheerhoofdstuk.
+## Acceptance criteria
+- Every procedure has really been carried out at least once (describe how in the pull request).
+- Documentation in a new operations chapter.

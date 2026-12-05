@@ -1,27 +1,27 @@
-# T08 — TMF621 Trouble Ticket op zaken
+# T08 — TMF621 Trouble Ticket on cases
 
 status: klaar
 door: Claude
-oplevering: Servry 1.0 · mijlpaal TM Forum-rand
+oplevering: Servry 1.0 · milestone TM Forum edge
 afhankelijk van: T01
 
-## Doel
-Zaken (`case`) zijn bereikbaar als TM Forum TMF621 Trouble Ticket, zodat Servry herkenbaar in te pluggen is in een telco-landschap ([beslissing 9](../docs/06-risicos-en-beslissingen.md)).
+## Goal
+Cases (`case`) are reachable as TM Forum TMF621 Trouble Tickets, so that Servry plugs into a telecom landscape in a recognisable way ([decision 9](../docs/06-risicos-en-beslissingen.md)).
 
 ## Scope
-- Nieuw pakket `packages/tmf-api` (`@servry/tmf-api`) met een gedeelde basis voor alle TMF-API's: routes onder `/tmf-api/<api>/v<versie>/...`, foutformaat (`code`, `reason`, `message`, `status`, `@type: "Error"`), `fields=`-selectie, `offset`/`limit`, headers `X-Total-Count` en `X-Result-Count`, filters op attributen, `href` en `@type`/`@baseType`.
-- **Versie:** versie 5 als TMF621 v5 beschikbaar is, anders 4 (zie de open punten in docs/09). Gebruik de OpenAPI-specificatie van TM Forum (Apache 2.0) als bron.
-- **Vertaling** `case` ↔ `TroubleTicket`:
+- New package `packages/tmf-api` (`@servry/tmf-api`) with a shared foundation for all TMF APIs: routes under `/tmf-api/<api>/v<version>/...`, error format (`code`, `reason`, `message`, `status`, `@type: "Error"`), `fields=` selection, `offset`/`limit`, the headers `X-Total-Count` and `X-Result-Count`, attribute filters, `href` and `@type`/`@baseType`.
+- **Version:** version 5 if TMF621 v5 is available, otherwise 4 (see the open points in docs/09). Use the TM Forum OpenAPI specification (Apache 2.0) as the source.
+- **Mapping** `case` ↔ `TroubleTicket`:
   - `number`/`id`, `subject` → `name`, `description`, `priority`, `channel`, `created_at` → `creationDate`, `updated_at` → `lastUpdate`, `resolution_due` → `expectedResolutionDate`, `resolved_at` → `resolutionDate`;
   - status: `new` → `acknowledged`, `in_progress` → `inProgress`, `awaiting_customer` → `pending`, `resolved` → `resolved`, `closed` → `closed`, `cancelled` → `cancelled`;
-  - `statusChange` uit de tijdlijn; `note` uit `case_note`; `relatedParty` naar account en contactpersoon (de Party-resources volgen in T09).
-- **GET** (lijst en één), **POST**, **PATCH** (`application/merge-patch+json`). DELETE alleen als het beleid het toestaat.
-- **Rechten:** alles via `RecordService` met de ingelogde gebruiker; wat iemand in Servry niet mag zien of wijzigen, mag hij via TMF621 ook niet.
+  - `statusChange` from the timeline; `note` from `case_note`; `relatedParty` to the account and contact (the Party resources follow in T09).
+- **GET** (list and single), **POST**, **PATCH** (`application/merge-patch+json`). DELETE only if the policy allows it.
+- **Permissions:** everything through `RecordService` with the signed-in user; what someone may not see or change in Servry, they may not see or change through TMF621 either.
 
-## Acceptatiecriteria
-- Contracttests op basis van de voorbeelden uit de specificatie (aanmaken, zoeken met filters en `fields`, status wijzigen, notitie toevoegen).
-- Rechtentests: een klant ziet via TMF621 alleen zijn eigen tickets, en velden die verborgen zijn, komen niet mee.
-- De kaart in docs/09 bijgewerkt met de gekozen versie.
+## Acceptance criteria
+- Contract tests based on the examples from the specification (create, search with filters and `fields`, change status, add a note).
+- Permission tests: a customer sees only their own tickets through TMF621, and hidden fields are not included.
+- The map in docs/09 updated with the chosen version.
 
-## Niet doen
-- Geen meldingen of `/hub` (T10). Geen Party-resources (T09).
+## Not in scope
+- No notifications or `/hub` (T10). No Party resources (T09).
