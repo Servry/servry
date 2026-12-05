@@ -511,7 +511,7 @@ export class HubDispatcher {
       const row = await p.records.load('case', String(r.record_id));
       if (!row || !(await p.access.canRow(subject, 'case', 'read', row))) return 'skipped';
       // Only announce a change the subscriber may see: a change to fields or notes hidden from them sends nothing.
-      if (!(await this.changeVisible(subject, row, r.changed))) return 'skipped';
+      if (type !== 'TroubleTicketCreateEvent' && !(await this.changeVisible(subject, row, r.changed))) return 'skipped';
       ticket = await toTicket(p, subject, await p.records.present(subject, 'case', row), null);
     }
     const event = {
@@ -527,7 +527,11 @@ export class HubDispatcher {
     return this.post(`${base}/${listenerPath(type)}`, event);
   }
 
-  /** True when the subscriber may see at least one of the changes; null (create, delete) means the whole ticket. */
+  /**
+   * True only when the subscriber may see at least one of the recorded changes. Missing, malformed or empty change
+   * information means visibility cannot be established, so the update is not announced. Creation is checked as a
+   * whole ticket by the caller.
+   */
   private async changeVisible(subject: Subject, row: Row, raw: unknown): Promise<boolean> {
     let changed: unknown;
     try {
@@ -535,8 +539,7 @@ export class HubDispatcher {
     } catch {
       return false;
     }
-    if (changed === null || changed === undefined) return true;
-    if (!Array.isArray(changed)) return false;
+    if (!Array.isArray(changed) || !changed.length) return false;
     const fields = await this.p.access.readableFields(subject, 'case', row);
     for (const c of changed) {
       if (typeof c !== 'string') continue;

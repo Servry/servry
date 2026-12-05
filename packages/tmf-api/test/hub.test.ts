@@ -157,6 +157,31 @@ test('A change the subscriber may not see sends nothing, even if they may read t
   assert.deepEqual(audience(), ['auditor', 'eva']);
 });
 
+test('An update whose change cannot be established is not announced', async (t) => {
+  const { p, rx, hub, subscribe } = await setup(t);
+  const sub = await subscribe('u-sam');
+  const caseId = String((await p.store.get(`SELECT "id" FROM "case" WHERE "number" = ?`, ['CS0000002']))!.id);
+  const stamp = p.now().toISOString();
+  const rows: [string, string | null][] = [
+    ['TroubleTicketAttributeValueChangeEvent', null],
+    ['TroubleTicketStatusChangeEvent', null],
+    ['TroubleTicketAttributeValueChangeEvent', 'not json'],
+    ['TroubleTicketAttributeValueChangeEvent', '[]'],
+    ['TroubleTicketAttributeValueChangeEvent', '{"subject":true}'],
+  ];
+  for (const [i, [type, changed]] of rows.entries()) {
+    await p.store.run(
+      `INSERT INTO "tmf_hub_delivery" ("id", "seq", "subscription", "event_type", "record_id", "changed", "status", "attempts", "next_attempt_at", "created_at", "updated_at", "created_by", "updated_by")
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?, 'system', 'system')`,
+      [`incomplete-${i}`, 1000 + i, sub.id, type, caseId, changed, stamp, stamp, stamp],
+    );
+  }
+  const result = await hub.flush();
+  assert.equal(result.delivered, 0);
+  assert.equal(result.skipped, rows.length);
+  assert.equal(rx.got.length, 0);
+});
+
 test('Subscriptions stay out of the shared CloudEvents stream', async (t) => {
   setHubSecurity(open);
   t.after(() => setHubSecurity(null));
