@@ -179,7 +179,7 @@ De connectors gaan per **familie** (hetzelfde protocol en SQL-dialect), niet per
 | TMF632 Party Management **v5** (`/tmf-api/partyManagement/v5`: `organization`, `individual`) | `account` (organisatie) en `contact` (persoon) | 1.0 |
 | TMF629 Customer Management **v5** (`/tmf-api/customer/v5`, read-only) | `account` in de rol klant | 1.0 |
 | TMF651 Agreement Management **v4** (`/tmf-api/agreementManagement/v4`, read-only; no v5 published) | `contract` | 1.0 |
-| TMF688 Event Management | Dezelfde outbox als de CloudEvents, in TMF-meldingsformaat | 1.0 |
+| TMF688 Event Management (TMF event format) and `/hub` on TMF621 v5 (`/tmf-api/troubleTicket/v5/hub`) | Meldingen per abonnee in TMF-formaat, transactioneel vastgelegd zoals de CloudEvents-outbox, met rechtencontrole bij aflevering | 1.0 |
 | TMF669 Party Role, TMF672 User Roles and Permissions | `user`, `group`, rollen en de [toegangsregels](07-rechtenmodel.md) | 1.0 |
 | TMF681 Communication, TMF683 Party Interaction | E-mail en berichten op de tijdlijn | 1.0 |
 | TMF623 SLA Management | `sla_policy` en SLA-stand | 1.0 |

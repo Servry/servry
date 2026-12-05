@@ -30,6 +30,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EventDispatcher, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
+import { HubDispatcher } from '@servry/tmf-api';
 import { createPlatform } from './app.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -69,6 +70,9 @@ function safeUrl(url: string): string {
 
 const dispatcher = sink ? new EventDispatcher(platform, sink) : null;
 dispatcher?.start();
+// TMF621 notifications to /hub subscribers (packages/tmf-api/src/hub.ts). Independent of the CloudEvents sink.
+const hubDispatcher = new HubDispatcher(platform);
+hubDispatcher.start();
 
 let ready = true;
 const server = createServer(platform, { dev, webRoot: resolve(here, '../../web') }).listen(port, host, () => {
@@ -101,6 +105,7 @@ async function shutdown(signal: string): Promise<void> {
   log.info(`${signal} ontvangen, Servry sluit af...`);
   setTimeout(() => process.exit(1), 25_000).unref();
   await new Promise<void>((done) => server.close(() => done()));
+  await hubDispatcher.stop();
   if (dispatcher) {
     await dispatcher.stop();
     await Promise.race([dispatcher.flush(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);

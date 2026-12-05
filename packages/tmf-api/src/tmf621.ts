@@ -147,7 +147,7 @@ async function historyOf(p: Platform, s: Subject, caseId: string): Promise<Recor
 }
 
 /** Translates a case as RecordService presents it to this user (hidden fields are already removed). */
-async function toTicket(p: Platform, s: Subject, row: Row, fields: Set<string> | null): Promise<Record<string, unknown>> {
+export async function toTicket(p: Platform, s: Subject, row: Row, fields: Set<string> | null): Promise<Record<string, unknown>> {
   const id = String(row.number);
   const t: Record<string, unknown> = { id, href: `${COLLECTION}/${encodeURIComponent(id)}` };
   if (has(row, 'subject')) t.name = row.subject;

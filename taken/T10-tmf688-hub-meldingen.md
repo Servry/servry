@@ -1,6 +1,6 @@
 # T10 — TMF688 en `/hub`: abonnementen en meldingen
 
-status: bezig
+status: review
 door: Claude
 oplevering: Servry 1.0 · mijlpaal TM Forum-rand
 afhankelijk van: T08
