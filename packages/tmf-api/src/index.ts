@@ -4,15 +4,21 @@
 
 import type { ServryModule } from '@servry/core';
 import { tmf621Routes } from './tmf621.ts';
+import { partyRoutes } from './party.ts';
+import { customerRoutes } from './customer.ts';
+import { agreementRoutes } from './agreement.ts';
 
 export * from './base.ts';
+export * from './paths.ts';
+export { ROLE_INDIVIDUAL_ACCOUNT, organizationRef, partyRef } from './party.ts';
+export { agreementStatus } from './agreement.ts';
 export { PRIORITY_TO_TMF, ROLE_ACCOUNT, ROLE_CONTACT, STATUS_TO_TMF, TMF621_BASE, TMF621_VERSION, tmf621Routes } from './tmf621.ts';
 
 export const tmfApiModule: ServryModule = {
   name: 'tmf-api',
   label: 'TM Forum Open APIs',
   version: '0.1.0',
-  description: 'TMF621 Trouble Ticket on cases, under the same permissions as the REST API',
+  description: 'TMF621 Trouble Ticket, TMF632 Party, TMF629 Customer and TMF651 Agreement, under the same permissions as the REST API',
   dependsOn: ['core', 'case-management'],
-  routes: [...tmf621Routes()],
+  routes: [...tmf621Routes(), ...partyRoutes(), ...customerRoutes(), ...agreementRoutes()],
 };
