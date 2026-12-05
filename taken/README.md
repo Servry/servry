@@ -41,7 +41,7 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 | [T05](T05-meerdere-replicas.md) | Meerdere replica's: vergrendeling voor outbox en migraties | mijlpaal productieklaar | T04, T29 | open |
 | [T06](T06-servry-setup.md) | `servry setup`: databasekeuze met een korte setup | mijlpaal productieklaar | T04 | open |
 | [T07](T07-compose-en-helm-varianten.md) | Compose en Helm: eenvoudige variant en connectorvariant | mijlpaal productieklaar | T04 | open |
-| [T08](T08-tmf621-trouble-ticket.md) | TMF621 Trouble Ticket op zaken | mijlpaal TM Forum-rand | T01 | open |
+| [T08](T08-tmf621-trouble-ticket.md) | TMF621 Trouble Ticket op zaken | mijlpaal TM Forum-rand | T01 | bezig |
 | [T09](T09-tmf632-629-651.md) | TMF632 Party, TMF629 Customer en TMF651 Agreement | mijlpaal TM Forum-rand | T08 | open |
 | [T10](T10-tmf688-hub-meldingen.md) | TMF688 en `/hub`: abonnementen en meldingen | mijlpaal TM Forum-rand | T08 | open |
 | [T11](T11-oda-component.md) | ODA-componentmanifest in de Helm-chart | mijlpaal TM Forum-rand | T08 | open |
