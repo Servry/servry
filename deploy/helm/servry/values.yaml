@@ -71,6 +71,58 @@ otel:
   # Extra resource-attributen, bijv. deployment.environment.name: productie
   resourceAttributes: {}
 
+# ODA Component for the TM Forum ODA Canvas (docs/oda-canvas.md). Rendered only when enabled AND the cluster has the
+# Component CRD (oda.tmforum.org/v1). The ordinary installation above stays the same; the Canvas adds API exposure,
+# identity and observability around it.
+oda:
+  enabled: false
+  # componentMetadata.id, for example a TM Forum component id such as TMFCxxx when you map Servry onto one.
+  id: servry
+  # ODA functional block, for example CoreCommerce or Production; empty = not set.
+  functionalBlock: ""
+  # componentMetadata.status, for example specified; empty = not set.
+  status: ""
+  # Role the Canvas uses to call the component's APIs. Needs a partyRole API (TMF669, task T14); empty = not set.
+  canvasSystemRole: ""
+  componentRoles:
+    - name: admin
+      description: Administrators; may do everything
+    - name: case_manager
+      description: Case managers; manage accounts, contacts, contracts and all cases
+    - name: agent
+      description: Agents; handle cases of their groups
+    - name: customer
+      description: Portal users of a customer account; see their own cases
+  # The TM Forum Open APIs Servry serves (packages/tmf-api). The path is relative to the service.
+  exposedAPIs:
+    - name: troubleticket
+      id: TMF621
+      path: /tmf-api/troubleTicket/v5
+      version: "5.0.1"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF621_TroubleTicket/cd24d2357e28501b4ab0def951150639443c0058/TMF621-Trouble_Ticket-v5.0.1.oas.yaml
+    - name: partymanagement
+      id: TMF632
+      path: /tmf-api/partyManagement/v5
+      version: "5.0.0"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF632_PartyManagement/master/TMF632-Party_Management-v5.0.0.oas.yaml
+    - name: customermanagement
+      id: TMF629
+      path: /tmf-api/customer/v5
+      version: "5.0.1"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF629_CustomerManagement/master/TMF629-Customer_Management-v5.0.1.oas.yaml
+    - name: agreementmanagement
+      id: TMF651
+      path: /tmf-api/agreementManagement/v4
+      version: "4.0.0"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF651_AgreementManagement/master/TMF651-Agreement-v4.0.0.swagger.json
+  # Events that subscribers receive through a hub (POST <hub> with a callback).
+  publishedEvents:
+    - name: troubleticket
+      description: TMF621 trouble ticket events (create, status change, attribute value change, delete)
+      version: "5.0.1"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF621_TroubleTicket/cd24d2357e28501b4ab0def951150639443c0058/TMF621-Trouble_Ticket-v5.0.1.oas.yaml
+      hub: /tmf-api/troubleTicket/v5/hub
+
 service:
   type: ClusterIP
   port: 80

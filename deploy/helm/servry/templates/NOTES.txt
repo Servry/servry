@@ -15,6 +15,15 @@ OpenTelemetry (OTLP, {{ .Values.otel.protocol }}) naar {{ .Values.otel.endpoint 
 
 Gebeurtenissen (CloudEvents) gaan via {{ .Values.events.kind }} naar {{ .Values.events.sink }}.
 {{- end }}
+{{- if .Values.oda.enabled }}
+{{- if .Capabilities.APIVersions.Has "oda.tmforum.org/v1/Component" }}
+
+ODA Component {{ include "servry.fullname" . }} is registered with the ODA Canvas: kubectl -n {{ .Release.Namespace }} get components
+{{- else }}
+
+oda.enabled is set, but this cluster has no ODA Canvas (CRD components.oda.tmforum.org/v1): no Component was created.
+{{- end }}
+{{- end }}
 {{- if .Values.servry.dev }}
 
 LET OP: ontwikkelmodus staat aan. Iedereen met toegang kan zich als elke gebruiker voordoen. Niet voor productie.

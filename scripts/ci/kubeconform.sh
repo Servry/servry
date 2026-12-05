@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Renders the Helm chart with the default values and with every optional resource switched on, and validates the
 # manifests against the Kubernetes JSON schemas with kubeconform (T28). Needs helm and curl; installs a pinned,
-# checksum-verified kubeconform when it is not on the PATH.
+# checksum-verified kubeconform when it is not on the PATH. The ODA Canvas Component (T11) has no schema in the CRD
+# catalog, so that run checks every other resource and skips the Component itself.
 #
 #   scripts/ci/kubeconform.sh [chart-dir-or-package]
 set -eu
@@ -23,7 +24,7 @@ fi
 validate() {
   echo "== helm template $*"
   helm template servry "$chart" "$@" |
-    kubeconform -strict -summary \
+    kubeconform -strict -summary ${KUBECONFORM_SKIP:+-skip "$KUBECONFORM_SKIP"} \
       -schema-location default \
       -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 }
@@ -36,3 +37,6 @@ validate \
   --set events.enabled=true --set events.sink=http://broker.example.org \
   --set otel.endpoint=http://otel-collector.example.org:4318 \
   --set servry.crmSecretName=servry-crm
+KUBECONFORM_SKIP=Component validate \
+  --set oda.enabled=true \
+  --api-versions oda.tmforum.org/v1/Component

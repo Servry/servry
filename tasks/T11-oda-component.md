@@ -1,7 +1,7 @@
 # T11 — ODA-componentmanifest in de Helm-chart
 
-status: open
-owner: —
+status: done
+owner: Claude
 release: Servry 1.0 · mijlpaal TM Forum-rand
 depends on: T08
 
