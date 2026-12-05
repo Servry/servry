@@ -85,6 +85,58 @@ test('Nested transactions started in parallel run one after another', async (t) 
   assert.deepEqual(await names(s), ['two']);
 });
 
+test('A failing nested transaction never rolls back a parent write issued alongside it', async (t) => {
+  const s = await store(t);
+  await s.transaction(async () => {
+    // Parent write issued while the nested transaction is still running.
+    const nested = s.transaction(async () => {
+      await s.run(`INSERT INTO "item" ("id", "name") VALUES (2, 'inner')`);
+      await sleep(10);
+      throw new Error('inner fails');
+    });
+    await sleep(2); // the nested transaction has opened its savepoint and is waiting
+    const during = s.run(`INSERT INTO "item" ("id", "name") VALUES (1, 'parent during')`);
+    // And one issued before a second failing nested transaction.
+    const before = s.run(`INSERT INTO "item" ("id", "name") VALUES (3, 'parent before')`);
+    const second = s.transaction(async () => {
+      await s.run(`INSERT INTO "item" ("id", "name") VALUES (4, 'inner 2')`);
+      throw new Error('second fails');
+    });
+    await Promise.all([assert.rejects(nested, /inner fails/), during, before, assert.rejects(second, /second fails/)]);
+  });
+  assert.deepEqual(await names(s), ['parent during', 'parent before']);
+});
+
+test('Work a transaction started but did not await settles inside it, and later queries are refused', async (t) => {
+  const s = await store(t);
+  // Not awaited inside a nested transaction that fails: still rolled back with it.
+  await s.transaction(async () => {
+    await assert.rejects(
+      s.transaction(async () => {
+        void s.run(`INSERT INTO "item" ("id", "name") VALUES (1, 'unawaited')`);
+        throw new Error('fails at once');
+      }),
+      /fails at once/,
+    );
+  });
+  // Not awaited inside a transaction that succeeds: committed before the commit.
+  await s.transaction(async () => {
+    void s.run(`INSERT INTO "item" ("id", "name") VALUES (2, 'kept')`);
+  });
+  assert.deepEqual(await names(s), ['kept']);
+  // A query that a timer issues after the transaction ended must not run on a released connection.
+  let late: Promise<unknown> | undefined;
+  await s.transaction(async () => {
+    setTimeout(() => {
+      late = s.run(`INSERT INTO "item" ("id", "name") VALUES (3, 'late')`);
+      late.catch(() => undefined);
+    }, 5);
+  });
+  await sleep(20);
+  await assert.rejects(late!, /after its transaction ended/);
+  assert.deepEqual(await names(s), ['kept']);
+});
+
 test('A retryable error is retried at the outermost level, at most 3 times', async (t) => {
   const s = await store(t);
   let attempts = 0;

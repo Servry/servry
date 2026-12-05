@@ -4,7 +4,7 @@
 // zodat Servry de deadlines berekent terwijl het CRM de bron blijft voor wie welk niveau heeft.
 
 import type { Platform, Row } from '@servry/core';
-import { SYSTEM_SUBJECT } from '@servry/core';
+import { SYSTEM_SUBJECT, isRetryable } from '@servry/core';
 
 export interface EntityMapping {
   /** Pad achter base_url (alleen bij ophalen). */
@@ -118,10 +118,15 @@ export class CrmSync {
     return out;
   }
 
+  /**
+   * Records a failing item and carries on with the rest. A retryable database error (conflict, deadlock, busy)
+   * is not a problem with the item: it propagates, so the whole batch is retried by the outer transaction.
+   */
   private async safely(label: string, fn: () => Promise<void>): Promise<void> {
     try {
       await fn();
     } catch (e) {
+      if (isRetryable(e)) throw e;
       this.result.errors.push(`${label}: ${(e as Error).message}`);
     }
   }
