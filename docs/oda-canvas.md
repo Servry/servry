@@ -80,3 +80,5 @@ still checked against the same permissions as the REST API.
   only announced, not synchronised.
 - The CRD catalog that `scripts/ci/kubeconform.sh` uses has no schema for the Component, so CI renders the Component
   but skips schema validation for it. The template was checked against the CRD schema by hand when it was written.
+- The manifest has not yet been tested on a live Canvas: admission by the Canvas operators and routing through its
+  API gateway are still to be verified.
