@@ -18,7 +18,7 @@ export const caseManagementModule: ServryModule = {
   name: 'case-management',
   label: 'Case Management',
   version: '0.1.0',
-  description: 'Accounts, contactpersonen, contracten, zaken met SLA en een klantportaal',
+  description: 'Accounts, contacts, contracts, cases with SLAs and a customer portal',
   dependsOn: ['core'],
   tables,
   migrations,

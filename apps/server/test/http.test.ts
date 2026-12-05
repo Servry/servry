@@ -105,7 +105,7 @@ test('Uitleg van rechten: eigen records, waarden afgeschermd, anderen alleen voo
   assert.equal((await call('/api/access/explain?table=case&id=case-1&action=read&user=u-eva', { user: 'u-pieter' })).status, 403);
   const forEva = await call('/api/access/explain?table=case&id=case-1&action=read&user=u-eva', { user: 'u-anne' });
   assert.equal(forEva.json.allowed, false);
-  assert.match(forEva.json.reason, /standaard weigeren/);
+  assert.match(forEva.json.reason, /denied by default/);
 });
 
 test('Foutafhandeling: onbekende tabel, verkeerde methode, ongeldige JSON, validatie', async (t) => {

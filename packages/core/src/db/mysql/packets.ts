@@ -10,7 +10,7 @@ export class Packets {
   constructor(wire: Wire) { this.wire = wire; }
 
   async write(data: Buffer) {
-    if (data.length > maxPacket) throw new Error('MySQL-pakket te groot');
+    if (data.length > maxPacket) throw new Error('MySQL packet too large');
     for (let offset = 0; offset <= data.length; offset += chunkSize) {
       const part = data.subarray(offset, offset + chunkSize);
       const header = Buffer.alloc(4);
@@ -105,7 +105,7 @@ export class MysqlError extends Error {
       reader.bytes(1); state = reader.bytes(5).toString('latin1');
       if (!/^[0-9A-Z]{5}$/.test(state)) invalid();
     }
-    super('MySQL-fout (' + code + ')');
+    super('MySQL error (' + code + ')');
     this.code = code;
     this.sqlState = state;
     this.retryable = code === 1205 || code === 1213;

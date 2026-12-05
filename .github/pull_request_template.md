@@ -1,25 +1,25 @@
-## Taak
+## Task
 
-<!-- Bijv. T02, met link naar het taakbestand in taken/ -->
+<!-- For example T02, with a link to the task file in taken/ -->
 
-## Wat en waarom
+## What and why
 
-## Hoe getest
+## How tested
 
-- [ ] `npm test` is groen
-- [ ] `npm run regels` is groen
-- [ ] Nieuwe code heeft eigen tests
+- [ ] `npm test` is green
+- [ ] `npm run regels` is green
+- [ ] New code has its own tests
 - [ ] Change file in `changes/` (see `changes/README.md`), or the `no-changelog` label for a change nobody running Servry would notice
-- [ ] Integratietests gedraaid (welke database en versie?):
+- [ ] Integration tests run (which database and version?):
 
-## Controle op de afspraken uit AGENTS.md
+## AGENTS.md checks
 
-- [ ] Geen npm-afhankelijkheden
-- [ ] Alle toegang tot records via `RecordService` en het rechtenmodel
-- [ ] SQL alleen met parameters
-- [ ] Geen geheimen in code, configuratie of logs
+- [ ] No npm dependencies
+- [ ] All record access goes through `RecordService` and the access-control model
+- [ ] SQL with bound parameters only
+- [ ] No secrets in code, configuration or logs
 - [ ] Only open, vendor-neutral standards at integration points; integration contracts preserved: changes reachable via the REST API and emitted as CloudEvents, no breaking change to event types or payloads (or noted below)
-- [ ] Documentatie bijgewerkt waar de taak dat vraagt
-- [ ] Taakbestand op `status: review`
+- [ ] Documentation updated where the task requires it
+- [ ] Task file set to `status: review`
 
-## Open vragen
+## Open questions

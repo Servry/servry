@@ -73,10 +73,10 @@ export interface TableDef {
 
 export const SYSTEM_FIELDS: FieldDef[] = [
   { name: 'id', type: 'string', label: 'ID', system: true },
-  { name: 'created_at', type: 'datetime', label: 'Aangemaakt', system: true },
-  { name: 'updated_at', type: 'datetime', label: 'Bijgewerkt', system: true },
-  { name: 'created_by', type: 'reference', ref: 'user', label: 'Aangemaakt door', system: true },
-  { name: 'updated_by', type: 'reference', ref: 'user', label: 'Bijgewerkt door', system: true },
+  { name: 'created_at', type: 'datetime', label: 'Created at', system: true },
+  { name: 'updated_at', type: 'datetime', label: 'Updated at', system: true },
+  { name: 'created_by', type: 'reference', ref: 'user', label: 'Created by', system: true },
+  { name: 'updated_by', type: 'reference', ref: 'user', label: 'Updated by', system: true },
 ];
 
 const NAME = /^[a-z][a-z0-9_]*$/;
@@ -85,8 +85,8 @@ export class SchemaRegistry {
   private tables = new Map<string, TableDef>();
 
   define(def: TableDef, module: string): void {
-    if (!NAME.test(def.name)) throw new Error(`Ongeldige tabelnaam: '${def.name}'`);
-    if (this.tables.has(def.name)) throw new Error(`Tabel '${def.name}' is al gedefinieerd`);
+    if (!NAME.test(def.name)) throw new Error(`Invalid table name: '${def.name}'`);
+    if (this.tables.has(def.name)) throw new Error(`Table '${def.name}' is already defined`);
     const table: TableDef = { ...def, module, fields: [], computed: [...(def.computed ?? [])] };
     this.tables.set(def.name, table);
     this.addFields(def.name, [...SYSTEM_FIELDS, ...def.fields]);
@@ -101,10 +101,10 @@ export class SchemaRegistry {
     const table = this.get(tableName);
     const names = new Set(this.allFieldNames(tableName));
     for (const f of fields) {
-      if (!NAME.test(f.name)) throw new Error(`Ongeldige veldnaam '${f.name}' in '${tableName}'`);
-      if (names.has(f.name)) throw new Error(`Veld '${f.name}' bestaat al in '${tableName}'`);
-      if (f.type === 'reference' && !f.ref) throw new Error(`Referentieveld '${tableName}.${f.name}' mist 'ref'`);
-      if (f.type === 'choice' && !f.choices?.length) throw new Error(`Keuzeveld '${tableName}.${f.name}' mist 'choices'`);
+      if (!NAME.test(f.name)) throw new Error(`Invalid field name '${f.name}' in '${tableName}'`);
+      if (names.has(f.name)) throw new Error(`Field '${f.name}' already exists in '${tableName}'`);
+      if (f.type === 'reference' && !f.ref) throw new Error(`Reference field '${tableName}.${f.name}' lacks 'ref'`);
+      if (f.type === 'choice' && !f.choices?.length) throw new Error(`Choice field '${tableName}.${f.name}' lacks 'choices'`);
       names.add(f.name);
       table.fields.push(f);
     }
@@ -115,11 +115,11 @@ export class SchemaRegistry {
     for (const t of this.tables.values()) {
       for (const f of t.fields) {
         if (f.type === 'reference' && !this.tables.has(f.ref!)) {
-          throw new Error(`'${t.name}.${f.name}' verwijst naar onbekende tabel '${f.ref}'`);
+          throw new Error(`'${t.name}.${f.name}' refers to unknown table '${f.ref}'`);
         }
       }
       for (const name of [t.display, ...(t.search ?? [])]) {
-        if (name && !this.storedField(t.name, name)) throw new Error(`Tabel '${t.name}' noemt onbekend veld '${name}'`);
+        if (name && !this.storedField(t.name, name)) throw new Error(`Table '${t.name}' names unknown field '${name}'`);
       }
     }
   }
@@ -130,7 +130,7 @@ export class SchemaRegistry {
 
   get(name: string): TableDef {
     const t = this.tables.get(name);
-    if (!t) throw new Error(`Onbekende tabel '${name}'`);
+    if (!t) throw new Error(`Unknown table '${name}'`);
     return t;
   }
 

@@ -291,8 +291,8 @@ test('Database settings come from the environment, with the password apart from 
     (e: Error) => e.message === 'SERVRY_DB_PASSWORD_FILE cannot be read',
   );
   // A password in the URL is refused by the drivers, so it cannot end up in logs or process listings.
-  assert.throws(() => Store.open('postgres://servry:secret@db/servry'), /Ongeldige database-URL/);
-  assert.throws(() => Store.open('mysql://servry:secret@db/servry'), /Ongeldige database-URL/);
+  assert.throws(() => Store.open('postgres://servry:secret@db/servry'), /Invalid database URL/);
+  assert.throws(() => Store.open('mysql://servry:secret@db/servry'), /Invalid database URL/);
 });
 
 test('PostgreSQL dialect numbers placeholders outside string literals', () => {

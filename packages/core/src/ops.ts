@@ -22,7 +22,7 @@ function reply(res: ServerResponse, status: number, body: string, type = 'text/p
 export function createOpsHandler(platform: Platform, opts: OpsOptions = {}) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-    if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Methode niet toegestaan\n');
+    if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Method not allowed\n');
     switch (path) {
       case '/healthz':
       case '/livez':
@@ -33,18 +33,18 @@ export function createOpsHandler(platform: Platform, opts: OpsOptions = {}) {
           await platform.store.ping();
           return reply(res, 200, 'ok\n');
         } catch {
-          return reply(res, 503, 'database niet bereikbaar\n');
+          return reply(res, 503, 'database not reachable\n');
         }
       }
       case '/metrics':
         try {
           return reply(res, 200, await platform.metrics.render(), 'text/plain; version=0.0.4; charset=utf-8');
         } catch (err) {
-          log.error('Metrics maken faalde', { error: err });
-          return reply(res, 500, 'metrics niet beschikbaar\n');
+          log.error('Building metrics failed', { error: err });
+          return reply(res, 500, 'metrics not available\n');
         }
       default:
-        return reply(res, 404, 'niet gevonden\n');
+        return reply(res, 404, 'not found\n');
     }
   };
 }

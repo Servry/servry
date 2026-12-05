@@ -120,11 +120,11 @@ function sortModules(modules: ServryModule[]): ServryModule[] {
   const state = new Map<string, 'busy' | 'done'>();
   const visit = (m: ServryModule, path: string[]) => {
     if (state.get(m.name) === 'done') return;
-    if (state.get(m.name) === 'busy') throw new Error(`Cirkelafhankelijkheid tussen modules: ${[...path, m.name].join(' → ')}`);
+    if (state.get(m.name) === 'busy') throw new Error(`Circular dependency between modules: ${[...path, m.name].join(' → ')}`);
     state.set(m.name, 'busy');
     for (const dep of m.dependsOn ?? []) {
       const d = byName.get(dep);
-      if (!d) throw new Error(`Module '${m.name}' heeft module '${dep}' nodig`);
+      if (!d) throw new Error(`Module '${m.name}' needs module '${dep}'`);
       visit(d, [...path, m.name]);
     }
     state.set(m.name, 'done');
@@ -186,7 +186,7 @@ export class Platform {
     if (!parseVersion(this.version)) throw new Error(`Servry version '${this.version}' is not a SemVer version`);
     this.modules = sortModules(opts.modules);
     for (const m of this.modules) checkMigrationList(m.name, m.migrations ?? []);
-    if (!this.modules.some((m) => m.name === 'core')) throw new Error("De module 'core' is verplicht");
+    if (!this.modules.some((m) => m.name === 'core')) throw new Error("The 'core' module is required");
     this.records = new RecordService(this);
     this.access = new AccessEngine(this.schema, (t, id) => this.records.load(t, id));
 
@@ -196,7 +196,7 @@ export class Platform {
     for (const m of this.modules) {
       for (const p of m.policies ?? []) this.access.add(p, m.name);
       for (const [t, h] of Object.entries(m.hooks ?? {})) {
-        if (!this.schema.has(t)) throw new Error(`Module '${m.name}' heeft hooks voor onbekende tabel '${t}'`);
+        if (!this.schema.has(t)) throw new Error(`Module '${m.name}' has hooks for unknown table '${t}'`);
         this.hooks.set(t, [...(this.hooks.get(t) ?? []), h]);
       }
       this.enrichers.push(...(m.subjectEnrichers ?? []));
@@ -218,7 +218,7 @@ export class Platform {
     this.metrics.addCollector(async () => [
       {
         name: 'servry_module_info',
-        help: 'Geladen modules en hun versie',
+        help: 'Loaded modules and their version',
         type: 'gauge',
         samples: this.modules.map((m) => ({ labels: { module: m.name, version: m.version }, value: 1 })),
       },

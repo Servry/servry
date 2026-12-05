@@ -102,12 +102,12 @@ function isScalar(v: unknown): v is Scalar {
 function parseOperand(v: unknown, where: string): Operand {
   if (typeof v === 'string' && v.startsWith('$user.')) {
     const path = v.slice(6);
-    if (!/^[a-z][a-z0-9_]*$/.test(path)) throw new ValidationError(`Ongeldige gebruikersverwijzing '${v}' bij '${where}'`);
+    if (!/^[a-z][a-z0-9_]*$/.test(path)) throw new ValidationError(`Invalid user reference '${v}' at '${where}'`);
     return { $user: path };
   }
   if (isScalar(v)) return v;
   if (Array.isArray(v) && v.every(isScalar)) return v;
-  throw new ValidationError(`Ongeldige waarde in voorwaarde bij '${where}'`);
+  throw new ValidationError(`Invalid value in condition at '${where}'`);
 }
 
 /**
@@ -116,11 +116,11 @@ function parseOperand(v: unknown, where: string): Operand {
  */
 export function parseCondition(input: unknown, table: string, schema: SchemaRegistry): Cond {
   if (input === undefined || input === null) return { kind: 'true' };
-  if (typeof input !== 'object' || Array.isArray(input)) throw new ValidationError('Een voorwaarde moet een object zijn');
+  if (typeof input !== 'object' || Array.isArray(input)) throw new ValidationError('A condition must be an object');
   const items: Cond[] = [];
   for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
     if (key === '$and' || key === '$or') {
-      if (!Array.isArray(val)) throw new ValidationError(`'${key}' verwacht een lijst met voorwaarden`);
+      if (!Array.isArray(val)) throw new ValidationError(`'${key}' expects a list of conditions`);
       items.push({ kind: key === '$and' ? 'and' : 'or', items: val.map((v) => parseCondition(v, table, schema)) });
       continue;
     }
@@ -129,17 +129,17 @@ export function parseCondition(input: unknown, table: string, schema: SchemaRegi
       continue;
     }
     const field = schema.storedField(table, key);
-    if (!field) throw new ValidationError(`Onbekend veld '${key}' in voorwaarde op tabel '${table}'`);
-    if (field.type === 'json' || field.secret) throw new ValidationError(`Op veld '${key}' kan niet worden gefilterd`);
+    if (!field) throw new ValidationError(`Unknown field '${key}' in condition on table '${table}'`);
+    if (field.type === 'json' || field.secret) throw new ValidationError(`Field '${key}' cannot be filtered on`);
     if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
       const entries = Object.entries(val as Record<string, unknown>);
-      if (!entries.length) throw new ValidationError(`Lege operator bij '${key}'`);
+      if (!entries.length) throw new ValidationError(`Empty operator at '${key}'`);
       for (const [opKey, opVal] of entries) {
         const op = OPS[opKey];
-        if (!op) throw new ValidationError(`Onbekende operator '${opKey}' bij '${key}'`);
+        if (!op) throw new ValidationError(`Unknown operator '${opKey}' at '${key}'`);
         if (op === 'can') {
-          if (field.type !== 'reference') throw new ValidationError(`$can kan alleen op referentievelden ('${key}')`);
-          if (!ACTIONS.includes(opVal as Action)) throw new ValidationError(`$can verwacht een actie (read/create/update/delete)`);
+          if (field.type !== 'reference') throw new ValidationError(`$can only works on reference fields ('${key}')`);
+          if (!ACTIONS.includes(opVal as Action)) throw new ValidationError(`$can expects an action (read/create/update/delete)`);
           items.push({ kind: 'can', field: key, action: opVal as Action });
         } else if (op === 'null') {
           items.push({ kind: 'cmp', field: key, op: 'null', value: Boolean(opVal) });
@@ -175,20 +175,20 @@ export function condFields(c: Cond, out = new Set<string>()): Set<string> {
 }
 
 export function normalizePolicy(input: PolicyInput, schema: SchemaRegistry, module: string): Policy {
-  const where = `beleid '${input.id}'`;
-  if (!input.id || !/^[a-z0-9][a-z0-9._-]*$/.test(input.id)) throw new Error(`Ongeldige id voor ${where}`);
+  const where = `policy '${input.id}'`;
+  if (!input.id || !/^[a-z0-9][a-z0-9._-]*$/.test(input.id)) throw new Error(`Invalid id for ${where}`);
   if (!input.actions?.length || !input.actions.every((a) => ACTIONS.includes(a))) {
-    throw new Error(`${where}: 'actions' moet een of meer van ${ACTIONS.join(', ')} bevatten`);
+    throw new Error(`${where}: 'actions' must contain one or more of ${ACTIONS.join(', ')}`);
   }
   const effect = input.effect ?? 'allow';
-  if (effect !== 'allow' && effect !== 'deny') throw new Error(`${where}: ongeldig effect '${effect}'`);
-  if (input.table !== '*' && !schema.has(input.table)) throw new Error(`${where}: onbekende tabel '${input.table}'`);
-  if (input.table === '*' && input.when) throw new Error(`${where}: beleid voor alle tabellen kan geen voorwaarde hebben`);
-  if (effect === 'deny' && input.fields) throw new Error(`${where}: een 'deny' werkt op recordniveau en kan geen veldregels hebben`);
-  if (effect === 'allow' && input.exceptRoles?.length) throw new Error(`${where}: 'exceptRoles' kan alleen bij 'deny'`);
-  if (input.check && (effect === 'deny' || input.table === '*')) throw new Error(`${where}: 'check' kan alleen bij 'allow' op één tabel`);
+  if (effect !== 'allow' && effect !== 'deny') throw new Error(`${where}: invalid effect '${effect}'`);
+  if (input.table !== '*' && !schema.has(input.table)) throw new Error(`${where}: unknown table '${input.table}'`);
+  if (input.table === '*' && input.when) throw new Error(`${where}: a policy for all tables cannot have a condition`);
+  if (effect === 'deny' && input.fields) throw new Error(`${where}: a 'deny' works at record level and cannot have field rules`);
+  if (effect === 'allow' && input.exceptRoles?.length) throw new Error(`${where}: 'exceptRoles' is only allowed with 'deny'`);
+  if (input.check && (effect === 'deny' || input.table === '*')) throw new Error(`${where}: 'check' is only allowed with 'allow' on one table`);
   if (input.check && !input.actions.some((a) => a === 'create' || a === 'update')) {
-    throw new Error(`${where}: 'check' heeft alleen zin bij create of update`);
+    throw new Error(`${where}: 'check' only applies to create or update`);
   }
 
   let when: Cond = { kind: 'true' };
@@ -207,7 +207,7 @@ export function normalizePolicy(input: PolicyInput, schema: SchemaRegistry, modu
     const known = new Set(schema.allFieldNames(input.table));
     for (const list of [fields.read, fields.write, fields.exclude]) {
       if (Array.isArray(list)) {
-        for (const f of list) if (!known.has(f)) throw new Error(`${where}: onbekend veld '${f}' in veldregels`);
+        for (const f of list) if (!known.has(f)) throw new Error(`${where}: unknown field '${f}' in field rules`);
       }
     }
   }

@@ -11,7 +11,7 @@ export function decode(buf: Buffer): Raw {
     let shift = 0n;
     for (;;) {
       const b = buf[i++];
-      if (b === undefined) throw new Error('Afgekapt bericht');
+      if (b === undefined) throw new Error('Truncated message');
       r |= BigInt(b & 0x7f) << shift;
       if (!(b & 0x80)) return r;
       shift += 7n;
@@ -28,13 +28,13 @@ export function decode(buf: Buffer): Raw {
       i += 8;
     } else if (wire === 2) {
       const len = Number(varint());
-      if (i + len > buf.length) throw new Error('Lengte buiten het bericht');
+      if (i + len > buf.length) throw new Error('Length outside the message');
       v = buf.subarray(i, i + len);
       i += len;
     } else if (wire === 5) {
       v = BigInt(buf.readUInt32LE(i));
       i += 4;
-    } else throw new Error(`Onbekend wiretype ${wire}`);
+    } else throw new Error(`Unknown wire type ${wire}`);
     if (!out.has(field)) out.set(field, []);
     out.get(field)!.push(v);
   }

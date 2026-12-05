@@ -61,7 +61,7 @@ test('Klant kan geen P1 melden en geen zaak voor een ander account', async () =>
   const { p, as } = await setup();
   await assert.rejects(async () => await p.records.create(await as('u-pieter'), 'case', { subject: 'Alles ligt plat', priority: '1' }), (e: any) => e.status === 403);
   await assert.rejects(async () => await p.records.create(await as('u-pieter'), 'case', { subject: 'X', account: 'a-zorg' }), (e: any) => e.status === 403);
-  await assert.rejects(async () => await p.records.create(await as('u-pieter'), 'case', { subject: 'X', assignment_group: 'g-support' }), /niet invullen/);
+  await assert.rejects(async () => await p.records.create(await as('u-pieter'), 'case', { subject: 'X', assignment_group: 'g-support' }), /may not fill in/);
 });
 
 test('Zonder contract geldt het standaard SLA-beleid', async () => {
@@ -102,7 +102,7 @@ test('Agents: eigen groep bijwerken en doorzetten mag, andermans groep niet', as
   const moved = await p.records.update(await as('u-fatima'), 'case', 'case-1', { assignment_group: 'g-enterprise', assigned_to: null });
   assert.equal(moved.assignment_group, 'g-enterprise');
   await assert.rejects(async () => await p.records.update(await as('u-fatima'), 'case', 'case-1', { priority: '1' }), (e: any) => e.status === 403);
-  await assert.rejects(async () => await p.records.update(await as('u-fatima'), 'case', 'case-2', { confidential: true }), /niet wijzigen: confidential/);
+  await assert.rejects(async () => await p.records.update(await as('u-fatima'), 'case', 'case-2', { confidential: true }), /may not change these fields: confidential/);
 });
 
 test('Gesloten zaken zijn op slot, behalve voor casemanagers', async () => {
@@ -115,16 +115,16 @@ test('Gesloten zaken zijn op slot, behalve voor casemanagers', async () => {
 
 test('Bedrijfsregels: oplossing verplicht, behandelaar moet lid van de groep zijn', async () => {
   const { p, as } = await setup();
-  await assert.rejects(async () => await p.records.update(await as('u-fatima'), 'case', 'case-1', { status: 'resolved' }), /oplossing/);
+  await assert.rejects(async () => await p.records.update(await as('u-fatima'), 'case', 'case-1', { status: 'resolved' }), /resolution notes/);
   const ok = await p.records.update(await as('u-fatima'), 'case', 'case-1', { status: 'resolved', resolution_notes: 'Cache gewist.' });
   assert.equal(ok.status, 'resolved');
   assert.ok((await p.records.load('case', 'case-1'))!.resolved_at);
-  await assert.rejects(async () => await p.records.update(await as('u-sam'), 'case', 'case-2', { assignment_group: 'g-support', assigned_to: 'u-joris' }), /geen lid/);
+  await assert.rejects(async () => await p.records.update(await as('u-sam'), 'case', 'case-2', { assignment_group: 'g-support', assigned_to: 'u-joris' }), /not a member/);
 });
 
 test('Klant kan alleen een opgeloste zaak sluiten of heropenen', async () => {
   const { p, as } = await setup();
-  await assert.rejects(async () => await p.records.update(await as('u-pieter'), 'case', 'case-1', { status: 'closed' }), /alleen sluiten of heropenen/);
+  await assert.rejects(async () => await p.records.update(await as('u-pieter'), 'case', 'case-1', { status: 'closed' }), /only close or reopen/);
   await p.records.update(await as('u-fatima'), 'case', 'case-1', { status: 'resolved', resolution_notes: 'Opgelost.' });
   const closed = await p.records.update(await as('u-pieter'), 'case', 'case-1', { status: 'closed' });
   assert.equal(closed.status, 'closed');
@@ -136,7 +136,7 @@ test('Klantbeheerder beheert contactpersonen binnen eigen accounts, zonder behee
   const c = await p.records.create(await as('u-linda'), 'contact', { name: 'Nieuwe Collega', account: 'a-bouw-zwolle', email: 'collega@bouwgroep-noord.test' });
   assert.equal(c.account, 'a-bouw-zwolle');
   await assert.rejects(async () => await p.records.create(await as('u-linda'), 'contact', { name: 'X', account: 'a-zorg' }), (e: any) => e.status === 403);
-  await assert.rejects(async () => await p.records.create(await as('u-linda'), 'contact', { name: 'X', account: 'a-bouw', is_account_admin: true }), /niet invullen/);
+  await assert.rejects(async () => await p.records.create(await as('u-linda'), 'contact', { name: 'X', account: 'a-bouw', is_account_admin: true }), /may not fill in/);
   await assert.rejects(async () => await p.records.create(await as('u-pieter'), 'contact', { name: 'X', account: 'a-bouw-zwolle' }), (e: any) => e.status === 403);
   await assert.rejects(async () => await p.records.update(await as('u-linda'), 'contact', c.id, { account: 'a-zorg' }), (e: any) => e.status === 400 || e.status === 403);
 });

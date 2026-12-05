@@ -97,7 +97,7 @@ test('trust, berichtvolgorde, typen en veilige fout, gevolgd door hergebruik', a
     try {
       const connection = await driver.acquire();
       await assert.rejects(connection.query('SELECT $1', [value]), { code: '40001', severity: 'ERROR',
-        retryable: true, detail: 'Detail afgeschermd', message: 'PostgreSQL-fout (40001)' });
+        retryable: true, detail: 'Detail afgeschermd', message: 'PostgreSQL error (40001)' });
       const result = await connection.query('SELECT $1', [value]);
       assert.equal(result.affected, 1);
       assert.deepEqual(Object.values(result.rows[0]), [true,12,-42,'9007199254740993',3,4.5,-1.5,'12.30','{"a":1}','tekst',new Uint8Array([255]),null]);
@@ -147,7 +147,7 @@ test('PostgreSQL met TLS, SCRAM, parameters, savepoint en pool', { skip: !proces
     await c.query('ROLLBACK TO SAVEPOINT before_insert');
     assert.deepEqual((await c.query('SELECT v FROM servry_test')).rows, []);
     await c.query('ROLLBACK');
-    await assert.rejects(driver.acquire(), /Wachttijd/);
+    await assert.rejects(driver.acquire(), /Timed out waiting/);
     const next = driver.acquire();
     c.release();
     const again = await next;

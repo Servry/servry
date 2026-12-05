@@ -53,7 +53,7 @@ export class RecordService {
   }
 
   private def(table: string): TableDef {
-    if (!this.p.schema.has(table)) throw new NotFoundError(`Onbekende tabel '${table}'`);
+    if (!this.p.schema.has(table)) throw new NotFoundError(`Unknown table '${table}'`);
     return this.p.schema.get(table);
   }
 
@@ -70,7 +70,7 @@ export class RecordService {
     const params: SqlValue[] = [];
     for (const [k, v] of Object.entries(where)) {
       const f = this.p.schema.storedField(table, k);
-      if (!f) throw new Error(`Onbekend veld '${k}'`);
+      if (!f) throw new Error(`Unknown field '${k}'`);
       const dbv = toDb(f, v);
       if (dbv === null) parts.push(`${q(k)} IS NULL`);
       else {
@@ -90,14 +90,14 @@ export class RecordService {
   }
 
   private checkInput(s: Subject, def: TableDef, data: unknown): Record<string, unknown> {
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ValidationError('Verwacht een object met velden');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ValidationError('Expected an object with fields');
     for (const key of Object.keys(data)) {
       const f = this.p.schema.storedField(def.name, key);
       if (!f) {
-        if (this.p.schema.computedField(def.name, key)) throw new ValidationError(`'${key}' wordt berekend en kan niet worden opgeslagen`);
-        throw new ValidationError(`Onbekend veld '${key}'`);
+        if (this.p.schema.computedField(def.name, key)) throw new ValidationError(`'${key}' is computed and cannot be stored`);
+        throw new ValidationError(`Unknown field '${key}'`);
       }
-      if ((f.system || f.secret) && !s.system) throw new ForbiddenError(`Veld '${key}' wordt door het systeem beheerd`);
+      if ((f.system || f.secret) && !s.system) throw new ForbiddenError(`Field '${key}' is managed by the system`);
     }
     return data as Record<string, unknown>;
   }
@@ -108,19 +108,19 @@ export class RecordService {
       const v = row[f.name];
       const label = f.label ?? f.name;
       if (f.required && (v === null || v === undefined || v === '')) {
-        errors[f.name] = `'${label}' is verplicht`;
+        errors[f.name] = `'${label}' is required`;
         continue;
       }
       if (v === null || v === undefined) continue;
       if (f.type === 'choice' && !f.choices!.some((c) => c.value === v)) {
-        errors[f.name] = `'${label}' heeft een ongeldige waarde`;
+        errors[f.name] = `'${label}' has an invalid value`;
       }
       if (f.type === 'reference') {
         const target = await this.load(f.ref!, String(v));
         // Een verwijzing die de gebruiker zelf invult, moet naar een record wijzen dat hij mag zien.
         // Zo kan niemand via verwijzingen het bestaan van records aftasten.
         const visible = target && (s.system || !userFields.has(f.name) || (await this.p.access.canRow(s, f.ref!, 'read', target)));
-        if (!visible) errors[f.name] = `'${label}' verwijst naar een onbekend record`;
+        if (!visible) errors[f.name] = `'${label}' refers to an unknown record`;
       }
     }
     const keys = Object.keys(errors);
@@ -145,7 +145,7 @@ export class RecordService {
     if (opts.filter !== undefined && opts.filter !== null && opts.filter !== '') {
       const cond = parseCondition(opts.filter, table, this.p.schema);
       for (const f of condFields(cond)) {
-        if (!queryable.has(f)) throw new ForbiddenError(`Je kunt niet filteren op '${f}'`);
+        if (!queryable.has(f)) throw new ForbiddenError(`You cannot filter on '${f}'`);
       }
       where.push(toSql(cond, table, 't0', this.p.access.compileEnv(s, 0, aliases), params));
     }
@@ -167,7 +167,7 @@ export class RecordService {
 
     let sort = opts.sort ?? (queryable.has('created_at') ? 'created_at' : 'id');
     if (!this.p.schema.storedField(table, sort) || !queryable.has(sort)) {
-      throw new ValidationError(`Kan niet sorteren op '${sort}'`);
+      throw new ValidationError(`Cannot sort on '${sort}'`);
     }
     const order = opts.order === 'asc' ? 'ASC' : 'DESC';
     const whereSql = where.join(' AND ');
@@ -208,11 +208,11 @@ export class RecordService {
 
       if (!s.system) {
         if (!(await this.p.access.canCreate(s, table, row))) {
-          throw new ForbiddenError('Je hebt geen recht om dit record aan te maken');
+          throw new ForbiddenError('You are not allowed to create this record');
         }
         const writable = await this.p.access.writableFields(s, table, 'create', row);
         const blocked = [...provided].filter((k) => !writable.has(k));
-        if (blocked.length) throw new ForbiddenError(`Je mag deze velden niet invullen: ${blocked.join(', ')}`, { fields: blocked });
+        if (blocked.length) throw new ForbiddenError(`You may not fill in these fields: ${blocked.join(', ')}`, { fields: blocked });
       }
 
       const stamp = now.toISOString();
@@ -260,14 +260,14 @@ export class RecordService {
 
       if (!s.system) {
         if (!(await this.p.access.canRow(s, table, 'update', current))) {
-          throw new ForbiddenError('Je hebt geen recht om dit record te wijzigen');
+          throw new ForbiddenError('You are not allowed to change this record');
         }
         if (changed.size) {
           const writable = await this.p.access.writableFields(s, table, 'update', current);
           const blocked = [...changed].filter((k) => !writable.has(k));
-          if (blocked.length) throw new ForbiddenError(`Je mag deze velden niet wijzigen: ${blocked.join(', ')}`, { fields: blocked });
+          if (blocked.length) throw new ForbiddenError(`You may not change these fields: ${blocked.join(', ')}`, { fields: blocked });
           if (!(await this.p.access.canUpdateTo(s, table, proposed))) {
-            throw new ForbiddenError('Na deze wijziging zou het record buiten je bevoegdheid vallen');
+            throw new ForbiddenError('After this change the record would be outside your permissions');
           }
         }
       }
@@ -309,13 +309,13 @@ export class RecordService {
       const current = await this.load(table, id);
       if (!current || !(await this.p.access.canRow(s, table, 'read', current))) throw new NotFoundError();
       if (!s.system && !(await this.p.access.canRow(s, table, 'delete', current))) {
-        throw new ForbiddenError('Je hebt geen recht om dit record te verwijderen');
+        throw new ForbiddenError('You are not allowed to delete this record');
       }
       for (const t of this.p.schema.all()) {
         for (const f of t.fields) {
           if (f.type !== 'reference' || f.ref !== table || f.system) continue;
           if (await this.p.store.get(`SELECT 1 AS x FROM ${q(t.name)} WHERE ${q(f.name)} = ? LIMIT 1`, [id])) {
-            throw new ValidationError(`Dit record wordt nog gebruikt in '${t.label}' en kan niet worden verwijderd`);
+            throw new ValidationError(`This record is still used in '${t.label}' and cannot be deleted`);
           }
         }
       }
