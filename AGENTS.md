@@ -29,6 +29,9 @@ Servry is an open-source service management product that anyone can use (AGPL-3.
 4. **Always enforce access through the access-control model.** All record access goes through `RecordService` (`packages/core/src/records.ts`) and the policy engine. Only system processes may use `SYSTEM_SUBJECT`. New APIs, including TM Forum and MCP, use the same permissions as the REST API.
 5. **Only SQL databases are a source of truth** ([decisions 10 and 11](docs/06-risicos-en-beslissingen.md)). SQL must work in SQLite, PostgreSQL and MySQL (see T01 and T04).
 6. **Prefer open standards and cloud-native conventions:** CloudEvents, OpenTelemetry, OIDC, SCIM, TM Forum Open APIs and Helm.
+   - Keep Servry easy to integrate and automate from outside. External workflow and automation tools (for example Temporal, Flowable, Operaton or n8n) must be able to drive Servry through its public interfaces only: the REST API with tokens and the same permissions as any user, and CloudEvents for changes.
+   - A change must not break these contracts silently. New or changed records, fields and state transitions are reachable through the REST API and emit events; event types and payloads stay backwards compatible, or the change is called out in the pull request.
+   - Do not tie Servry to one specific workflow or automation product.
 7. **English is the default project language.** Write documentation, contribution and task descriptions, templates, source comments, examples, code names and user-facing text in English. Translate existing Dutch content in reviewable changes. Do not silently rename stored values, public identifiers, file paths or commands as part of a wording change.
 8. **Describe Servry as an open-source product for everyone.** Avoid sales or pilot language and language about customers as sales prospects. “Customer” remains a valid domain term, for example in “customer account”.
 9. **Security:**
@@ -73,7 +76,7 @@ taken/                     implementation backlog
 ## Review and merge
 
 - `main` is protected. All changes go through a pull request. The `test`, `helm` and `regels` checks must pass, and the branch must be up to date with `main`. Direct pushes, force pushes and deletion of `main` are prohibited.
-- Claude reviews each pull request and records findings in a GitHub review. Address findings on the same branch.
+- Claude reviews each pull request and records findings in a GitHub review, including whether open standards and the integration contracts in requirement 6 are preserved. Address findings on the same branch.
 - After approval, the contributor sets the task file and the table in `taken/README.md` to `status: klaar` in the final commit. The project owner then merges the pull request. Do not commit separately to `main`.
 - Do not merge or enable auto-merge yourself unless the project owner asks you to do so.
 

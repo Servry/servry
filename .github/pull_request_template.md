@@ -17,6 +17,7 @@
 - [ ] Alle toegang tot records via `RecordService` en het rechtenmodel
 - [ ] SQL alleen met parameters
 - [ ] Geen geheimen in code, configuratie of logs
+- [ ] Open standards and integration contracts preserved: changes reachable via the REST API and emitted as CloudEvents, no breaking change to event types or payloads (or noted below)
 - [ ] Documentatie bijgewerkt waar de taak dat vraagt
 - [ ] Taakbestand op `status: review`
 
