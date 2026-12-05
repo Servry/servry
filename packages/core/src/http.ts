@@ -60,9 +60,9 @@ const SECURITY_HEADERS: Record<string, string> = {
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
-function send(res: ServerResponse, status: number, body: unknown): void {
+function send(res: ServerResponse, status: number, body: unknown, extra: Record<string, string> = {}): void {
   if (res.headersSent) return;
-  const headers: Record<string, string> = { ...SECURITY_HEADERS, 'cache-control': 'no-store' };
+  const headers: Record<string, string> = { ...SECURITY_HEADERS, 'cache-control': 'no-store', ...extra };
   if (status === 204 || body === undefined) {
     res.writeHead(status === 200 && body === undefined ? 204 : status, headers);
     res.end();
@@ -71,6 +71,14 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   headers['content-type'] = 'application/json; charset=utf-8';
   res.writeHead(status, headers);
   res.end(JSON.stringify(body));
+}
+
+/**
+ * Sends a JSON response with the same security headers as the rest of the API. For modules that set their own
+ * status codes or headers, such as the TM Forum Open APIs (X-Total-Count, X-Result-Count).
+ */
+export function sendJson(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  send(res, status, body, headers);
 }
 
 async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
@@ -360,9 +368,13 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
   };
 
   async function handle(req: IncomingMessage, res: ServerResponse, state: { route: string }, span: Span): Promise<void> {
+    let matched: CompiledRoute | undefined;
+    const fail = (status: number, message: string, details?: unknown) =>
+      send(res, status, matched?.formatError ? matched.formatError(status, message, details) : { error: message, details });
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
-      if (!url.pathname.startsWith('/api/')) {
+      // /api/ is the Servry REST API; /tmf-api/ holds the TM Forum Open APIs that modules add (see packages/tmf-api).
+      if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/tmf-api/')) {
         state.route = 'static';
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Methode niet toegestaan' });
         return await serveStatic(url, res);
@@ -375,6 +387,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
         pathMatched = true;
         if (route.method !== req.method) continue;
         state.route = route.path;
+        matched = route;
         const params: Record<string, string> = {};
         route.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
         let subject: Subject | null;
@@ -398,11 +411,11 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
       send(res, pathMatched ? 405 : 404, { error: pathMatched ? 'Methode niet toegestaan' : 'Niet gevonden' });
     } catch (err) {
       if (err instanceof ServryError) {
-        send(res, err.status, { error: err.message, details: err.details ?? undefined });
+        fail(err.status, err.message, err.details ?? undefined);
       } else {
         span.recordException(err);
         log.error(`Interne fout bij ${req.method} ${state.route}`, { error: err });
-        send(res, 500, { error: 'Interne fout' });
+        fail(500, 'Interne fout');
       }
     }
   }

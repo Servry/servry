@@ -59,6 +59,11 @@ export interface Route {
   /** Standaard 'user': een ingelogde gebruiker is verplicht. */
   auth?: 'user' | 'none';
   handler: (ctx: RouteContext) => unknown;
+  /**
+   * Optional error body for this route, for APIs with their own error format (such as the TM Forum Error resource).
+   * Used for every error once the route matched, including an invalid request body. Never receives internal details.
+   */
+  formatError?: (status: number, message: string, details?: unknown) => unknown;
 }
 
 export interface ServryModule {
