@@ -69,8 +69,9 @@ prepared, the files are bundled into [`CHANGELOG.md`](../CHANGELOG.md) in
    new `CHANGELOG.md` section and deletes the change files. It checks everything before it writes, so a failing
    check changes nothing. Open a pull request "Release X.Y.Z" and check the changelog text; it becomes the
    release notes.
-2. **Go-ahead.** Each release needs the project owner's go-ahead. The reviewer may ship a release that only
-   contains security fixes, and reports it straight away.
+2. **Decision.** The reviewer decides when a release ships, without a separate go-ahead per release (project
+   owner, 2026-12-05). The reviewer reports each release to the project owner straight away, and the project owner
+   can always stop or schedule one.
 3. **Merge and tag.** After the release pull request is merged, start the release with the **release button**:
    Actions › `release-tag` › **Run workflow** on `main`, with the version (for example `1.0.0-alpha.2`). From the
    command line: `gh workflow run release-tag.yml --ref main -f version=X.Y.Z`.
