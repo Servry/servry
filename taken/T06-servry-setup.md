@@ -1,25 +1,25 @@
-# T06 — `servry setup`: databasekeuze met een korte setup
+# T06 — `servry setup`: choosing a database with a short setup
 
 status: open
 door: —
-oplevering: Servry 1.0 · mijlpaal productieklaar
+oplevering: Servry 1.0 · milestone production-ready
 afhankelijk van: T04
 
-## Doel
-De connectorvariant uit [docs/09](../docs/09-doelarchitectuur-en-opleveringen.md#setup-met-connector): met een paar vragen een bestaande database kiezen en Servry configureren.
+## Goal
+The connector variant from [docs/09](../docs/09-doelarchitectuur-en-opleveringen.md#setup-met-connector): choose an existing database and configure Servry with a few questions.
 
 ## Scope
-- CLI-commando `servry setup` (`apps/server/src/setup.ts`, met `node:readline`). Vragen:
-  1. waar Servry draait (Compose of Kubernetes);
-  2. welke databasefamilie (PostgreSQL of MySQL);
-  3. adres, poort, database, gebruiker; het wachtwoord via een bestand of een Kubernetes-Secret (de setup vraagt de naam, niet het wachtwoord zelf voor in de configuratie);
-  4. TLS (standaard verplicht met controle van het certificaat);
-  5. controle: verbinden, versie, rechten om tabellen te maken, migreren.
-- **Zonder vragen** met opties (`--db-url`, `--password-file`, `--target compose|helm`, `--yes`), voor CI.
-- **Uitvoer:** een Helm-values-bestand of een `.env` voor Compose. Nooit een wachtwoord in het uitvoerbestand.
-- Duidelijke meldingen bij veelvoorkomende fouten (verbinding geweigerd, verkeerd wachtwoord, certificaat klopt niet, te weinig rechten, te oude versie).
+- CLI command `servry setup` (`apps/server/src/setup.ts`, with `node:readline`). Questions:
+  1. where Servry runs (Compose or Kubernetes);
+  2. which database family (PostgreSQL or MySQL);
+  3. host, port, database, user; the password through a file or a Kubernetes Secret (the setup asks for the name, not for the password itself to put in the configuration);
+  4. TLS (required by default, with certificate verification);
+  5. check: connect, version, permission to create tables, migrate.
+- **Without questions** using options (`--db-url`, `--password-file`, `--target compose|helm`, `--yes`), for CI.
+- **Output:** a Helm values file or a `.env` for Compose. Never a password in the output file.
+- Clear messages for common errors (connection refused, wrong password, certificate mismatch, insufficient permissions, version too old).
 
-## Acceptatiecriteria
-- Tests voor het niet-interactieve pad tegen SQLite en (als de testvariabelen gezet zijn) PostgreSQL en MySQL.
-- Test: het uitvoerbestand bevat nooit het wachtwoord.
-- README en docs/09 beschrijven het commando.
+## Acceptance criteria
+- Tests for the non-interactive path against SQLite and (when the test variables are set) PostgreSQL and MySQL.
+- A test: the output file never contains the password.
+- The README and docs/09 describe the command.

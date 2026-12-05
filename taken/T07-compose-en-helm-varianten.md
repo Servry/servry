@@ -1,22 +1,22 @@
-# T07 — Compose en Helm: eenvoudige variant en connectorvariant
+# T07 — Compose and Helm: simple variant and connector variant
 
 status: open
 door: —
-oplevering: Servry 1.0 · mijlpaal productieklaar
+oplevering: Servry 1.0 · milestone production-ready
 afhankelijk van: T04
 
-## Doel
-Beide manieren van opzetten uit [docs/09](../docs/09-doelarchitectuur-en-opleveringen.md#database-eenvoudig-of-met-connector) zijn kant-en-klaar.
+## Goal
+Both ways of setting up from [docs/09](../docs/09-doelarchitectuur-en-opleveringen.md#database-eenvoudig-of-met-connector) are ready to use.
 
 ## Scope
-- **`compose.yaml`** in de root: Servry plus PostgreSQL (eenvoudig). Wachtwoord via een `.env` die niet in git staat; volumes voor de data.
+- **`compose.yaml`** in the root: Servry plus PostgreSQL (simple). The password through a `.env` that is not in git; volumes for the data.
 - **Helm** `database.mode: simple | connector`:
-  - `simple`: maakt een `Cluster` van CloudNativePG als die CRD bestaat (`.Capabilities.APIVersions.Has "postgresql.cnpg.io/v1"`), anders één eenvoudige PostgreSQL-StatefulSet met Service en een gegenereerd wachtwoord in een Secret (stabiel bij upgrades via `lookup`);
-  - `connector`: `database.url` (zonder wachtwoord) en `database.existingSecret`, zoals `servry setup` die schrijft.
-- SQLite in Helm alleen nog als expliciete keuze om te proberen.
-- Documentatie: installeren in drie stappen per variant.
+  - `simple`: creates a CloudNativePG `Cluster` if that CRD exists (`.Capabilities.APIVersions.Has "postgresql.cnpg.io/v1"`), otherwise one simple PostgreSQL StatefulSet with a Service and a generated password in a Secret (stable across upgrades through `lookup`);
+  - `connector`: `database.url` (without a password) and `database.existingSecret`, as `servry setup` writes them.
+- SQLite in Helm only as an explicit choice for trying Servry.
+- Documentation: installation in three steps per variant.
 
-## Acceptatiecriteria
-- `helm lint` en `helm template` groen voor `simple` (met en zonder CloudNativePG) en `connector`.
-- `docker compose config` (of `podman compose config`) is geldig.
-- Geen wachtwoorden in values-bestanden of in git.
+## Acceptance criteria
+- `helm lint` and `helm template` green for `simple` (with and without CloudNativePG) and `connector`.
+- `docker compose config` (or `podman compose config`) is valid.
+- No passwords in values files or in git.
