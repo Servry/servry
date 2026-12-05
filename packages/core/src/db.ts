@@ -20,6 +20,27 @@ export { dbConfigFromEnv, dbKind, openDriver, type DbConfig, type DbOptions } fr
 export { isRetryable } from './db/types.ts';
 export type { RetryableError } from './db/types.ts';
 
+/**
+ * Largest value that Servry writes to an integer field: 2^53 - 1, the largest integer that JavaScript represents
+ * exactly. RecordService refuses values outside ±MAX_INTEGER when it writes a field; values stored earlier stay as
+ * they are until that field is written again.
+ */
+export const MAX_INTEGER = Number.MAX_SAFE_INTEGER;
+
+/** Throws a ValidationError when an integer field is about to be written with a value outside ±MAX_INTEGER. */
+export function checkIntegerRange(fields: FieldDef[], row: Row): void {
+  const errors: Record<string, string> = {};
+  for (const f of fields) {
+    if (f.type !== 'integer') continue;
+    const v = toDb(f, row[f.name]);
+    if (typeof v === 'number' && !Number.isSafeInteger(v)) {
+      errors[f.name] = `'${f.label ?? f.name}' must be a whole number between -${MAX_INTEGER} and ${MAX_INTEGER}`;
+    }
+  }
+  const keys = Object.keys(errors);
+  if (keys.length) throw new ValidationError(errors[keys[0]], { fields: errors });
+}
+
 /** Zet een waarde om naar het opslagformaat van een veldtype. */
 export function toDb(field: FieldDef, value: unknown): SqlValue {
   if (value === undefined || value === null || value === '') {

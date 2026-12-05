@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FieldDef, Row, TableDef } from './schema.ts';
 import type { SqlValue } from './db.ts';
-import { escapeLike, fromDb, q, rowFromDb, toDb } from './db.ts';
+import { checkIntegerRange, escapeLike, fromDb, q, rowFromDb, toDb } from './db.ts';
 import type { Subject } from './access/compile.ts';
 import { toSql } from './access/compile.ts';
 import { condFields, parseCondition } from './access/policy.ts';
@@ -74,7 +74,8 @@ export class RecordService {
       const dbv = toDb(f, v);
       if (dbv === null) parts.push(`${q(k)} IS NULL`);
       else {
-        parts.push(`${q(k)} = ?`);
+        // Compared as a number outside the integer range, as in the access filter (access/compile.ts).
+        parts.push(f.type === 'integer' && typeof dbv === 'number' && !Number.isSafeInteger(dbv) ? `${q(k)} = (? + 0e0)` : `${q(k)} = ?`);
         params.push(dbv);
       }
     }
@@ -226,6 +227,7 @@ export class RecordService {
       row = this.normalize(def, ctx.row);
       await this.validate(def, row, provided, s);
 
+      checkIntegerRange(def.fields, row);
       const cols = def.fields.map((f) => f.name);
       await this.p.store.run(
         `INSERT INTO ${q(table)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
@@ -280,6 +282,8 @@ export class RecordService {
 
       const diff = def.fields.filter((f) => f.name !== 'id' && !same(f, current[f.name], next[f.name]));
       if (diff.length) {
+        // Only the fields written now: an out-of-range value stored earlier stays as it is.
+        checkIntegerRange(diff, next);
         await this.p.store.run(
           `UPDATE ${q(table)} SET ${diff.map((f) => `${q(f.name)} = ?`).join(', ')} WHERE "id" = ?`,
           [...diff.map((f) => toDb(f, next[f.name])), id],

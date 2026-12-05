@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ServryModule, Cond, Row, SqlValue, Subject } from '../src/index.ts';
 import { Platform, SYSTEM_SUBJECT, coreModule, evaluate, parseCondition, toSql } from '../src/index.ts';
-import { testDb } from './helpers/db.ts';
+import { testDb, testDbKind } from './helpers/db.ts';
 
 const testModule: ServryModule = {
   name: 'test',
@@ -255,6 +255,49 @@ test('Uitleg schermt waarden af van velden die de vrager niet mag zien', async (
   const text = JSON.stringify(e.policies.flatMap((x) => x.trace));
   assert.ok(!text.includes('"blue"'), 'waarde van team mag niet in de uitleg staan');
   assert.ok(text.includes('level (3)'));
+});
+
+test('Integer fields: one range for writes and comparisons, the same answer in SQL and JavaScript at its edges', async (t) => {
+  const p = await setup();
+  t.after(() => p.close());
+  const MAX = Number.MAX_SAFE_INTEGER;
+  for (const [id, level] of [['max', MAX], ['min', -MAX], ['near', MAX - 1], ['zero', 0]] as const) {
+    await p.records.create(SYSTEM_SUBJECT, 'doc', { id, title: id, level });
+  }
+  // Writes outside ±(2^53 - 1) are refused: JavaScript could not tell those values apart.
+  for (const level of [MAX + 1, -(MAX + 1), 1e20, '9007199254740993']) {
+    await assert.rejects(p.records.create(SYSTEM_SUBJECT, 'doc', { title: 'too big', level }), /must be a whole number between/);
+  }
+  await assert.rejects(p.records.update(SYSTEM_SUBJECT, 'doc', 'zero', { level: MAX + 2 }), /must be a whole number between/);
+
+  const loaded: Row[] = [];
+  for (const id of ['max', 'min', 'near', 'zero']) loaded.push((await p.records.load('doc', id))!);
+  const thresholds = [MAX, MAX - 1, MAX + 1, MAX + 2, -MAX, -(MAX + 1), 2 ** 63, 1e20, -1e20, 0.5, Infinity, -Infinity, '9007199254740991', '9007199254740992'];
+  for (const op of ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$in', '$nin']) {
+    for (const v of thresholds) {
+      const input = { level: { [op]: op === '$in' || op === '$nin' ? [v, 0] : v } };
+      const cond = parseCondition(input, 'doc', p.schema);
+      const params: SqlValue[] = [];
+      const sql = toSql(cond, 'doc', 't0', p.access.compileEnv(SYSTEM_SUBJECT, 0, { n: 0 }), params);
+      const viaSql = (await p.store.all(`SELECT t0."id" FROM "doc" t0 WHERE ${sql}`, params)).map((r) => String(r.id)).sort();
+      const viaJs: string[] = [];
+      for (const row of loaded) if (await evaluate(cond, row, 'doc', p.access.compileEnv(SYSTEM_SUBJECT))) viaJs.push(String(row.id));
+      assert.deepEqual(viaSql, viaJs.sort(), `${JSON.stringify(input)} (${String(v)})\nSQL: ${sql}`);
+    }
+  }
+});
+
+test('An integer stored earlier outside the range stays as it is when other fields change', async (t) => {
+  const p = await setup();
+  t.after(() => p.close());
+  await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'old', title: 'old' });
+  // SQLite keeps 1e20 as REAL (node:sqlite cannot return integers beyond 2^53 at all); PostgreSQL and MySQL keep
+  // 2^53 + 1 in their BIGINT column and return it as text.
+  const big = testDbKind() === 'sqlite' ? 1e20 : 2n ** 53n + 1n;
+  await p.store.run(`UPDATE "doc" SET "level" = ? WHERE "id" = 'old'`, [big]);
+  await p.records.update(SYSTEM_SUBJECT, 'doc', 'old', { title: 'renamed' });
+  assert.equal((await p.records.load('doc', 'old'))!.title, 'renamed');
+  assert.ok(await p.store.get(`SELECT 1 AS x FROM "doc" WHERE "id" = 'old' AND "level" = ?`, [big]), 'the stored value is unchanged');
 });
 
 test('Beleid wordt bij het laden gevalideerd', async () => {

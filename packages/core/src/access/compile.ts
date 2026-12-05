@@ -87,13 +87,13 @@ function cmpSql(field: FieldDef, alias: string, op0: CmpOp, operand: Operand, su
   if (invalid) return '1=0';
   if (op === 'null') return value ? `${col} IS NULL` : `${col} IS NOT NULL`;
   if (op === 'in' || op === 'nin') {
-    // An integer column never equals a fractional value, so such values drop out of the list (see integerBound).
-    const list = (value as unknown[]).map((x) => coerce(field, x)).filter((x) => !(field.type === 'integer' && typeof x === 'number' && !isWhole(x)));
+    // A fractional or infinite value never equals a stored integer, so it drops out of the list.
+    const list = (value as unknown[]).map((x) => coerce(field, x)).filter((x) => !(field.type === 'integer' && typeof x === 'number' && !Number.isInteger(x)));
     const nonNull = list.filter((x) => x !== null);
     const hasNull = nonNull.length !== list.length;
     const ph = nonNull.map((x) => {
       params.push(x);
-      return '?';
+      return placeholder(field, x);
     });
     if (op === 'in') {
       const inPart = nonNull.length ? `(${col} IS NOT NULL AND ${col} IN (${ph.join(', ')}))` : '1=0';
@@ -110,38 +110,36 @@ function cmpSql(field: FieldDef, alias: string, op0: CmpOp, operand: Operand, su
     if (op === 'ne') return `${col} IS NOT NULL`;
     return '1=0';
   }
-  if (field.type === 'integer' && typeof v === 'number' && !isWhole(v)) {
-    const bound = integerBound(op, v);
-    if (bound === true) return `${col} IS NOT NULL`;
-    if (bound === false) return '1=0';
-    if (bound === 'any') return '1=1';
-    params.push(bound.value);
-    return `(${col} IS NOT NULL AND ${col} ${SQL_OPS[bound.op]} ?)`;
+  if (field.type === 'integer' && typeof v === 'number' && !Number.isFinite(v)) {
+    // Infinity compares the same with every stored integer: greater than all, or smaller than all.
+    if (op === 'eq') return '1=0';
+    if (op === 'ne') return '1=1';
+    return (op === 'gt' || op === 'gte') === v < 0 ? `${col} IS NOT NULL` : '1=0';
+  }
+  if (field.type === 'integer' && typeof v === 'number' && !Number.isInteger(v)) {
+    // A fractional threshold becomes a whole one: for a stored integer c, c > 2.5 ⇔ c > 2, c >= 2.5 ⇔ c >= 3,
+    // c < 2.5 ⇔ c < 3, c <= 2.5 ⇔ c <= 2; c = 2.5 never holds and c <> 2.5 always does. Comparing with 2.5 itself
+    // is not reliable: PostgreSQL refuses it as a BIGINT parameter, and MySQL rounds it when it uses the index.
+    if (op === 'eq') return '1=0';
+    if (op === 'ne') return '1=1';
+    const whole = op === 'gt' || op === 'lte' ? Math.floor(v) : Math.ceil(v);
+    params.push(whole);
+    return `(${col} IS NOT NULL AND ${col} ${SQL_OPS[op]} ?)`;
   }
   params.push(v);
-  if (op === 'ne') return `(${col} IS NULL OR ${col} <> ?)`;
-  return `(${col} IS NOT NULL AND ${col} ${SQL_OPS[op]} ?)`;
+  const ph = placeholder(field, v);
+  if (op === 'ne') return `(${col} IS NULL OR ${col} <> ${ph})`;
+  return `(${col} IS NOT NULL AND ${col} ${SQL_OPS[op]} ${ph})`;
 }
 
-/** A value that an integer column can hold exactly (and that every database accepts as a BIGINT parameter). */
-const isWhole = (v: number): boolean => Number.isSafeInteger(v);
-
 /**
- * Rewrites a comparison of an integer column with a fractional, very large or infinite value into one with a
- * whole number, so the SQL has the same answer as the numeric comparison in JavaScript on every database.
- * PostgreSQL types the parameter as BIGINT and would otherwise refuse 2.5. For a non-NULL integer c:
- * c > 2.5 ⇔ c > 2, c >= 2.5 ⇔ c >= 3, c < 2.5 ⇔ c < 3, c <= 2.5 ⇔ c <= 2, c = 2.5 never, c <> 2.5 always.
- * Returns true (every non-NULL value matches), false (none), 'any' (also NULL, for <>) or a new comparison.
+ * Integer fields hold whole numbers within ±MAX_INTEGER (see checkIntegerRange in db.ts); values stored before that
+ * limit may lie outside it. A whole threshold outside the range, such as 1e20, is compared as a number, as in
+ * JavaScript: `(? + 0e0)` makes the parameter numeric in every database, where PostgreSQL would otherwise refuse
+ * it as a BIGINT parameter.
  */
-function integerBound(op: CmpOp, v: number): boolean | 'any' | { op: CmpOp; value: number } {
-  if (op === 'eq') return false;
-  if (op === 'ne') return 'any';
-  if (!Number.isFinite(v) || Math.abs(v) > Number.MAX_SAFE_INTEGER) {
-    // Beyond the range of stored integers: the comparison is the same for every value.
-    return op === 'gt' || op === 'gte' ? v < 0 : v > 0;
-  }
-  if (op === 'gt' || op === 'lte') return { op, value: Math.floor(v) };
-  return { op, value: Math.ceil(v) };
+function placeholder(field: FieldDef, v: SqlValue): string {
+  return field.type === 'integer' && typeof v === 'number' && !Number.isSafeInteger(v) ? '(? + 0e0)' : '?';
 }
 
 export function toSql(c: Cond, table: string, alias: string, env: CompileEnv, params: SqlValue[]): string {
@@ -175,8 +173,8 @@ function cmpJs(field: FieldDef, raw: unknown, op0: CmpOp, operand: Operand, subj
   if (invalid) return false;
   if (op === 'null') return value ? val === null : val !== null;
   if (op === 'in' || op === 'nin') {
-    // An integer column never equals a fractional value, so such values drop out of the list (see integerBound).
-    const list = (value as unknown[]).map((x) => coerce(field, x)).filter((x) => !(field.type === 'integer' && typeof x === 'number' && !isWhole(x)));
+    // A fractional or infinite value never equals a stored integer, so it drops out of the list.
+    const list = (value as unknown[]).map((x) => coerce(field, x)).filter((x) => !(field.type === 'integer' && typeof x === 'number' && !Number.isInteger(x)));
     const nonNull = list.filter((x) => x !== null);
     const hasNull = nonNull.length !== list.length;
     if (val === null) return op === 'in' ? hasNull : !hasNull;
