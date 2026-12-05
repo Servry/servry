@@ -7,7 +7,7 @@
 
 ## Design rules
 
-These rules follow from [what Servry is](../README.md#what-servry-is) and apply to every module.
+These rules follow from [what Servry is](../README.md#how-it-fits-together) and apply to every module.
 
 1. **One platform, one data model.** Every module is an app on the same core. Every work item (incident, change, HR case, customer case, work order, security incident) shares one task base: SLAs, assignment, approvals and timeline. That is also the secret behind ServiceNow's strength.
 2. **Integrate where good open source exists, build where the gap is.** Monitoring, scanners and identity management deliver data; Servry owns the workflow, the record and the CMDB. **Cloud native first:** where Servry integrates, it supports the CNCF way by default ([08](08-cloud-native-integrations.md)).
