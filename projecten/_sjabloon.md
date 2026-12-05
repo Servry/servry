@@ -11,12 +11,12 @@
 | **Trekker** | Kernteam / partner / community |
 | **Team** | |
 | **Doorlooptijd tot v1.0** | |
-| **Budget tot v1.0** | |
+| **Benodigde expertise** | |
 
 ## In één zin
 
 ## Waarom dit project
-*Welk gat vult het? Welk bewijs is er voor vraag? Waarom nu?*
+*Welke werkstroom ondersteunt de module? Wie voert die uit en hoe is het resultaat te controleren?*
 
 ## Doelgroep en persona's
 
@@ -35,19 +35,19 @@
 ## Architectuur-aandachtspunten
 *Uitbreiden of forken? Welke Core-onderdelen zijn nodig? Welke nieuwe Core-onderdelen vraagt dit project?*
 
-## Concurrentie
+## Verwante projecten
 
-| Product | Type | Licentie | Prijs | Waar Servry anders is |
-|---|---|---|---|---|
+| Product | Toepassing | Licentie | Mogelijke uitwisseling |
+|---|---|---|---|
 
 ## Succescriteria v1.0
 
-## Validatievragen voor de discovery
+## Vragen voor gebruikers en beheerders
 
-## Go/no-go na de discovery
-- [ ] ≥ 3 pilotklanten met een intentieverklaring
-- [ ] Bevestigde betalingsbereidheid (cloud of ondersteuning)
-- [ ] Team en budget tot v1.0 geregeld
+## Voor de eerste bijdrage
+- [ ] De werkstroom is beschreven met een reproduceerbaar voorbeeld.
+- [ ] Het verwachte resultaat en de vereiste gebruikersrechten zijn bekend.
+- [ ] De eerste taken zijn afgebakend en iemand kan ze reviewen.
 - [ ] Geen blokkade in Core (of de benodigde Core-uitbreiding is gepland)
 
 ## Open beslissingen
