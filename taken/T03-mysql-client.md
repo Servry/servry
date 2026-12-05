@@ -1,7 +1,7 @@
 # T03 — MySQL-client (eigen implementatie van het protocol)
 
-status: open
-door: —
+status: klaar
+door: ChatGPT
 oplevering: Servry 1.0 · mijlpaal productieklaar
 afhankelijk van: — (kan parallel met T01 en T02)
 

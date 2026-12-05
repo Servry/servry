@@ -2,19 +2,17 @@
 
 | | |
 |---|---|
-| **Status** | Concept, voorgesteld als eerste app-project |
+| **Status** | Gepland voor Servry 3.0, na Case Management en assurance |
 | **ServiceNow-equivalent** | IT Service Management (ITSM) |
 | **Afhankelijk van** | [Servry Core](core.md); wordt er samen mee gebouwd |
 | **Leidt naar** | Servry CMDB & ITOM, Servry Assets, Servry SecOps |
 | **Team** | 1 product owner, 3–4 ontwikkelaars, 1 ontwerper, plus het Core-team |
-| **Doorlooptijd tot v1.0** | ~12 maanden (samen met Core v1.0) |
-| **Budget tot v1.0** | ~€500–700k bovenop Core (ruwe schatting) |
 
 ## In één zin
 
-**Open-source IT-servicemanagement met AI en Cbw-meldplicht ingebouwd.** Het vlaggenschip: ITSM is het hart van ServiceNow, en een open ServiceNow-alternatief moet hier eerst geloofwaardig zijn.
+**Open-source IT-servicemanagement op Servry Core.** De module verbindt incidenten, problemen en wijzigingen met de betrokken diensten en biedt ondersteuning voor Cbw-meldingen.
 
-## Waarom als eerste
+## Waarom deze module
 
 - ITSM is ServiceNow's kernproduct en de toegangspoort tot de rest (CMDB, ITOM, SecOps).
 - **Meewind:** de Cyberbeveiligingswet geldt sinds 15 augustus 2026, met meldtermijnen van 24 uur, 72 uur en een maand.
@@ -23,7 +21,7 @@
 
 ## Doelgroep
 
-NL/BE-organisaties met **200–3.000 medewerkers en 5–50 IT-agents** (gemeenten, mbo/hbo, zorg, woningcorporaties, middelgrote bedrijven), plus **MSP's**. Daarnaast 2–3 publieke pilotklanten.
+Voorbeelden zijn gemeenten, onderwijsinstellingen, zorgorganisaties, woningcorporaties, bedrijven en MSP’s die een servicedesk beheren.
 
 | Persona | Wil |
 |---|---|
@@ -64,8 +62,8 @@ Discovery en event management (project **CMDB & ITOM**), hardware- en softwarebe
 
 | Criterium | Doel |
 |---|---|
-| Organisaties in productie | ≥ 3 |
+| Zelfstandig installeren | Een beheerder kan de module met de documentatie in gebruik nemen |
 | Migratie vanaf TOPdesk, GLPI of ServiceNow | ≤ 5 werkdagen voor ≤ 20 agents |
-| AI-classificatie zonder correctie geaccepteerd | ≥ 70% (na afstemming per klant) |
-| Cbw-oefenscenario binnen de termijnen | 100% bij elke pilotklant |
+| AI-classificatie zonder correctie geaccepteerd | ≥ 70% (na afstemming per installatie) |
+| Cbw-oefenscenario binnen de termijnen | Elke stap en meldtermijn is terug te vinden op de tijdlijn |
 | Tevredenheid van agents | Hoger dan met hun vorige tool |
