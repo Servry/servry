@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Checks the hard rules from AGENTS.md across the whole repository: `npm run regels`.
+// Checks the hard rules from AGENTS.md across the whole repository: `npm run rules`.
 // Goes through every file git knows (including new files that are not committed yet, but nothing from .gitignore)
 // and exits with code 1 if anything is wrong. Also runs in CI as the job `regels`.
 

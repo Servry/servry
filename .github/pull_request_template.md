@@ -1,13 +1,13 @@
 ## Task
 
-<!-- For example T02, with a link to the task file in taken/ -->
+<!-- For example T02, with a link to the task file in tasks/ -->
 
 ## What and why
 
 ## How tested
 
 - [ ] `npm test` is green
-- [ ] `npm run regels` is green
+- [ ] `npm run rules` is green
 - [ ] New code has its own tests
 - [ ] Change file in `changes/` (see `changes/README.md`), or the `no-changelog` label for a change nobody running Servry would notice
 - [ ] Integration tests run (which database and version?):

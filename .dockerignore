@@ -5,7 +5,7 @@ data
 *.db-wal
 *.db-shm
 docs
-projecten
+projects
 deploy
 .claude
 **/test

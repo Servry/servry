@@ -6,7 +6,7 @@ These instructions apply to everyone working on Servry, including people and AI 
 
 | Role | Who | Responsibility |
 |---|---|---|
-| **Contributor** | A person or an agent such as ChatGPT/Codex | Takes a task from [the backlog](taken/README.md), implements it, tests it, and opens a pull request |
+| **Contributor** | A person or an agent such as ChatGPT/Codex | Takes a task from [the backlog](tasks/README.md), implements it, tests it, and opens a pull request |
 | **Reviewer** | Claude | Reviews each pull request for correctness, security, access-control behaviour, and compliance with these agreements; approves or requests changes |
 | **Project owner** | The owner of the project | Decides project direction and new policy, and merges pull requests |
 
@@ -15,9 +15,9 @@ These instructions apply to everyone working on Servry, including people and AI 
 Servry is an open-source service management product that anyone can use (AGPL-3.0-or-later). Before starting, read:
 
 - [README](README.md) for what Servry does and how it is organised;
-- [Target architecture and releases](docs/09-doelarchitectuur-en-opleveringen.md), covering 1.0, 2.0 and 3.0;
-- [Decisions](docs/06-risicos-en-beslissingen.md) for decisions already made;
-- [Access-control model](docs/07-rechtenmodel.md), a central part of Servry.
+- [Target architecture and releases](docs/09-target-architecture-and-releases.md), covering 1.0, 2.0 and 3.0;
+- [Decisions](docs/06-risks-and-decisions.md) for decisions already made;
+- [Access-control model](docs/07-access-control-model.md), a central part of Servry.
 
 ## Requirements
 
@@ -27,7 +27,7 @@ Servry is an open-source service management product that anyone can use (AGPL-3.
    - Use the `.ts` extension for imports and `import type` for type-only imports.
 3. **Start every source file with** `// SPDX-License-Identifier: AGPL-3.0-or-later`.
 4. **Always enforce access through the access-control model.** All record access goes through `RecordService` (`packages/core/src/records.ts`) and the policy engine. Only system processes may use `SYSTEM_SUBJECT`. New APIs, including TM Forum and MCP, use the same permissions as the REST API.
-5. **Only SQL databases are a source of truth** ([decisions 10 and 11](docs/06-risicos-en-beslissingen.md)). SQL must work in SQLite, PostgreSQL and MySQL (see T01 and T04).
+5. **Only SQL databases are a source of truth** ([decisions 10 and 11](docs/06-risks-and-decisions.md)). SQL must work in SQLite, PostgreSQL and MySQL (see T01 and T04).
 6. **Prefer open standards and cloud-native conventions:** CloudEvents, OpenTelemetry, OIDC, SCIM, TM Forum Open APIs and Helm.
    - Use only open, vendor-neutral standards at every integration point, so any tool that speaks the standard can connect and nobody is locked in. No proprietary protocols, product-specific APIs or vendor SDKs as the way in or out of Servry; a connector for a specific product sits behind a standard interface and is optional.
    - Keep Servry easy to integrate and automate from outside. External workflow and automation tools (for example Temporal, Flowable, Operaton or n8n) must be able to drive Servry through its public interfaces only: the REST API with tokens and the same permissions as any user, and CloudEvents for changes.
@@ -47,7 +47,7 @@ Servry is an open-source service management product that anyone can use (AGPL-3.
 | Command | Purpose |
 |---|---|
 | `npm test` | Run all tests with `node:test`; must pass before a pull request |
-| `npm run regels` | Check requirements 1–3: no npm dependencies, TypeScript without a build step, relative import extensions and SPDX headers; must pass before a pull request |
+| `npm run rules` | Check requirements 1–3: no npm dependencies, TypeScript without a build step, relative import extensions and SPDX headers; must pass before a pull request |
 | `npm run demo` | Start the demo with fictional data at http://127.0.0.1:4310; the development user switcher is local only |
 | `helm lint deploy/helm/servry` | Lint the Helm chart |
 | `npm run release:prepare -- <version>` | Prepare a release pull request: set the version everywhere and bundle `changes/` into `CHANGELOG.md` (see [docs/releasing.md](docs/releasing.md)); `--dry-run` previews |
@@ -74,23 +74,23 @@ apps/web                   web interface without a framework
 deploy/helm/servry         Helm chart
 docs/                      design and decisions
 scripts/                   utilities, including the rules checker
-taken/                     implementation backlog
+tasks/                     implementation backlog
 ```
 
 ## Starting a task
 
-1. Choose a task in [the backlog](taken/README.md) with `status: open` and dependencies marked `klaar`. Follow the backlog order and check open pull requests (`gh pr list`). A task with a pull request, including a draft, is already taken even if `main` still says `status: open`.
-2. Work on one branch and one pull request per task. Use `taak/<number>-<short-name>`, for example `taak/T02-postgres-client`.
-3. Claim the task by setting `status: bezig` and `door: <contributor name>` in the task file. Commit the claim first and open a **draft pull request** so others can see the task is taken.
-4. Work within scope. Leave anything under “Niet doen” or “Out of scope” unchanged. Record unrelated findings in the pull request.
-5. Before handing over for review, meet the acceptance criteria, add tests for new code, pass `npm test` and `npm run regels`, update the documentation where required, add a change file in [`changes/`](changes/README.md) when the pull request changes `packages/`, `apps/`, `deploy/` or the `Containerfile`, and set the task file to `status: review`.
+1. Choose a task in [the backlog](tasks/README.md) with `status: open` and dependencies marked `done`. Follow the backlog order and check open pull requests (`gh pr list`). A task with a pull request, including a draft, is already taken even if `main` still says `status: open`.
+2. Work on one branch and one pull request per task. Use `task/<number>-<short-name>`, for example `task/T02-postgres-client`.
+3. Claim the task by setting `status: in-progress` and `owner: <contributor name>` in the task file. Commit the claim first and open a **draft pull request** so others can see the task is taken.
+4. Work within scope. Leave anything under “Not in scope” unchanged. Record unrelated findings in the pull request.
+5. Before handing over for review, meet the acceptance criteria, add tests for new code, pass `npm test` and `npm run rules`, update the documentation where required, add a change file in [`changes/`](changes/README.md) when the pull request changes `packages/`, `apps/`, `deploy/` or the `Containerfile`, and set the task file to `status: review`.
 6. Mark the pull request ready for review and use the template to explain what changed, why, how it was tested and which questions remain.
 
 ## Review and merge
 
-- `main` is protected. All changes go through a pull request. The `test`, `helm` and `regels` checks must pass, and the branch must be up to date with `main`. Direct pushes, force pushes and deletion of `main` are prohibited.
+- `main` is protected. All changes go through a pull request. The `test`, `helm` and `regels` checks must pass (the CI job that runs `npm run rules` is still named `regels`), and the branch must be up to date with `main`. Direct pushes, force pushes and deletion of `main` are prohibited.
 - Claude reviews each pull request and records findings in a GitHub review, including whether open standards and the integration contracts in requirement 6 are preserved. Address findings on the same branch.
-- After approval, the contributor sets the task file and the table in `taken/README.md` to `status: klaar` in the final commit. The project owner then merges the pull request. Do not commit separately to `main`.
+- After approval, the contributor sets the task file and the table in `tasks/README.md` to `status: done` in the final commit. The project owner then merges the pull request. Do not commit separately to `main`.
 - Do not merge or enable auto-merge yourself unless the project owner asks you to do so.
 
 ## AI agents
@@ -102,8 +102,8 @@ These rules add to everything above for AI agents and the people who run them.
 - **Stay within the task.** Do not change CI workflows, branch protection, repository settings, release files or other contributors' branches unless the task says so.
 - **Never handle real secrets or data.** Use fictional data in code, tests, examples and screenshots. Do not paste tokens, credentials or private logs into issues, pull requests or prompts.
 - **Disclose AI assistance.** Mention in the pull request which agent did the work. A `Co-Authored-By:` trailer in the commit message is welcome. A person or agent that opens a pull request is responsible for its content and must be able to explain it.
-- **Verify, do not assume.** Run `npm test` and `npm run regels` yourself and report the results honestly, including failures and skipped integration tests.
+- **Verify, do not assume.** Run `npm test` and `npm run rules` yourself and report the results honestly, including failures and skipped integration tests.
 
 ## Task states
 
-Keep the existing values: `open` → `bezig` → `review` → `klaar`. If work cannot continue, for example because a decision is needed, set `status: geblokkeerd` and explain why.
+Use these values: `open` → `in-progress` → `review` → `done`. If work cannot continue, for example because a decision is needed, set `status: blocked` and explain why. Older branches may still use the earlier Dutch values (`bezig`, `klaar`, `geblokkeerd`) and keys (`door`, `oplevering`, `afhankelijk van`); update them when you touch the task file.

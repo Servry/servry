@@ -9,7 +9,7 @@
 
 **Status:** early development, heading for the first alpha (`1.0.0-alpha.1`). Servry Core, Case Management,
 CRM connectors and the first TM Forum Open APIs work today on SQLite, PostgreSQL and MySQL. It is not ready for
-production use yet. The [roadmap](docs/09-doelarchitectuur-en-opleveringen.md) shows what Servry 1.0, 2.0 and
+production use yet. The [roadmap](docs/09-target-architecture-and-releases.md) shows what Servry 1.0, 2.0 and
 3.0 will contain.
 
 **Try it.** Follow the [quickstart](docs/quickstart.md): start the local demo, create a case as a customer and
@@ -21,15 +21,15 @@ look at the same case as a support agent. Share what you find in an
 ## What Servry is
 
 - **A platform first, then apps.** Every module shares the same data model, permissions, timeline, SLA engine
-  and events from [Servry Core](projecten/core.md). A new module follows the same pattern and can be built and
+  and events from [Servry Core](projects/core.md). A new module follows the same pattern and can be built and
   tested on its own.
 - **Access control at the centre.** Permissions are rules stored as data. One rule is both an SQL filter and a
   record check, and Servry can explain for each record why someone may or may not see it. See the
-  [access-control model](docs/07-rechtenmodel.md).
+  [access-control model](docs/07-access-control-model.md).
 - **Open standards at every integration point.** CloudEvents, OpenTelemetry, Prometheus, TM Forum Open APIs
   and Helm today; sign-in with OIDC and user provisioning with SCIM are planned for 1.0. External workflow
   and automation tools, such as Temporal, Flowable, Operaton or n8n, can drive Servry through its REST API
-  and CloudEvents with the same permissions as any user. No proprietary protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-koppelingen.md).
+  and CloudEvents with the same permissions as any user. No proprietary protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-integrations.md).
 - **Fully open source.** Every module and connector is free to use under the AGPL. There are no paid editions
   and no features held back.
 - **Few moving parts.** Node.js 24 or later and nothing else: no npm dependencies, no build step. Protocols
@@ -107,12 +107,12 @@ for the pattern.
 
 Email in and out, sign-in with OIDC, SCIM, knowledge base, notifications, attachments, reporting, an MCP server
 for AI agents, translations of the user interface into other languages, and an admin UI for permission rules. Most of
-these are planned for Servry 1.0 in [the backlog](taken/README.md).
+these are planned for Servry 1.0 in [the backlog](tasks/README.md).
 
 ## Contributing
 
 Everyone is welcome, people and AI agents alike. Start with [CONTRIBUTING.md](CONTRIBUTING.md). The working
-agreements and hard requirements are in [AGENTS.md](AGENTS.md); the planned work is in [`taken/`](taken/README.md).
+agreements and hard requirements are in [AGENTS.md](AGENTS.md); the planned work is in [`tasks/`](tasks/README.md).
 Every pull request is reviewed before it is merged. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md), never in a public issue.
@@ -125,15 +125,15 @@ Most design documents are still in Dutch; translations are tracked in
 | Document | Contents |
 |---|---|
 | [Quickstart](docs/quickstart.md) | Run the demo and follow one case from both sides |
-| [01 – Feasibility](docs/01-haalbaarheid.md) | Shared core, existing systems, migration and maintenance |
-| [02 – Product and feature map](docs/02-product-en-functiekaart.md) | Vision, design rules, audiences and the feature map per module |
-| [03 – Architecture](docs/03-architectuur.md) | Principles, platform choice, task base, data model, integration, AI, hosting |
-| [04 – Modules and roadmap](docs/04-deelprojecten-en-roadmap.md) | Dependencies, deliveries and contributions per module |
-| [05 – Use and maintenance](docs/05-businessmodel.md) | Licence, self-hosting, contributing and support |
-| [06 – Risks and decisions](docs/06-risicos-en-beslissingen.md) | Risks, decisions made and open, decision log |
-| [07 – Access-control model](docs/07-rechtenmodel.md) | Rules as data, how a decision is made, the explanation API |
-| [08 – Cloud-native integrations](docs/08-cloud-native-koppelingen.md) | Events (CloudEvents, Strimzi, Knative), metrics, OpenTelemetry, Kubernetes |
-| [09 – Target architecture and releases](docs/09-doelarchitectuur-en-opleveringen.md) | Target architecture, TM Forum at the edge, Servry 1.0, 2.0 and 3.0 |
+| [01 – Feasibility](docs/01-feasibility.md) | Shared core, existing systems, migration and maintenance |
+| [02 – Product and feature map](docs/02-product-and-feature-map.md) | Vision, design rules, audiences and the feature map per module |
+| [03 – Architecture](docs/03-architecture.md) | Principles, platform choice, task base, data model, integration, AI, hosting |
+| [04 – Modules and roadmap](docs/04-subprojects-and-roadmap.md) | Dependencies, deliveries and contributions per module |
+| [05 – Use and maintenance](docs/05-business-model.md) | Licence, self-hosting, contributing and support |
+| [06 – Risks and decisions](docs/06-risks-and-decisions.md) | Risks, decisions made and open, decision log |
+| [07 – Access-control model](docs/07-access-control-model.md) | Rules as data, how a decision is made, the explanation API |
+| [08 – Cloud-native integrations](docs/08-cloud-native-integrations.md) | Events (CloudEvents, Strimzi, Knative), metrics, OpenTelemetry, Kubernetes |
+| [09 – Target architecture and releases](docs/09-target-architecture-and-releases.md) | Target architecture, TM Forum at the edge, Servry 1.0, 2.0 and 3.0 |
 | [Database migrations](docs/migrations.md) | How migrations and upgrades work |
 | [Releasing](docs/releasing.md) | Versioning, changelog and signed release artifacts |
 | [Issue intake](docs/issue-intake.md) | How an issue moves forward |
