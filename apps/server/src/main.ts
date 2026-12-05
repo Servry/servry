@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Start de Servry-server.
-//   SERVRY_DEV=1          ontwikkelmodus: voorbeelddata en inloggen via gebruikerswisselaar (alleen lokaal!)
+// Starts the Servry server.
+//   SERVRY_DEV=1          development mode: sample data and sign-in through the user switcher (local only!)
 //   SERVRY_DB_URL         database: postgres://user@host:5432/db?sslmode=verify-full,
 //                         mysql://user@host:3306/db?ssl-mode=verify-identity, or sqlite:path (no password in the URL)
 //   SERVRY_DB_PASSWORD    database password, or SERVRY_DB_PASSWORD_FILE with the path of a file that holds it
 //   SERVRY_DB_CA_FILE     optional PEM file of the CA that signed the database server's certificate
-//   SERVRY_DB=pad         databasebestand (standaard data/servry.db), of :memory: (SQLite; SERVRY_DB_URL wins)
-//   SERVRY_SEED=1         voorbeelddata laden in een lege database, ook buiten ontwikkelmodus
-//   PORT, HOST            standaard 4310 en 127.0.0.1
-//   SERVRY_OPS_PORT       beheerpoort voor /healthz, /readyz en /metrics (standaard 9464; 'off' = uit)
-//   SERVRY_OPS_HOST       adres van de beheerpoort (standaard gelijk aan HOST)
-//   SERVRY_EVENTS_SINK    afnemer van gebeurtenissen als CloudEvents (zonder deze variabele staan ze uit)
-//   SERVRY_EVENTS_KIND    http (Knative, Argo Events, Dapr, eigen dienst) of kafka-bridge (Strimzi)
-//   SERVRY_EVENTS_TOPIC   Kafka-topic bij kafka-bridge (standaard servry.events)
-//   SERVRY_EVENTS_TOKEN   optioneel bearer-token voor de afnemer
-//   SERVRY_EVENTS_SOURCE  CloudEvents-'source' van deze installatie (standaard urn:servry:default)
-//   SERVRY_LOG_FORMAT     text of json (standaard json als NODE_ENV=production, anders text)
-//   SERVRY_LOG_LEVEL      debug, info (standaard), warn of error
+//   SERVRY_DB=path        database file (default data/servry.db), or :memory: (SQLite; SERVRY_DB_URL wins)
+//   SERVRY_SEED=1         load sample data into an empty database, also outside development mode
+//   PORT, HOST            default 4310 and 127.0.0.1
+//   SERVRY_OPS_PORT       operations port for /healthz, /readyz and /metrics (default 9464; 'off' = disabled)
+//   SERVRY_OPS_HOST       address of the operations port (default the same as HOST)
+//   SERVRY_EVENTS_SINK    receiver of events as CloudEvents (without this variable they are off)
+//   SERVRY_EVENTS_KIND    http (Knative, Argo Events, Dapr, your own service) or kafka-bridge (Strimzi)
+//   SERVRY_EVENTS_TOPIC   Kafka topic for kafka-bridge (default servry.events)
+//   SERVRY_EVENTS_TOKEN   optional bearer token for the receiver
+//   SERVRY_EVENTS_SOURCE  CloudEvents 'source' of this installation (default urn:servry:default)
+//   SERVRY_LOG_FORMAT     text or json (default json when NODE_ENV=production, otherwise text)
+//   SERVRY_LOG_LEVEL      debug, info (default), warn or error
 //
-// OpenTelemetry via de standaardvariabelen uit de OTel-specificatie (zie docs/08), o.a.:
-//   OTEL_EXPORTER_OTLP_ENDPOINT   basis-URL van de Collector (OTLP/HTTP, bijv. http://otel-collector:4318);
-//                                 zonder deze variabele (of een variant per signaal) wordt niets geëxporteerd
-//   OTEL_EXPORTER_OTLP_PROTOCOL   http/protobuf (standaard) of http/json; grpc wordt niet ondersteund
-//   OTEL_EXPORTER_OTLP_HEADERS    extra headers, bijv. authorization=Bearer%20...
+// OpenTelemetry through the standard variables from the OTel specification (see docs/08), among others:
+//   OTEL_EXPORTER_OTLP_ENDPOINT   base URL of the Collector (OTLP/HTTP, e.g. http://otel-collector:4318);
+//                                 without this variable (or a per-signal variant) nothing is exported
+//   OTEL_EXPORTER_OTLP_PROTOCOL   http/protobuf (default) or http/json; grpc is not supported
+//   OTEL_EXPORTER_OTLP_HEADERS    extra headers, e.g. authorization=Bearer%20...
 //   OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES, OTEL_TRACES_SAMPLER(_ARG), OTEL_PROPAGATORS,
 //   OTEL_{TRACES,METRICS,LOGS}_EXPORTER (otlp/none), OTEL_SDK_DISABLED
 //
@@ -44,7 +44,7 @@ if (process.argv[2] === 'migrate-status') {
   const json = process.argv.slice(3).includes('--json');
   process.exit(await migrateStatus({ db: target.db, dbOptions: target.options, modules: DEFAULT_MODULES, version, json }));
 }
-// Als eerste: logging en OpenTelemetry, zodat ook de opstartmeldingen goed gaan.
+// First: logging and OpenTelemetry, so that the startup messages are handled too.
 const telemetry = setupTelemetry({ serviceVersion: version });
 const dev = process.env.SERVRY_DEV === '1';
 const database = dbConfigFromEnv(process.env, resolve(here, '../../../data/servry.db'));
@@ -80,7 +80,7 @@ if (dev && !['127.0.0.1', 'localhost', '::1'].includes(host)) {
 }
 const show = (h: string, p: number) => `http://${h.includes(':') ? `[${h}]` : h}:${p}`;
 
-/** URL zonder inloggegevens of querystring, voor in de log. */
+/** URL without credentials or query string, for the log. */
 function safeUrl(url: string): string {
   const u = new URL(url);
   u.username = '';
@@ -106,7 +106,7 @@ const server = createServer(platform, { dev, webRoot: resolve(here, '../../web')
 const opsPort = process.env.SERVRY_OPS_PORT ?? '9464';
 const ops = opsPort === 'off' ? null : createOpsServer(platform, { ready: () => ready });
 if (ops) {
-  // In productie stoppen (Kubernetes start de pod opnieuw); lokaal gewoon doordraaien zonder beheerpoort.
+  // In production, stop (Kubernetes restarts the pod); locally, keep running without the operations port.
   ops.on('error', (err: Error & { code?: string }) => {
     log.error(`Management port ${opsPort} is not available (${err.code ?? err.message}).${dev ? ' Servry keeps running without a management port.' : ''}`);
     if (!dev) process.exit(1);
@@ -115,9 +115,9 @@ if (ops) {
   ops.listen(Number(opsPort), opsHost, () => log.info(`Management port (/healthz, /readyz, /metrics) at ${show(opsHost, Number(opsPort))}`));
 }
 
-// Netjes afsluiten (Kubernetes stuurt SIGTERM): eerst niet meer 'ready', dan lopende verzoeken afmaken,
-// gebeurtenissen die nog klaarstaan proberen af te leveren (wat niet lukt, blijft in de outbox staan), en
-// spans, metrics en logregels die nog in de wachtrij staan naar de Collector sturen.
+// Shut down cleanly (Kubernetes sends SIGTERM): first stop being 'ready', then finish running requests,
+// try to deliver events that are still waiting (what fails stays in the outbox), and
+// send spans, metrics and log lines that are still queued to the Collector.
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
@@ -131,7 +131,7 @@ async function shutdown(signal: string): Promise<void> {
     await dispatcher.stop();
     await Promise.race([dispatcher.flush(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);
   }
-  // Telemetrie vóór de database: de laatste metrics-export leest nog uit de database (bijv. open zaken).
+  // Telemetry before the database: the last metrics export still reads from the database (e.g. open cases).
   log.info('Servry has stopped.');
   await Promise.race([telemetry.shutdown(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);
   ops?.close();

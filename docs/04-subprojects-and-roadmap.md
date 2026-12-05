@@ -57,7 +57,7 @@ flowchart TD
 | 2.0 – assurance and automation | Go from an alarm to the affected service and its cases. Administrators can set up an approval flow. |
 | 3.0 – ITSM | Handle incidents, problems, changes and requests on the same platform. |
 
-The [target architecture](09-target-architecture-and-releases.md#opleveringen) contains the milestones and acceptance criteria. The [backlog](../tasks/README.md) shows which parts of 1.0 can be built now.
+The [target architecture](09-target-architecture-and-releases.md#releases) contains the milestones and acceptance criteria. The [backlog](../tasks/README.md) shows which parts of 1.0 can be built now.
 
 ## Trying the first version
 

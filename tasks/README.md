@@ -1,6 +1,6 @@
 # Task list
 
-Everything that needs to be built for [Servry 1.0](../docs/09-target-architecture-and-releases.md#servry-10--servicedesk), as separate tasks. Read [AGENTS.md](../AGENTS.md) first: it explains how to pick up, claim and deliver a task.
+Everything that needs to be built for [Servry 1.0](../docs/09-target-architecture-and-releases.md#servry-10--service-desk), as separate tasks. Read [AGENTS.md](../AGENTS.md) first: it explains how to pick up, claim and deliver a task.
 
 ## Order
 

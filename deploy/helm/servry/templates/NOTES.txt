@@ -1,19 +1,19 @@
 Servry — service you own.
 
-Web-UI en API:
+Web UI and API:
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "servry.fullname" . }} 4310:{{ .Values.service.port }}
   open http://127.0.0.1:4310
 
-Beheerpoort (alleen binnen het cluster): /healthz, /readyz en /metrics op poort {{ .Values.service.opsPort }}.
-Logregels: {{ .Values.logs.format }} op stdout/stderr.
+Operations port (only inside the cluster): /healthz, /readyz and /metrics on port {{ .Values.service.opsPort }}.
+Log lines: {{ .Values.logs.format }} on stdout/stderr.
 {{- if .Values.otel.endpoint }}
 
-OpenTelemetry (OTLP, {{ .Values.otel.protocol }}) naar {{ .Values.otel.endpoint }}:
-  traces {{ ternary "aan" "uit" .Values.otel.traces }}, metrics {{ ternary "aan" "uit" .Values.otel.metrics }}, logs {{ ternary "aan" "uit" .Values.otel.logs }}.
+OpenTelemetry (OTLP, {{ .Values.otel.protocol }}) to {{ .Values.otel.endpoint }}:
+  traces {{ ternary "on" "off" .Values.otel.traces }}, metrics {{ ternary "on" "off" .Values.otel.metrics }}, logs {{ ternary "on" "off" .Values.otel.logs }}.
 {{- end }}
 {{- if .Values.events.enabled }}
 
-Gebeurtenissen (CloudEvents) gaan via {{ .Values.events.kind }} naar {{ .Values.events.sink }}.
+Events (CloudEvents) go through {{ .Values.events.kind }} to {{ .Values.events.sink }}.
 {{- end }}
 {{- if .Values.oda.enabled }}
 {{- if .Capabilities.APIVersions.Has "oda.tmforum.org/v1/Component" }}
@@ -26,9 +26,9 @@ oda.enabled is set, but this cluster has no ODA Canvas (CRD components.oda.tmfor
 {{- end }}
 {{- if .Values.servry.dev }}
 
-LET OP: ontwikkelmodus staat aan. Iedereen met toegang kan zich als elke gebruiker voordoen. Niet voor productie.
+WARNING: development mode is on. Anyone with access can act as any user. Not for production.
 {{- else }}
 
-Eerste beheerder aanmaken (toont eenmalig een API-token):
-  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "servry.fullname" . }} -- node apps/server/src/cli.ts create-admin --name "Beheerder" --email beheer@example.org
+Create the first administrator (shows an API token once):
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "servry.fullname" . }} -- node apps/server/src/cli.ts create-admin --name "Administrator" --email admin@example.org
 {{- end }}
