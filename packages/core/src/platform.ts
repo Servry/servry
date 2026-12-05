@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { FieldDef, Row, TableDef } from './schema.ts';
 import { SchemaRegistry } from './schema.ts';
-import { Store } from './db.ts';
+import { Store, type DbOptions } from './db.ts';
 import type { PolicyInput } from './access/policy.ts';
 import type { Subject } from './access/compile.ts';
 import { AccessEngine } from './access/engine.ts';
@@ -82,8 +82,10 @@ export interface ServryModule {
 }
 
 export interface PlatformOptions {
-  /** Path to the database file, or ':memory:'. Database URLs follow with T04. */
+  /** Connection string: postgres://..., mysql://..., sqlite:path, a SQLite file path or ':memory:'. */
   db?: string;
+  /** Password, CA and pool size for PostgreSQL and MySQL (see db/connect.ts). */
+  dbOptions?: DbOptions;
   modules: ServryModule[];
   clock?: () => Date;
   /** Gebeurtenissen (CloudEvents) via de outbox; standaard uit. */
@@ -131,7 +133,7 @@ export class Platform {
    * modules' onReady. Use this instead of the constructor.
    */
   static async create(opts: PlatformOptions): Promise<Platform> {
-    const store = Store.open(opts.db ?? ':memory:');
+    const store = Store.open(opts.db ?? ':memory:', opts.dbOptions);
     let p: Platform;
     try {
       p = new Platform(opts, store);

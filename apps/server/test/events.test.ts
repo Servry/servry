@@ -15,12 +15,13 @@ import {
 } from '@servry/core';
 import type { CloudEvent, EventSink, Platform, SendResult } from '@servry/core';
 import { createPlatform } from '../src/app.ts';
+import { testDb } from '../../../packages/core/test/helpers/db.ts';
 
 const START = new Date('2026-11-30T10:00:00Z').getTime();
 
 async function setup() {
   let now = START;
-  const p = await createPlatform({ clock: () => new Date(now), events: { enabled: true, source: 'urn:servry:test' } });
+  const p = await createPlatform({ ...(await testDb()), clock: () => new Date(now), events: { enabled: true, source: 'urn:servry:test' } });
   await p.seed();
   return { p, advance: (ms: number) => (now += ms) };
 }
@@ -103,7 +104,7 @@ test('Wijzigingen komen als CloudEvent in de outbox, in dezelfde transactie, zon
   assert.ok(!('api_token_hash' in (userEvent.data as { record: object }).record));
 
   // Zonder 'enabled' wordt er niets vastgelegd.
-  const off = await createPlatform({ clock: () => new Date(START) });
+  const off = await createPlatform({ ...(await testDb()), clock: () => new Date(START) });
   await off.seed();
   await off.records.create((await off.subjectFor('u-fatima'))!, 'case', { subject: 'Geen events', account: 'a-zorg', contact: 'c-eva' });
   assert.equal((await off.events.stats()).pending, 0);

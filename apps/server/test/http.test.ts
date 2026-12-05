@@ -8,11 +8,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from '@servry/core';
 import { createPlatform } from '../src/app.ts';
+import { testDb } from '../../../packages/core/test/helpers/db.ts';
 
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../web');
 
 async function start(t: { after: (fn: () => void) => void }, dev = true) {
-  const p = await createPlatform();
+  const p = await createPlatform(await testDb());
   await p.seed();
   const server = createServer(p, { dev, webRoot });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));

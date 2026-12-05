@@ -271,13 +271,14 @@ kubectl -n servry exec deploy/servry -- node apps/server/src/cli.ts create-admin
 ```
 
 - **Eén replica** zolang Servry op SQLite draait (strategie `Recreate`; de chart weigert meer). Meer replica's komen met PostgreSQL via CloudNativePG.
+- **PostgreSQL and MySQL** work as databases since T04 (`SERVRY_DB_URL`, password from `SERVRY_DB_PASSWORD_FILE`); tested in CI with PostgreSQL 14 and 17 and MySQL 8.0 and 8.4 (MySQL 8.0.17 or newer is required). The chart does not offer them yet (T07), and more than one replica waits for T05.
 - **Beveiliging:** geen root, alleen-lezen bestandssysteem, alle Linux-capabilities uit, seccomp `RuntimeDefault`, geen serviceaccount-token in de pod.
 - **Beheerpoort** 9464 (`/healthz`, `/readyz`, `/metrics`) zit wel in de Service, maar niet in de Ingress.
 - **Getest:** `helm lint` en `helm template` met alle opties, ook die voor OpenTelemetry en logs, en de uitvoer is geldige YAML. Nog niet gedraaid op een echt cluster (kind of minikube); dat is een volgende stap.
 
 ## Volgende stappen
 
-1. **PostgreSQL-adapter** en een voorbeeld met CloudNativePG: meerdere replica's en hoge beschikbaarheid.
+1. **PostgreSQL in the chart** with an example using CloudNativePG, and multiple replicas with high availability (the adapter itself is done in T04).
 2. **OIDC-login** met Keycloak of Dex: rollen en groepen uit het identiteitssysteem.
 3. **NATS-afnemer** (JetStream).
 4. **Alertmanager-webhook → zaken**, samen met ITSM.
