@@ -50,6 +50,7 @@ Servry is an open-source service management product that anyone can use (AGPL-3.
 | `npm run regels` | Check requirements 1–3: no npm dependencies, TypeScript without a build step, relative import extensions and SPDX headers; must pass before a pull request |
 | `npm run demo` | Start the demo with fictional data at http://127.0.0.1:4310; the development user switcher is local only |
 | `helm lint deploy/helm/servry` | Lint the Helm chart |
+| `npm run release:prepare -- <version>` | Prepare a release pull request: set the version everywhere and bundle `changes/` into `CHANGELOG.md` (see [docs/releasing.md](docs/releasing.md)); `--dry-run` previews |
 
 ### Integration tests
 
@@ -82,7 +83,7 @@ taken/                     implementation backlog
 2. Work on one branch and one pull request per task. Use `taak/<number>-<short-name>`, for example `taak/T02-postgres-client`.
 3. Claim the task by setting `status: bezig` and `door: <contributor name>` in the task file. Commit the claim first and open a **draft pull request** so others can see the task is taken.
 4. Work within scope. Leave anything under “Niet doen” or “Out of scope” unchanged. Record unrelated findings in the pull request.
-5. Before handing over for review, meet the acceptance criteria, add tests for new code, pass `npm test` and `npm run regels`, update the documentation where required, and set the task file to `status: review`.
+5. Before handing over for review, meet the acceptance criteria, add tests for new code, pass `npm test` and `npm run regels`, update the documentation where required, add a change file in [`changes/`](changes/README.md) when the pull request changes `packages/`, `apps/`, `deploy/` or the `Containerfile`, and set the task file to `status: review`.
 6. Mark the pull request ready for review and use the template to explain what changed, why, how it was tested and which questions remain.
 
 ## Review and merge

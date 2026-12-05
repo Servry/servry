@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The `changelog` check (T28): a pull request that changes packages/, apps/, deploy/ or the Containerfile adds a
+# file to changes/ (see changes/README.md), unless it has the `no-changelog` label. Every change file is
+# validated. A separate workflow so that setting or removing the label re-runs only this check.
+name: changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+        run: |
+          skip=
+          if [ "$SKIP" = true ]; then skip=--skip; fi
+          node scripts/changelog-check.ts --base "$BASE_SHA" $skip

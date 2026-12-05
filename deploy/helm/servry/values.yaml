@@ -2,9 +2,10 @@
 # Standaardwaarden voor de Servry-chart. Overschrijf ze met -f eigen-waarden.yaml of --set.
 
 image:
-  # Nog geen publiek image: bouw het zelf met de Containerfile en zet hier je eigen registry (bijv. Harbor).
-  repository: servry
-  tag: ""          # standaard de appVersion van de chart
+  # The published, signed image (see docs/releasing.md). Point this at your own registry to use a mirror or
+  # your own build of the Containerfile.
+  repository: ghcr.io/servry/servry
+  tag: ""          # default: the chart's appVersion
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 

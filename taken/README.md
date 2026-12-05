@@ -42,7 +42,7 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 | [T06](T06-servry-setup.md) | `servry setup`: databasekeuze met een korte setup | mijlpaal productieklaar | T04 | open |
 | [T07](T07-compose-en-helm-varianten.md) | Compose en Helm: eenvoudige variant en connectorvariant | mijlpaal productieklaar | T04 | open |
 | [T08](T08-tmf621-trouble-ticket.md) | TMF621 Trouble Ticket op zaken | mijlpaal TM Forum-rand | T01 | klaar |
-| [T09](T09-tmf632-629-651.md) | TMF632 Party, TMF629 Customer en TMF651 Agreement | mijlpaal TM Forum-rand | T08 | review |
+| [T09](T09-tmf632-629-651.md) | TMF632 Party, TMF629 Customer en TMF651 Agreement | mijlpaal TM Forum-rand | T08 | klaar |
 | [T10](T10-tmf688-hub-meldingen.md) | TMF688 en `/hub`: abonnementen en meldingen | mijlpaal TM Forum-rand | T08 | review |
 | [T11](T11-oda-component.md) | ODA-componentmanifest in de Helm-chart | mijlpaal TM Forum-rand | T08 | open |
 | [T12](T12-oidc-inloggen.md) | Inloggen via OIDC (Keycloak, Dex, Entra) | mijlpaal productieklaar | T01 | open |
@@ -60,7 +60,7 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 | [T24](T24-mcp-server.md) | MCP-server voor AI-agents | mijlpaal werkplek en kanalen | T01 | open |
 | [T25](T25-tmf681-683-623.md) | TMF681 Communication, TMF683 Party Interaction en TMF623 SLA | mijlpaal werkplek en kanalen | T10, T18 | open |
 | [T26](T26-docs-open-source.md) | Documentatie omschrijven naar "open source voor iedereen" | Doorlopend | — (kan nu) | klaar |
-| [T28](T28-release-pipeline.md) | Release pipeline: versioning, changelog and signed artifacts | before milestone TM Forum edge | — (can start now) | open |
+| [T28](T28-release-pipeline.md) | Release pipeline: versioning, changelog and signed artifacts | before milestone TM Forum edge | — (can start now) | klaar |
 | [T29](T29-migration-registry.md) | Migration registry, downgrade protection and upgrade test | mijlpaal productieklaar | T01 | klaar |
 | [T27](T27-documentatie-1.0.md) | Documentatie voor Servry 1.0: installeren, beheren, upgraden | laatste stap | T05, T06, T07, T12, T16 | open |
 

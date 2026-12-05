@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Renders the Helm chart with the default values and with every optional resource switched on, and validates the
+# manifests against the Kubernetes JSON schemas with kubeconform (T28). Needs helm and curl; installs a pinned,
+# checksum-verified kubeconform when it is not on the PATH.
+#
+#   scripts/ci/kubeconform.sh [chart-dir-or-package]
+set -eu
+
+chart=${1:-deploy/helm/servry}
+KUBECONFORM_VERSION=v0.8.0
+KUBECONFORM_SHA256=9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 # kubeconform-linux-amd64.tar.gz
+
+if ! command -v kubeconform >/dev/null 2>&1; then
+  dir=$(mktemp -d)
+  curl -fsSL -o "$dir/kubeconform.tar.gz" \
+    "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+  echo "$KUBECONFORM_SHA256  $dir/kubeconform.tar.gz" | sha256sum -c -
+  tar -xzf "$dir/kubeconform.tar.gz" -C "$dir" kubeconform
+  PATH="$dir:$PATH"
+fi
+
+validate() {
+  echo "== helm template $*"
+  helm template servry "$chart" "$@" |
+    kubeconform -strict -summary \
+      -schema-location default \
+      -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+}
+
+validate
+validate \
+  --set ingress.enabled=true \
+  --set metrics.serviceMonitor.enabled=true \
+  --set metrics.prometheusRule.enabled=true \
+  --set events.enabled=true --set events.sink=http://broker.example.org \
+  --set otel.endpoint=http://otel-collector.example.org:4318 \
+  --set servry.crmSecretName=servry-crm
