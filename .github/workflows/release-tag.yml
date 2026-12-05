@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The release button (T28 follow-up): start a release from the Actions tab or the API instead of pushing a tag.
+#
+#   Actions › release-tag › Run workflow on main, with the version from the merged release pull request.
+#
+# It runs every release gate on the current main as a dry run (release.yml), checks the release strictly, and
+# only then creates the annotated tag vX.Y.Z on that exact commit and pushes it with a deploy key. The tag push
+# starts release.yml, which runs the gates again on the tagged commit and publishes. A failing gate creates no
+# tag, so no version is used up. Each release still needs the project owner's go-ahead (docs/releasing.md).
+#
+# Setup (once, by a maintainer): a deploy key with write access whose private key is the secret RELEASE_TAG_KEY
+# in the environment `release` (deployment branches: main only), and "Deploy keys" on the bypass list of the
+# tag ruleset. A tag pushed with GITHUB_TOKEN would not start release.yml, hence the deploy key.
+name: release-tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the v (must match package.json on main, e.g. 1.0.0-alpha.2)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+
+jobs:
+  # Fail fast before running the gates: right branch, valid version, matches the repository, tag is new.
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run the release button on main, not on $GITHUB_REF."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists. Never move or reuse a tag; release a new version."
+            exit 1
+          fi
+          # Strict check (no --dry-run): versions match, CHANGELOG has the section, no change files left.
+          node scripts/release-check.ts --tag "v$VERSION"
+
+  # Every release gate on this exact commit, without publishing anything.
+  gates:
+    needs: preflight
+    uses: ./.github/workflows/release.yml
+    with:
+      dry_run: true
+    # The ceiling for the called workflow. Its publishing jobs, the only ones that ask for write access, do not
+    # run in a dry run; the jobs that run declare read-only permissions.
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+
+  # Only after every gate passed: create and push the tag. The tag push starts release.yml to publish.
+  tag:
+    needs: gates
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Deploy key present
+        env:
+          HAS_KEY: ${{ secrets.RELEASE_TAG_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::error::The secret RELEASE_TAG_KEY is missing in the environment 'release'; see docs/releasing.md. No tag was created."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ssh-key: ${{ secrets.RELEASE_TAG_KEY }}
+          fetch-depth: 0
+      - env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          # The tag goes on the commit the gates checked, and only while it is still the head of main.
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
+            echo "::error::main moved since the gates ran; run the release button again."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "Servry $VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/v$VERSION"
+          {
+            echo "Tagged v$VERSION at $GITHUB_SHA by ${GITHUB_ACTOR}'s release button."
+            echo "The release workflow for the tag publishes the image, the chart and the GitHub Release."
+          } >> "$GITHUB_STEP_SUMMARY"

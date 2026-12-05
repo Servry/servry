@@ -7,7 +7,8 @@
 #
 # workflow_dispatch with dry_run (the default) runs every check and build on any branch, but pushes, signs and
 # publishes nothing. Publishing from workflow_dispatch needs dry_run: false and a tag as the ref. A pull request
-# that changes the release pipeline itself also gets a dry run.
+# that changes the release pipeline itself also gets a dry run. The release button (release-tag.yml) calls this
+# workflow as a dry run on main, then pushes the tag, which starts this workflow again to publish.
 name: release
 
 on:
@@ -16,12 +17,19 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/workflows/release-tag.yml
       - scripts/release-*.ts
       - scripts/ci/**
   workflow_dispatch:
     inputs:
       dry_run:
         description: Build and check everything, but push and publish nothing
+        type: boolean
+        default: true
+  # release-tag.yml calls this workflow as a dry run, to run every gate before it creates the tag.
+  workflow_call:
+    inputs:
+      dry_run:
         type: boolean
         default: true
 
@@ -55,6 +63,7 @@ jobs:
           node-version: 24
       - id: mode
         env:
+          # A call from release-tag.yml carries the caller's event (workflow_dispatch) and its own dry_run input.
           DRY_RUN: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         run: |
           owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')

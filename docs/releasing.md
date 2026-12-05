@@ -71,7 +71,14 @@ prepared, the files are bundled into [`CHANGELOG.md`](../CHANGELOG.md) in
    release notes.
 2. **Go-ahead.** Each release needs the project owner's go-ahead. The reviewer may ship a release that only
    contains security fixes, and reports it straight away.
-3. **Merge and tag.** After the release pull request is merged, tag the merge commit on `main` and push the tag:
+3. **Merge and tag.** After the release pull request is merged, start the release with the **release button**:
+   Actions › `release-tag` › **Run workflow** on `main`, with the version (for example `1.0.0-alpha.2`). From the
+   command line: `gh workflow run release-tag.yml --ref main -f version=X.Y.Z`.
+
+   The button ([`.github/workflows/release-tag.yml`](../.github/workflows/release-tag.yml)) checks that the
+   version matches `main` and that the tag is new, runs every gate below on the current `main` as a dry run, and
+   only then creates the annotated tag `vX.Y.Z` on that exact commit. If a gate fails, no tag is created and the
+   version is not used up. The tag push starts the release workflow. A maintainer can also tag by hand:
 
    ```sh
    git tag -a vX.Y.Z -m "Servry X.Y.Z" <merge-commit> && git push origin vX.Y.Z
@@ -169,6 +176,10 @@ How to report a vulnerability is in [SECURITY.md](../SECURITY.md).
 
 These settings are outside the repository files and are set by a maintainer:
 
+- for the release button: an SSH deploy key with write access (Settings › Deploy keys), its private key as the
+  secret `RELEASE_TAG_KEY` in the environment `release` (Settings › Environments, deployment branches limited to
+  `main`), and **Deploy keys** on the bypass list of the `v*` tag ruleset. A tag pushed with the workflow's own
+  `GITHUB_TOKEN` would not start the release workflow, which is why the button uses a deploy key;
 - the GitHub packages `servry` and `charts/servry` are public, and the repository has write access to them;
 - a ruleset protects `v*` tags (only maintainers create them, nobody updates or deletes them) and `release/*`
   branches;
