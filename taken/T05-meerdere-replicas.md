@@ -3,7 +3,7 @@
 status: open
 door: —
 oplevering: Servry 1.0 · mijlpaal productieklaar
-afhankelijk van: T04
+afhankelijk van: T04, T29
 
 ## Doel
 Met PostgreSQL of MySQL kunnen meerdere Servry-pods tegelijk draaien.
