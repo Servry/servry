@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { createServer as createHttp, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
+import type { ServryModule } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
-import { CrmSync, crmConnectorsModule, fetchBatch } from '../src/index.ts';
+import { CrmSync, applyBatch, crmConnectorsModule, fetchBatch } from '../src/index.ts';
 
 async function setup() {
   const p = await Platform.create({ modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
@@ -167,4 +168,77 @@ test('Webhook accepteert CloudEvents: structured en binary mode (zoals Knative, 
 
   const invalid = await push({ 'content-type': 'application/cloudevents+json' }, { specversion: '1.0', data: {} });
   assert.equal(invalid.status, 400);
+});
+
+test('A transient database error retries the whole batch; the stored result matches what was committed', async () => {
+  // A hook that fails once with a retryable error, as a serialization conflict or deadlock would.
+  let failures = 0;
+  const flaky: ServryModule = {
+    name: 'flaky',
+    label: 'Flaky',
+    version: '0',
+    dependsOn: ['case-management'],
+    hooks: {
+      contact: {
+        beforeCreate: () => {
+          if (failures-- > 0) throw Object.assign(new Error('could not serialize access'), { retryable: true });
+        },
+      },
+    },
+  };
+  const p = await Platform.create({ modules: [coreModule, caseManagementModule, crmConnectorsModule, flaky] });
+  await p.seed();
+  failures = 1;
+  const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
+  const batch = {
+    accounts: [{ external_id: '200', name: 'Haven Oost', sla_tier: 'gold' }],
+    contacts: [{ external_id: 'q1', name: 'Ilse Kok', email: 'ilse@haven-oost.test', account_external_id: '200' }],
+  };
+  const result = await applyBatch(p, connector, batch, 'push');
+  assert.equal(failures, -1, 'the hook failed once and then succeeded');
+  assert.deepEqual(result.errors, [], 'the transient error is not reported as a rejected item');
+  assert.equal(result.created, 3, 'account, SLA contract and contact, counted once');
+  assert.equal((await p.records.find('account', { external_source: 'demo-crm', external_id: '200' })).length, 1);
+  assert.equal((await p.records.find('contact', { external_source: 'demo-crm', external_id: 'q1' })).length, 1);
+  const stored = (await p.records.load('crm_connector', 'crm-demo'))!;
+  assert.deepEqual(stored.last_result, { kind: 'push', ...result });
+  const syncs = (await p.store.all(`SELECT "id" FROM "_timeline" WHERE "table_name" = 'crm_connector' AND "kind" = 'sync'`)).length;
+  assert.equal(syncs, 1, 'one sync entry in the timeline');
+  await p.close();
+});
+
+// Carried over from #23 (independent review of #24): counts and events must match the committed accounts.
+test('Batch retry commits each valid account and its event once; a rejected item is not counted', async (t) => {
+  const p = await Platform.create({
+    events: { enabled: true },
+    modules: [coreModule, caseManagementModule, crmConnectorsModule],
+    clock: () => new Date('2026-11-30T10:00:00Z'),
+  });
+  await p.seed();
+  t.after(() => p.close());
+  const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
+  const original = p.records.find.bind(p.records);
+  let attempts = 0;
+  t.mock.method(p.records, 'find', async (...args: Parameters<typeof original>) => {
+    if (args[0] === 'account' && args[1]?.external_id === 'second' && ++attempts === 1) {
+      throw Object.assign(new Error('temporary database conflict'), { retryable: true });
+    }
+    return original(...args);
+  });
+  const result = await applyBatch(
+    p,
+    connector,
+    { accounts: [{ external_id: 'first', name: 'First example' }, { external_id: 'invalid' }, { external_id: 'second', name: 'Second example' }] },
+    'push',
+  );
+  assert.equal(attempts, 2);
+  assert.equal(result.created, 2, 'the invalid account is not counted as created');
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0], /account invalid/);
+  const rows = await original('account', { external_source: connector.source });
+  assert.deepEqual(rows.map((r) => r.external_id).sort(), ['first', 'second']);
+  const events = await p.store.all(`SELECT "subject" FROM "_outbox" WHERE "type" = ?`, ['io.servry.account.created']);
+  assert.deepEqual(events.map((e) => e.subject).sort(), rows.map((r) => 'account/' + r.id).sort());
+  const saved = await p.records.load('crm_connector', connector.id);
+  assert.deepEqual(saved?.last_result, { kind: 'push', ...result });
 });

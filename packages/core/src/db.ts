@@ -16,6 +16,8 @@ export type { SqlValue, QueryResult, DbDriver, DbConnection, PooledConnection } 
 export type { Dialect, ColumnKind, ColumnSpec, IndexSpec, TableSpec } from './db/dialects.ts';
 export { q, escapeLike, sqliteDialect } from './db/dialects.ts';
 export { SqliteDriver } from './db/sqlite.ts';
+export { isRetryable } from './db/types.ts';
+export type { RetryableError } from './db/types.ts';
 
 /** Zet een waarde om naar het opslagformaat van een veldtype. */
 export function toDb(field: FieldDef, value: unknown): SqlValue {
@@ -86,9 +88,24 @@ interface Frame {
   depth: number;
   /** Savepoint counter, shared by all frames of one transaction. */
   savepoints: { n: number };
-  /** Nested transactions of this frame run one after another, so savepoints never interleave. */
-  tail: Promise<unknown>;
+  /**
+   * Everything issued in this frame (its own queries and its nested transactions) runs strictly in issue order.
+   * A nested transaction therefore never overlaps with a query of its parent: rolling back the savepoint can
+   * only undo the nested part, never a write that belongs to the parent. Consequence: code inside a nested
+   * transaction must not wait for a parent query that was issued after the nested transaction started.
+   */
+  queue: Promise<unknown>;
+  /** Set once the frame has committed, released or rolled back; later queries are refused. */
+  closed: boolean;
 }
+
+const newFrame = (conn: PooledConnection, depth: number, savepoints: { n: number }): Frame => ({
+  conn,
+  depth,
+  savepoints,
+  queue: Promise.resolve(),
+  closed: false,
+});
 
 export class Store {
   readonly driver: DbDriver;
@@ -116,13 +133,31 @@ export class Store {
   async query(sql: string, params: SqlValue[] = []): Promise<QueryResult> {
     const text = this.dialect.sql(sql);
     const frame = this.tx.getStore();
-    if (frame) return frame.conn.query(text, params);
+    if (frame) return this.enqueue(frame, () => frame.conn.query(text, params));
     const conn = await this.driver.acquire();
     try {
       return await conn.query(text, params);
     } finally {
       conn.release();
     }
+  }
+
+  /** Runs op after everything issued earlier in the same frame has settled. */
+  private enqueue<T>(frame: Frame, op: () => Promise<T>): Promise<T> {
+    if (frame.closed) return Promise.reject(new Error('Query issued after its transaction ended; await it inside the transaction'));
+    const result = frame.queue.then(op, op);
+    frame.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  /** Waits until everything issued in the frame has settled, including work issued while waiting, then closes it. */
+  private async drain(frame: Frame): Promise<void> {
+    let seen: Promise<unknown>;
+    do {
+      seen = frame.queue;
+      await seen;
+    } while (seen !== frame.queue);
+    frame.closed = true;
   }
 
   async all(sql: string, params: SqlValue[] = []): Promise<Row[]> {
@@ -172,13 +207,15 @@ export class Store {
 
   private async outermost<T>(conn: PooledConnection, fn: () => T | Promise<T>): Promise<T> {
     await conn.query('BEGIN');
-    const frame: Frame = { conn, depth: 0, savepoints: { n: 0 }, tail: Promise.resolve() };
+    const frame = newFrame(conn, 0, { n: 0 });
     let result: T;
     try {
       result = await this.tx.run(frame, fn);
-      await frame.tail;
+      await this.drain(frame);
       await conn.query('COMMIT');
     } catch (err) {
+      // Let work that fn started but did not await settle first, so nothing runs after the rollback.
+      await this.drain(frame);
       await conn.query('ROLLBACK').catch(() => undefined);
       throw err;
     }
@@ -186,24 +223,22 @@ export class Store {
   }
 
   private nested<T>(parent: Frame, fn: () => T | Promise<T>): Promise<T> {
-    const run = async (): Promise<T> => {
+    return this.enqueue(parent, async () => {
       const sp = `sp_${++parent.savepoints.n}`;
       await parent.conn.query(`SAVEPOINT ${sp}`);
-      const frame: Frame = { conn: parent.conn, depth: parent.depth + 1, savepoints: parent.savepoints, tail: Promise.resolve() };
+      const frame = newFrame(parent.conn, parent.depth + 1, parent.savepoints);
       try {
         const result = await this.tx.run(frame, fn);
-        await frame.tail;
+        await this.drain(frame);
         await parent.conn.query(`RELEASE SAVEPOINT ${sp}`);
         return result;
       } catch (err) {
+        await this.drain(frame);
         await parent.conn.query(`ROLLBACK TO SAVEPOINT ${sp}`);
         await parent.conn.query(`RELEASE SAVEPOINT ${sp}`);
         throw err;
       }
-    };
-    const result = parent.tail.then(run, run);
-    parent.tail = result.catch(() => undefined);
-    return result;
+    });
   }
 
   /** Increments a named sequence (e.g. case numbers) and returns the new value. */
