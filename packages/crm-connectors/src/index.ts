@@ -15,21 +15,21 @@ export { fetchBatch, SECRET_ENV } from './rest.ts';
 
 const isAdmin = (s: Subject | null): boolean => !!s?.roles.includes('admin');
 
-function loadConnector(p: Platform, id: string): Row {
-  const c = p.records.load('crm_connector', id);
+async function loadConnector(p: Platform, id: string): Promise<Row> {
+  const c = await p.records.load('crm_connector', id);
   if (!c) throw new NotFoundError('Onbekende connector');
   if (!c.active) throw new ValidationError('Deze connector staat uit');
   return c;
 }
 
 /** Past een batch toe in één transactie en legt het resultaat vast op de connector. */
-export function applyBatch(p: Platform, connector: Row, batch: Batch, kind: 'pull' | 'push'): SyncResult {
-  const result = p.store.transaction(() =>
+export async function applyBatch(p: Platform, connector: Row, batch: Batch, kind: 'pull' | 'push'): Promise<SyncResult> {
+  const result = await p.store.transaction(() =>
     new CrmSync(p, String(connector.source), (connector.tier_map ?? {}) as Record<string, string>).apply(batch),
   );
   const at = p.now().toISOString();
-  p.records.update(SYSTEM_SUBJECT, 'crm_connector', String(connector.id), { last_sync_at: at, last_result: { kind, ...result } });
-  p.addTimeline('crm_connector', String(connector.id), 'sync', 'system', { kind, ...result });
+  await p.records.update(SYSTEM_SUBJECT, 'crm_connector', String(connector.id), { last_sync_at: at, last_result: { kind, ...result } });
+  await p.addTimeline('crm_connector', String(connector.id), 'sync', 'system', { kind, ...result });
   return result;
 }
 
@@ -92,7 +92,7 @@ export const crmConnectorsModule: ServryModule = {
       path: '/api/connectors/:id/sync',
       handler: async ({ platform: p, params, subject }) => {
         if (!isAdmin(subject)) throw new ForbiddenError('Alleen beheerders kunnen synchroniseren');
-        const c = loadConnector(p, params.id);
+        const c = await loadConnector(p, params.id);
         if (c.kind !== 'json_rest') throw new ValidationError('Deze connector haalt niet zelf op (soort: webhook)');
         const batch = await fetchBatch({
           base_url: String(c.base_url ?? ''),
@@ -107,11 +107,11 @@ export const crmConnectorsModule: ServryModule = {
     {
       method: 'POST',
       path: '/api/connectors/:id/push-token',
-      handler: ({ platform: p, params, subject }) => {
+      handler: async ({ platform: p, params, subject }) => {
         if (!isAdmin(subject)) throw new ForbiddenError('Alleen beheerders kunnen tokens uitgeven');
-        loadConnector(p, params.id);
+        await loadConnector(p, params.id);
         const token = `servry_push_${randomBytes(24).toString('base64url')}`;
-        p.records.update(SYSTEM_SUBJECT, 'crm_connector', params.id, { push_token_hash: sha256(token) });
+        await p.records.update(SYSTEM_SUBJECT, 'crm_connector', params.id, { push_token_hash: sha256(token) });
         return { token, note: 'Bewaar dit token: het wordt niet opnieuw getoond.' };
       },
     },
@@ -119,10 +119,10 @@ export const crmConnectorsModule: ServryModule = {
       method: 'POST',
       path: '/api/connectors/:id/push',
       auth: 'none',
-      handler: ({ platform: p, params, req, body }) => {
+      handler: async ({ platform: p, params, req, body }) => {
         const auth = req.headers.authorization ?? '';
         const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-        const c = p.records.load('crm_connector', params.id);
+        const c = await p.records.load('crm_connector', params.id);
         const expected = Buffer.from(String(c?.push_token_hash ?? ''), 'utf8');
         const given = Buffer.from(token ? sha256(token) : '', 'utf8');
         // Altijd dezelfde vergelijking uitvoeren, ook als de connector niet bestaat (geen timing-verschil).
@@ -135,8 +135,8 @@ export const crmConnectorsModule: ServryModule = {
       },
     },
   ],
-  seed: (p) => {
-    p.records.create(SYSTEM_SUBJECT, 'crm_connector', {
+  seed: async (p) => {
+    await p.records.create(SYSTEM_SUBJECT, 'crm_connector', {
       id: 'crm-demo',
       name: 'Demo-CRM (webhook)',
       kind: 'push',

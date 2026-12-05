@@ -108,18 +108,18 @@ function coreRoutes(opts: ServerOptions): Route[] {
     {
       method: 'GET',
       path: '/api/me',
-      handler: ({ subject, platform }) => ({
+      handler: async ({ subject, platform }) => ({
         subject: { id: subject!.id, name: subject!.name, roles: subject!.roles, groups: subject!.groups, attrs: subject!.attrs },
-        user: platform.records.get(subject!, 'user', subject!.id),
+        user: await platform.records.get(subject!, 'user', subject!.id),
       }),
     },
     {
       method: 'GET',
       path: '/api/meta',
-      handler: ({ subject, platform }) => {
+      handler: async ({ subject, platform }) => {
         const tables: Record<string, unknown> = {};
         for (const t of platform.schema.all()) {
-          const access = platform.access.tableAccess(subject!, t.name);
+          const access = await platform.access.tableAccess(subject!, t.name);
           if (!access) continue;
           tables[t.name] = {
             name: t.name,
@@ -167,8 +167,8 @@ function coreRoutes(opts: ServerOptions): Route[] {
     {
       method: 'POST',
       path: '/api/t/:table',
-      handler: ({ subject, platform, params, body, res }) => {
-        const row = platform.records.create(subject!, params.table, body);
+      handler: async ({ subject, platform, params, body, res }) => {
+        const row = await platform.records.create(subject!, params.table, body);
         send(res, 201, row);
       },
     },
@@ -185,8 +185,8 @@ function coreRoutes(opts: ServerOptions): Route[] {
     {
       method: 'DELETE',
       path: '/api/t/:table/:id',
-      handler: ({ subject, platform, params, res }) => {
-        platform.records.delete(subject!, params.table, params.id);
+      handler: async ({ subject, platform, params, res }) => {
+        await platform.records.delete(subject!, params.table, params.id);
         send(res, 204, undefined);
       },
     },
@@ -198,7 +198,7 @@ function coreRoutes(opts: ServerOptions): Route[] {
     {
       method: 'GET',
       path: '/api/access/explain',
-      handler: ({ subject, platform, query }) => {
+      handler: async ({ subject, platform, query }) => {
         const s = subject!;
         const table = query.get('table') ?? '';
         const id = query.get('id') ?? '';
@@ -209,15 +209,15 @@ function coreRoutes(opts: ServerOptions): Route[] {
         const userId = query.get('user');
         if (userId && userId !== s.id) {
           if (!isAdmin(s)) throw new ForbiddenError('Alleen beheerders kunnen de toegang van anderen uitleggen');
-          const t = platform.subjectFor(userId);
+          const t = await platform.subjectFor(userId);
           if (!t) throw new NotFoundError('Onbekende of inactieve gebruiker');
           target = t;
         }
-        const row = platform.records.load(table, id);
-        if (!row || (!isAdmin(s) && !platform.access.canRow(s, table, 'read', row))) throw new NotFoundError();
+        const row = await platform.records.load(table, id);
+        if (!row || (!isAdmin(s) && !(await platform.access.canRow(s, table, 'read', row)))) throw new NotFoundError();
         let hidden: Set<string> | undefined;
         if (!isAdmin(s)) {
-          const readable = platform.access.readableFields(s, table, row);
+          const readable = await platform.access.readableFields(s, table, row);
           hidden = new Set(platform.schema.allFieldNames(table).filter((f) => !readable.has(f)));
         }
         return platform.access.explain(target, table, action, row, { hidden, onlyOwn: !isAdmin(s) });
@@ -246,11 +246,11 @@ function coreRoutes(opts: ServerOptions): Route[] {
     {
       method: 'POST',
       path: '/api/users/:id/token',
-      handler: ({ subject, platform, params }) => {
+      handler: async ({ subject, platform, params }) => {
         if (!isAdmin(subject!)) throw new ForbiddenError('Alleen beheerders kunnen tokens uitgeven');
-        const user = platform.records.load('user', params.id);
+        const user = await platform.records.load('user', params.id);
         if (!user || user.id === 'system') throw new NotFoundError();
-        return { token: platform.issueToken(params.id), note: 'Bewaar dit token: het wordt niet opnieuw getoond.' };
+        return { token: await platform.issueToken(params.id), note: 'Bewaar dit token: het wordt niet opnieuw getoond.' };
       },
     },
   ];
@@ -259,9 +259,8 @@ function coreRoutes(opts: ServerOptions): Route[] {
       method: 'GET',
       path: '/api/dev/users',
       auth: 'none',
-      handler: ({ platform }) =>
-        platform.store
-          .all(`SELECT "id", "name", "kind", "roles" FROM "user" WHERE "kind" <> 'system' AND "active" = 1 ORDER BY "kind" DESC, "name"`)
+      handler: async ({ platform }) =>
+        (await platform.store.all(`SELECT "id", "name", "kind", "roles" FROM "user" WHERE "kind" <> 'system' AND "active" = 1 ORDER BY "kind" DESC, "name"`))
           .map((u) => ({ id: u.id, name: u.name, kind: u.kind, roles: JSON.parse(String(u.roles ?? '[]')) })),
     });
   }
@@ -276,16 +275,16 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
   const requests = platform.metrics.counter('servry_http_requests_total', 'HTTP-verzoeken per methode, route en status', ['method', 'route', 'status']);
   const duration = platform.metrics.histogram('servry_http_request_duration_seconds', 'Duur van HTTP-verzoeken in seconden', ['method', 'route']);
 
-  const authenticate = (req: IncomingMessage): Subject | null => {
+  const authenticate = async (req: IncomingMessage): Promise<Subject | null> => {
     const auth = req.headers.authorization;
     if (auth?.startsWith('Bearer ')) {
-      const s = platform.subjectForToken(auth.slice(7).trim());
+      const s = await platform.subjectForToken(auth.slice(7).trim());
       if (!s) throw new UnauthorizedError('Ongeldig of verlopen token');
       return s;
     }
     const devUser = req.headers['x-servry-user'];
     if (opts.dev && typeof devUser === 'string' && devUser) {
-      const s = platform.subjectFor(devUser);
+      const s = await platform.subjectFor(devUser);
       if (!s) throw new UnauthorizedError('Onbekende of inactieve gebruiker');
       return s;
     }
@@ -382,12 +381,12 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
         if (route.auth === 'none') {
           // Open routes (bijv. een webhook met een eigen token) controleren zelf; een onbekend token is hier geen fout.
           try {
-            subject = authenticate(req);
+            subject = await authenticate(req);
           } catch {
             subject = null;
           }
         } else {
-          subject = authenticate(req);
+          subject = await authenticate(req);
           if (!subject) throw new UnauthorizedError();
         }
         const body = await readBody(req, maxBody);

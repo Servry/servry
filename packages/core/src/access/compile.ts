@@ -29,7 +29,7 @@ export interface CompileEnv {
   /** SQL-filter voor een andere tabel (voor $can). */
   refFilter: (table: string, action: Action, alias: string, params: SqlValue[], depth: number) => string;
   /** Recordcontrole voor een andere tabel (voor $can). */
-  refCan: (table: string, action: Action, id: string, depth: number) => boolean;
+  refCan: (table: string, action: Action, id: string, depth: number) => Promise<boolean>;
 }
 
 export function subjectValue(subject: Subject, path: string): unknown {
@@ -174,18 +174,21 @@ function cmpJs(field: FieldDef, raw: unknown, op0: CmpOp, operand: Operand, subj
   return false;
 }
 
-export function evaluate(c: Cond, row: Row, table: string, env: CompileEnv): boolean {
+/** Evaluates a condition for one record. Asynchronous because `$can` loads the referenced record. */
+export async function evaluate(c: Cond, row: Row, table: string, env: CompileEnv): Promise<boolean> {
   switch (c.kind) {
     case 'true':
       return true;
     case 'false':
       return false;
     case 'and':
-      return c.items.every((i) => evaluate(i, row, table, env));
+      for (const i of c.items) if (!(await evaluate(i, row, table, env))) return false;
+      return true;
     case 'or':
-      return c.items.some((i) => evaluate(i, row, table, env));
+      for (const i of c.items) if (await evaluate(i, row, table, env)) return true;
+      return false;
     case 'not':
-      return !evaluate(c.item, row, table, env);
+      return !(await evaluate(c.item, row, table, env));
     case 'can': {
       if (env.depth >= MAX_DEPTH) return false;
       const id = row[c.field];
@@ -224,7 +227,7 @@ export interface TraceLine {
  * Leesbare uitleg van een voorwaarde voor een record: per onderdeel waar of niet waar, en waarom.
  * Waarden van velden in `hidden` worden afgeschermd, zodat de uitleg zelf geen gegevens lekt.
  */
-export function trace(
+export async function trace(
   c: Cond,
   row: Row,
   table: string,
@@ -232,7 +235,7 @@ export function trace(
   depth = 0,
   out: TraceLine[] = [],
   hidden?: Set<string>,
-): boolean {
+): Promise<boolean> {
   const val = (field: string): string => (hidden?.has(field) ? '•••' : fmt(row[field]));
   switch (c.kind) {
     case 'true':
@@ -245,7 +248,8 @@ export function trace(
     case 'or': {
       const idx = out.length;
       out.push({ depth, text: c.kind === 'and' ? 'alle van:' : 'een van:', result: false });
-      const results = c.items.map((i) => trace(i, row, table, env, depth + 1, out, hidden));
+      const results: boolean[] = [];
+      for (const i of c.items) results.push(await trace(i, row, table, env, depth + 1, out, hidden));
       const result = c.kind === 'and' ? results.every(Boolean) : results.some(Boolean);
       out[idx].result = result;
       return result;
@@ -253,17 +257,17 @@ export function trace(
     case 'not': {
       const idx = out.length;
       out.push({ depth, text: 'niet:', result: false });
-      const result = !trace(c.item, row, table, env, depth + 1, out, hidden);
+      const result = !(await trace(c.item, row, table, env, depth + 1, out, hidden));
       out[idx].result = result;
       return result;
     }
     case 'can': {
-      const result = evaluate(c, row, table, env);
+      const result = await evaluate(c, row, table, env);
       out.push({ depth, text: `${c.field} (${val(c.field)}): je mag het gekoppelde record '${c.action}'`, result });
       return result;
     }
     case 'cmp': {
-      const result = evaluate(c, row, table, env);
+      const result = await evaluate(c, row, table, env);
       const resolved = resolveOperand(c.value, env.subject);
       const right = isUserRef(c.value) ? `$user.${c.value.$user} (${fmt(resolved)})` : fmt(resolved);
       const text =

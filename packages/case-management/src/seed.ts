@@ -4,7 +4,7 @@
 import type { Platform } from '@servry/core';
 import { SYSTEM_SUBJECT } from '@servry/core';
 
-export function seed(p: Platform): void {
+export async function seed(p: Platform): Promise<void> {
   const S = SYSTEM_SUBJECT;
   const r = p.records;
   const now = p.now().getTime();
@@ -12,21 +12,21 @@ export function seed(p: Platform): void {
   const H = 60;
   const D = 24 * H;
 
-  r.create(S, 'user', { id: 'u-linda', name: 'Linda Smit', email: 'linda@bouwgroep-noord.test', kind: 'customer' });
-  r.create(S, 'user', { id: 'u-pieter', name: 'Pieter Visser', email: 'pieter@bouwgroep-noord.test', kind: 'customer' });
-  r.create(S, 'user', { id: 'u-eva', name: 'Eva Mulder', email: 'eva@zorggroep-oost.test', kind: 'customer' });
+  await r.create(S, 'user', { id: 'u-linda', name: 'Linda Smit', email: 'linda@bouwgroep-noord.test', kind: 'customer' });
+  await r.create(S, 'user', { id: 'u-pieter', name: 'Pieter Visser', email: 'pieter@bouwgroep-noord.test', kind: 'customer' });
+  await r.create(S, 'user', { id: 'u-eva', name: 'Eva Mulder', email: 'eva@zorggroep-oost.test', kind: 'customer' });
 
-  r.create(S, 'account', { id: 'a-bouw', name: 'Bouwgroep Noord', industry: 'Bouw', website: 'https://bouwgroep-noord.test' });
-  r.create(S, 'account', { id: 'a-bouw-zwolle', name: 'Bouwgroep Noord – Zwolle', parent: 'a-bouw', industry: 'Bouw' });
-  r.create(S, 'account', { id: 'a-zorg', name: 'Zorggroep Oost', industry: 'Zorg', notes: 'Bedrijfskritisch: roostersysteem' });
-  r.create(S, 'account', { id: 'a-gemeente', name: 'Gemeente Lindewaard', industry: 'Overheid' });
+  await r.create(S, 'account', { id: 'a-bouw', name: 'Bouwgroep Noord', industry: 'Bouw', website: 'https://bouwgroep-noord.test' });
+  await r.create(S, 'account', { id: 'a-bouw-zwolle', name: 'Bouwgroep Noord – Zwolle', parent: 'a-bouw', industry: 'Bouw' });
+  await r.create(S, 'account', { id: 'a-zorg', name: 'Zorggroep Oost', industry: 'Zorg', notes: 'Bedrijfskritisch: roostersysteem' });
+  await r.create(S, 'account', { id: 'a-gemeente', name: 'Gemeente Lindewaard', industry: 'Overheid' });
 
-  r.create(S, 'contact', { id: 'c-linda', name: 'Linda Smit', email: 'linda@bouwgroep-noord.test', account: 'a-bouw', user: 'u-linda', is_account_admin: true });
-  r.create(S, 'contact', { id: 'c-pieter', name: 'Pieter Visser', email: 'pieter@bouwgroep-noord.test', account: 'a-bouw-zwolle', user: 'u-pieter' });
-  r.create(S, 'contact', { id: 'c-eva', name: 'Eva Mulder', email: 'eva@zorggroep-oost.test', account: 'a-zorg', user: 'u-eva' });
-  r.create(S, 'contact', { id: 'c-mark', name: 'Mark de Boer', email: 'mark@lindewaard.test', account: 'a-gemeente' });
+  await r.create(S, 'contact', { id: 'c-linda', name: 'Linda Smit', email: 'linda@bouwgroep-noord.test', account: 'a-bouw', user: 'u-linda', is_account_admin: true });
+  await r.create(S, 'contact', { id: 'c-pieter', name: 'Pieter Visser', email: 'pieter@bouwgroep-noord.test', account: 'a-bouw-zwolle', user: 'u-pieter' });
+  await r.create(S, 'contact', { id: 'c-eva', name: 'Eva Mulder', email: 'eva@zorggroep-oost.test', account: 'a-zorg', user: 'u-eva' });
+  await r.create(S, 'contact', { id: 'c-mark', name: 'Mark de Boer', email: 'mark@lindewaard.test', account: 'a-gemeente' });
 
-  r.create(S, 'contract', {
+  await r.create(S, 'contract', {
     id: 'k-bouw',
     name: 'Supportcontract Bouwgroep Noord',
     account: 'a-bouw',
@@ -35,7 +35,7 @@ export function seed(p: Platform): void {
     end_date: '2027-12-31',
     covers_child_accounts: true,
   });
-  r.create(S, 'contract', {
+  await r.create(S, 'contract', {
     id: 'k-zorg',
     name: 'Zorggroep Oost 24x7',
     account: 'a-zorg',
@@ -167,7 +167,7 @@ export function seed(p: Platform): void {
       created_by: 'u-eva',
     },
   ];
-  for (const c of cases) r.create(S, 'case', { ...c, updated_at: c.created_at, updated_by: c.created_by });
+  for (const c of cases) await r.create(S, 'case', { ...c, updated_at: c.created_at, updated_by: c.created_by });
 
   const notes = [
     { case: 'case-1', kind: 'comment', body: 'We kijken ernaar. Welke browser gebruik je?', created_by: 'u-fatima', created_at: ago(2.5 * H) },
@@ -176,5 +176,5 @@ export function seed(p: Platform): void {
     { case: 'case-4', kind: 'comment', body: 'Dat kan. Wil je laten weten welke afdelingen het betreft?', created_by: 'u-joris', created_at: ago(1 * D) },
     { case: 'case-3', kind: 'work_note', body: 'Leverancier roostersysteem gebeld; zij onderzoeken hun kant.', created_by: 'u-joris', created_at: ago(30) },
   ];
-  for (const n of notes) r.create(S, 'case_note', { ...n, updated_at: n.created_at, updated_by: n.created_by });
+  for (const n of notes) await r.create(S, 'case_note', { ...n, updated_at: n.created_at, updated_by: n.created_by });
 }

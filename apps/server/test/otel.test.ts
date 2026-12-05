@@ -74,8 +74,8 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
     serviceVersion: '9.9.9',
     write: () => undefined,
   });
-  const p = createPlatform({ events: { enabled: true, source: 'urn:servry:test' } });
-  p.seed();
+  const p = await createPlatform({ events: { enabled: true, source: 'urn:servry:test' } });
+  await p.seed();
   telemetry.attachMetrics(p.metrics);
   const base = await listen(t, createServer(p, { dev: true }));
 
@@ -108,7 +108,7 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
   assert.deepEqual(resource.find((a: any) => a.key === 'service.version').value, { stringValue: '9.9.9' });
 
   // 2. Het CloudEvent draagt de tracingextensie met de context van die span.
-  const payloads = p.store.all(`SELECT "payload" FROM "_outbox" ORDER BY "seq"`).map((r) => JSON.parse(String(r.payload)) as CloudEvent);
+  const payloads = (await p.store.all(`SELECT "payload" FROM "_outbox" ORDER BY "seq"`)).map((r) => JSON.parse(String(r.payload)) as CloudEvent);
   const created = payloads.find((e) => e.type === 'io.servry.case.created')!;
   assert.equal(created.traceparent, `00-${TID}-${server.spanId}-01`);
 
@@ -138,7 +138,7 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
   assert.deepEqual(attr(clients[0], 'http.response.status_code'), { intValue: '200' });
 
   // Eigen metrics op /metrics.
-  assert.match(p.metrics.render(), /servry_otel_exported_total\{signal="traces"\} [1-9]/);
+  assert.match((await p.metrics.render()), /servry_otel_exported_total\{signal="traces"\} [1-9]/);
   await telemetry.shutdown();
 });
 
@@ -154,8 +154,8 @@ test('OTLP/protobuf met gzip: traces, logs en metrics zijn correct te decoderen'
     },
     write: () => undefined,
   });
-  const p = createPlatform();
-  p.seed();
+  const p = await createPlatform();
+  await p.seed();
   telemetry.attachMetrics(p.metrics);
   const base = await listen(t, createServer(p, { dev: true }));
   const res = await fetch(`${base}/api/t/case`, { headers: { 'x-servry-user': 'u-fatima', traceparent: `00-${TID}-${SID}-01` } });
