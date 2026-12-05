@@ -21,8 +21,10 @@ Servry, or validating against its CRD, raises no licence issue.
 
 - A Kubernetes cluster with the ODA Canvas installed, including the `components.oda.tmforum.org` CRD with version
   `v1`. Check with `kubectl get crd components.oda.tmforum.org -o jsonpath='{.spec.versions[*].name}'`.
-- The usual Servry prerequisites from the chart: a database secret when you do not use SQLite, and an OIDC provider or
-  the development login for a test installation.
+- The usual Servry prerequisites from the chart: a database secret when you do not use SQLite, and an administrator
+  with a Servry API token, created with the `create-admin` command (see
+  [Kubernetes in cloud-native integrations](08-cloud-native-integrations.md#kubernetes)). Sign-in through OIDC is
+  still planned. The development login is for a local demo only; never enable it on a shared Canvas.
 
 ## Install
 
