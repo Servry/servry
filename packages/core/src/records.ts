@@ -172,7 +172,7 @@ export class RecordService {
     const whereSql = where.join(' AND ');
     const total = Number((await this.p.store.get(`SELECT COUNT(*) AS n FROM ${q(table)} t0 WHERE ${whereSql}`, params))!.n);
     const raw = await this.p.store.all(
-      `SELECT t0.* FROM ${q(table)} t0 WHERE ${whereSql} ORDER BY t0.${q(sort)} ${order}, t0."id" ${order} LIMIT ? OFFSET ?`,
+      `SELECT t0.* FROM ${q(table)} t0 WHERE ${whereSql} ORDER BY ${this.p.store.dialect.orderBy(`t0.${q(sort)}`, order)}, t0."id" ${order} LIMIT ? OFFSET ?`,
       [...params, limit, offset],
     );
     const cache: NameCache = new Map();

@@ -2,14 +2,20 @@
 // Stelt het platform samen uit de modules. Een installatie kiest zelf welke modules ze aanzet.
 
 import { Platform, coreModule } from '@servry/core';
-import type { EventsOptions, ServryModule } from '@servry/core';
+import type { DbOptions, EventsOptions, ServryModule } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
 import { crmConnectorsModule } from '@servry/crm-connectors';
 
 export const DEFAULT_MODULES: ServryModule[] = [coreModule, caseManagementModule, crmConnectorsModule];
 
 export function createPlatform(
-  opts: { db?: string; clock?: () => Date; modules?: ServryModule[]; events?: EventsOptions } = {},
+  opts: { db?: string; dbOptions?: DbOptions; clock?: () => Date; modules?: ServryModule[]; events?: EventsOptions } = {},
 ): Promise<Platform> {
-  return Platform.create({ db: opts.db ?? ':memory:', clock: opts.clock, modules: opts.modules ?? DEFAULT_MODULES, events: opts.events });
+  return Platform.create({
+    db: opts.db ?? ':memory:',
+    dbOptions: opts.dbOptions,
+    clock: opts.clock,
+    modules: opts.modules ?? DEFAULT_MODULES,
+    events: opts.events,
+  });
 }

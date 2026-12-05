@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ServryModule, Cond, Row, SqlValue, Subject } from '../src/index.ts';
 import { Platform, SYSTEM_SUBJECT, coreModule, evaluate, parseCondition, toSql } from '../src/index.ts';
+import { testDb } from './helpers/db.ts';
 
 const testModule: ServryModule = {
   name: 'test',
@@ -97,7 +98,7 @@ const FIELDS = Object.keys(DOMAIN);
 const OPS = ['$eq', '$ne', '$in', '$nin', '$gt', '$gte', '$lt', '$lte', '$null'];
 
 async function setup() {
-  const p = await Platform.create({ modules: [coreModule, testModule] });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, testModule] });
   const r = p.records;
   await r.create(SYSTEM_SUBJECT, 'user', { id: 'u1', name: 'Een' });
   await r.create(SYSTEM_SUBJECT, 'user', { id: 'u2', name: 'Twee' });
@@ -256,8 +257,8 @@ test('Uitleg schermt waarden af van velden die de vrager niet mag zien', async (
 });
 
 test('Beleid wordt bij het laden gevalideerd', async () => {
-  const bad = (policy: object) => () =>
-    Platform.create({ modules: [coreModule, { ...testModule, name: 'bad', tables: [], policies: [policy as any] }, { ...testModule, policies: [] }] });
+  const bad = (policy: object) => async () =>
+    Platform.create({ ...(await testDb()), modules: [coreModule, { ...testModule, name: 'bad', tables: [], policies: [policy as any] }, { ...testModule, policies: [] }] });
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { nope: 1 } }), /Onbekend veld 'nope'/);
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { level: { $regex: 'a' } } }), /Onbekende operator/);
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { title: { $can: 'read' } } }), /alleen op referentievelden/);

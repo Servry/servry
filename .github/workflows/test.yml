@@ -21,6 +21,67 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # The same test suite against PostgreSQL and MySQL (T04). A database family counts as supported only when
+  # every test passes. The service containers are throwaway; their password is a fixed test value, not a secret.
+  # Without TLS here: the official PostgreSQL image has none, and the driver allows that only on loopback.
+  # TLS with certificate checks is covered locally by scripts/test-db/.
+  test-postgres:
+    name: test-postgres (${{ matrix.postgres }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['14', '17']
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: servry
+          POSTGRES_PASSWORD: servry-ci-only
+          POSTGRES_DB: servry
+          POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U servry" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run test:postgres
+        env:
+          SERVRY_TEST_POSTGRES_URL: postgres://servry@localhost:5432/servry?sslmode=disable
+          PGPASSWORD: servry-ci-only
+
+  test-mysql:
+    name: test-mysql (${{ matrix.mysql }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mysql: ['8.0', '8.4']
+    services:
+      mysql:
+        image: mysql:${{ matrix.mysql }}
+        env:
+          MYSQL_ROOT_PASSWORD: servry-ci-only
+          MYSQL_DATABASE: servry
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pservry-ci-only" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      # The MySQL image creates its own certificates, so the connection is encrypted (without identity check).
+      - run: npm run test:mysql
+        env:
+          SERVRY_TEST_MYSQL_URL: mysql://root@127.0.0.1:3306/servry?ssl-mode=required
+          MYSQL_PWD: servry-ci-only
+
   helm:
     runs-on: ubuntu-latest
     steps:

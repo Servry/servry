@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { createOpsServer, createServer } from '@servry/core';
 import { OPEN_STATUSES } from '@servry/case-management';
 import { createPlatform } from '../src/app.ts';
+import { testDb, testDbEnv } from '../../../packages/core/test/helpers/db.ts';
 
 const clock = () => new Date('2026-11-30T10:00:00Z');
 
@@ -28,7 +29,7 @@ function sample(text: string, series: string): number | null {
 }
 
 test('Beheerpoort: healthz, readyz (ook tijdens afsluiten) en metrics per route', async (t) => {
-  const p = await createPlatform({ clock });
+  const p = await createPlatform({ ...(await testDb()), clock });
   await p.seed();
   let ready = true;
   const api = await listen(t, createServer(p, { dev: true }));
@@ -67,7 +68,7 @@ test('Beheerpoort: healthz, readyz (ook tijdens afsluiten) en metrics per route'
 });
 
 test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont', async () => {
-  const p = await createPlatform({ clock });
+  const p = await createPlatform({ ...(await testDb()), clock });
   await p.seed();
   const text = (await p.metrics.render());
   const anne = (await p.subjectFor('u-anne'))!;
@@ -89,23 +90,23 @@ test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont
 test('Beheeropdracht maakt de eerste beheerder aan met een API-token', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'servry-cli-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const db = join(dir, 'servry.db');
+  const target = await testDbEnv(dir);
   const cli = resolve(dirname(fileURLToPath(import.meta.url)), '../src/cli.ts');
   const out = execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Eerste Beheerder', '--email', 'Beheer@Voorbeeld.test'], {
-    env: { ...process.env, SERVRY_DB: db },
+    env: { ...process.env, ...target.env },
     encoding: 'utf8',
   });
   const token = /API-token[^:]*: (servry_\S+)/.exec(out)?.[1];
   assert.ok(token, 'het token staat in de uitvoer');
 
-  const p = await createPlatform({ db });
+  const p = await createPlatform({ db: target.db, dbOptions: target.dbOptions });
   const s = await p.subjectForToken(token!);
   assert.ok(s?.roles.includes('admin'));
   assert.equal(s?.attrs.email, 'beheer@voorbeeld.test');
   await p.close();
 
   assert.throws(
-    () => execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Nog een', '--email', 'beheer@voorbeeld.test'], { env: { ...process.env, SERVRY_DB: db }, stdio: 'pipe' }),
+    () => execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Nog een', '--email', 'beheer@voorbeeld.test'], { env: { ...process.env, ...target.env }, stdio: 'pipe' }),
     /Er bestaat al een gebruiker/,
   );
 });

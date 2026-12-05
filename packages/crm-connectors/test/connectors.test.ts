@@ -7,9 +7,10 @@ import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
 import { CrmSync, crmConnectorsModule, fetchBatch } from '../src/index.ts';
+import { testDb } from '../../core/test/helpers/db.ts';
 
 async function setup() {
-  const p = await Platform.create({ modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
   await p.seed();
   return p;
 }
