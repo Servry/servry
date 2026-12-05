@@ -9,7 +9,7 @@ import { crmConnectorsModule } from '@servry/crm-connectors';
 export const DEFAULT_MODULES: ServryModule[] = [coreModule, caseManagementModule, crmConnectorsModule];
 
 export function createPlatform(
-  opts: { db?: string; dbOptions?: DbOptions; clock?: () => Date; modules?: ServryModule[]; events?: EventsOptions } = {},
+  opts: { db?: string; dbOptions?: DbOptions; clock?: () => Date; modules?: ServryModule[]; events?: EventsOptions; version?: string } = {},
 ): Promise<Platform> {
   return Platform.create({
     db: opts.db ?? ':memory:',
@@ -17,5 +17,6 @@ export function createPlatform(
     clock: opts.clock,
     modules: opts.modules ?? DEFAULT_MODULES,
     events: opts.events,
+    version: opts.version,
   });
 }
