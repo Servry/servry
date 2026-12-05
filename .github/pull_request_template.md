@@ -9,6 +9,7 @@
 - [ ] `npm test` is groen
 - [ ] `npm run regels` is groen
 - [ ] Nieuwe code heeft eigen tests
+- [ ] Change file in `changes/` (see `changes/README.md`), or the `no-changelog` label for a change nobody running Servry would notice
 - [ ] Integratietests gedraaid (welke database en versie?):
 
 ## Controle op de afspraken uit AGENTS.md

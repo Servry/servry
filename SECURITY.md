@@ -4,7 +4,13 @@ Servry decides who may see and change service records, so we treat security repo
 
 ## Supported versions
 
-Servry has not published a release yet. Until the first release, only the latest commit on `main` receives security fixes. After that, the [release policy](docs/06-risicos-en-beslissingen.md) applies: security fixes go to the latest release, to the previous minor release for three months after its successor ships, and to the previous major release for six months. See [T28](taken/T28-release-pipeline.md).
+Security fixes go to the latest release, to the previous minor release for three months after its successor
+ships, and to the previous major release for six months after the next major ships. Pre-releases (such as
+`1.0.0-alpha.1`) and `edge` images receive no fixes; upgrade to the next one. Until the first stable release,
+fixes land on `main` and in the next pre-release. The full policy is in [docs/releasing.md](docs/releasing.md#support-policy).
+
+To check that an image, chart or source archive is the one Servry published, verify its signature as described in
+[docs/releasing.md](docs/releasing.md#verify-a-release).
 
 ## Report a vulnerability privately
 
@@ -27,7 +33,7 @@ Do not include real personal data, customer data or secrets. If evidence contain
 - We aim to acknowledge a report within five working days.
 - We investigate, keep you informed in the advisory, and agree on a disclosure date with you. Our default is to publish within 90 days of the report, or earlier once a fix is released.
 - We credit reporters in the published advisory unless you prefer to stay anonymous.
-- Fixes are developed in a private fork of the advisory and released as a patch release.
+- Fixes are developed in a private fork of the advisory and published as a patch release of every supported version, together with a GitHub Security Advisory.
 
 ## Scope
 
