@@ -121,7 +121,7 @@ flowchart LR
 
 ## Database: simple or with a connector
 
-Servry offers two ways to set up the database. Both are complete and free to use.
+This is the target design: Servry will offer two ways to set up the database, both free to use. **Current status:** the PostgreSQL and MySQL drivers work since T04 (configure them with `SERVRY_DB_URL`); `servry setup` ([T06](../tasks/T06-servry-setup.md)) and the packaged Compose and Helm variants ([T07](../tasks/T07-compose-and-helm-variants.md)) are still open.
 
 | | **Simple** | **With a connector** |
 |---|---|---|
@@ -190,7 +190,7 @@ The connectors go per **family** (the same protocol and SQL dialect), not per pr
 
 ## Open points
 
-- **Database drivers.** Node has no built-in client for PostgreSQL or MySQL. Choose between an own implementation of the protocols (no npm packages) or one proven driver per connector (`pg` and `mysql2`, both MIT) in a separate package; the core then stays free of dependencies.
+- **Database drivers.** Settled: Node has no built-in client for PostgreSQL or MySQL, so Servry implements both protocols itself, without npm packages (AGENTS.md requirement 1; done in T02, T03 and T04).
 - **API version.** Choose per API between version 4 (widely used) and version 5 (newest). Proposal: version 5 where it exists; check per API at the first milestone. Chosen so far: TMF621 v5 (OpenAPI v5.0.1, T08); TMF632 v5 (v5.0.0), TMF629 v5 (v5.0.1) and TMF651 v4 (v4.0.0, the release TM Forum marks as stable; v5 is not yet stable) in T09.
 - **Conformance tests.** Find out whether the TM Forum Conformance Test Kits can be used without membership. If not: own contract tests based on the OpenAPI specifications.
 - **ODA Canvas.** Settled in T11: the Canvas reference implementation is Apache-2.0. Servry copies nothing from it; the Helm chart's `Component` manifest is written from the v1 component specification. See [Installing Servry on the ODA Canvas](oda-canvas.md).

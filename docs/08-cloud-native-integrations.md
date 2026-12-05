@@ -289,8 +289,8 @@ helm install servry deploy/helm/servry -n servry --create-namespace --set image.
 kubectl -n servry exec deploy/servry -- node apps/server/src/cli.ts create-admin --name "Administrator" --email admin@example.org
 ```
 
-- **One replica** as long as Servry runs on SQLite (strategy `Recreate`; the chart refuses more). More replicas come with PostgreSQL through CloudNativePG.
-- **PostgreSQL and MySQL** work as databases since T04 (`SERVRY_DB_URL`, password from `SERVRY_DB_PASSWORD_FILE`); tested in CI with PostgreSQL 14 and 17 and MySQL 8.0 and 8.4 (MySQL 8.0.17 or newer is required). The chart does not offer them yet (T07), and more than one replica waits for T05.
+- **One replica.** The chart enforces one Servry replica (strategy `Recreate`), whatever the database. Running more replicas, with PostgreSQL or MySQL, is planned (T05).
+- **PostgreSQL and MySQL** work as databases since T04 (`SERVRY_DB_URL`, password from `SERVRY_DB_PASSWORD_FILE`); tested in CI with PostgreSQL 14 and 17 and MySQL 8.0 and 8.4 (MySQL 8.0.17 or newer is required). They work with a single instance; the chart does not offer them yet (T07).
 - **Security:** no root, read-only file system, all Linux capabilities dropped, seccomp `RuntimeDefault`, no service account token in the pod.
 - **Management port** 9464 (`/healthz`, `/readyz`, `/metrics`) is in the Service, but not in the Ingress.
 - **Tested:** `helm lint` and `helm template` with all options, including those for OpenTelemetry and logs, and the output is valid YAML. Not yet run on a real cluster (kind or minikube); that is a next step.
