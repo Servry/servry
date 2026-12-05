@@ -4,7 +4,7 @@
 // Every API here is a translation of Servry records; all access goes through RecordService with the signed-in user.
 
 import { STATUS_CODES } from 'node:http';
-import type { Route, RouteContext, Subject } from '@servry/core';
+import type { Route, RouteContext, Row, Subject } from '@servry/core';
 import { ServryError, UnauthorizedError, ValidationError, sendJson } from '@servry/core';
 
 export const TMF_ROOT = '/tmf-api';
@@ -175,4 +175,84 @@ export function requireMergePatch(ctx: RouteContext): void {
   if (type && type !== 'application/merge-patch+json' && type !== 'application/json') {
     throw new ServryError(415, 'Use application/merge-patch+json (JSON Merge Patch)');
   }
+}
+
+/** Whether a presented row has a readable, non-empty value for a field. */
+export const has = (row: Row, field: string): boolean => field in row && row[field] !== null && row[field] !== undefined;
+
+/** Display names of referenced records, as RecordService resolved them for this user (null when not visible). */
+export const refName = (row: Row, field: string): string | null =>
+  ((row._refs ?? {}) as Record<string, string | null>)[field] ?? null;
+
+/** A string attribute of a request body, or null; anything else is a 400. */
+export function stringIn(v: unknown, name: string): string | null {
+  if (v === null) return null;
+  if (typeof v !== 'string') throw new ValidationError(`'${name}' must be a string`);
+  return v;
+}
+
+/** Attributes the server sets; a client may send them back (for example in a merge patch), they are ignored. */
+export const READ_ONLY_COMMON = ['id', 'href', '@type', '@baseType', '@schemaLocation'];
+
+/** One TMF resource on one Servry table, served with the shared list, read, create and update behaviour. */
+export interface ResourceDef {
+  /** Collection path, for example '/tmf-api/partyManagement/v5/organization'. */
+  path: string;
+  table: string;
+  filters: Record<string, FilterSpec>;
+  sortable: Record<string, string>;
+  /** Translates a row as RecordService presented it (hidden fields already removed). */
+  toResource: (ctx: TmfContext, row: Row, fields: Set<string> | null) => Promise<Record<string, unknown>>;
+  /** Translates a create or merge-patch body to Servry fields. Leave out for a read-only resource. */
+  fromInput?: (body: Record<string, unknown>, mode: 'create' | 'update') => Record<string, unknown>;
+}
+
+/** Reads a record by id as the user sees it; unknown and invisible records are both 404. */
+async function readRow(ctx: TmfContext, table: string, id: string): Promise<Row> {
+  return ctx.platform.records.get(ctx.subject, table, id);
+}
+
+/** GET list and GET one, plus POST and PATCH when the resource can be written. All through RecordService. */
+export function resourceRoutes(def: ResourceDef): Route[] {
+  const routes: Route[] = [
+    tmfRoute('GET', def.path, async (ctx) => {
+      const { platform: p, subject: s, query } = ctx;
+      const fields = parseFields(query);
+      const { offset, limit } = parsePaging(query);
+      const result = await p.records.list(s, def.table, {
+        filter: parseFilters(query, def.filters),
+        ...parseSort(query, def.sortable),
+        offset,
+        limit,
+      });
+      const items: Record<string, unknown>[] = [];
+      for (const row of result.rows) items.push(selectFields(await def.toResource(ctx, row, fields), fields));
+      sendList(ctx, items, result.total);
+    }),
+    tmfRoute('GET', `${def.path}/:id`, async (ctx) => {
+      const fields = parseFields(ctx.query);
+      return selectFields(await def.toResource(ctx, await readRow(ctx, def.table, ctx.params.id), fields), fields);
+    }),
+  ];
+  const fromInput = def.fromInput;
+  if (fromInput) {
+    // After a write the record may fall outside what the user may read; then only the id is returned.
+    const answer = async (ctx: TmfContext, row: Row) =>
+      Object.keys(row).length > 1 ? def.toResource(ctx, row, null) : { id: String(row.id), href: `${def.path}/${encodeURIComponent(String(row.id))}` };
+    routes.push(
+      tmfRoute('POST', def.path, async (ctx) => {
+        const row = await ctx.platform.records.create(ctx.subject, def.table, fromInput(bodyObject(ctx.body), 'create'));
+        const resource = await answer(ctx, row);
+        sendJson(ctx.res, 201, resource, typeof resource.href === 'string' ? { location: resource.href } : {});
+      }),
+      tmfRoute('PATCH', `${def.path}/:id`, async (ctx) => {
+        requireMergePatch(ctx);
+        const data = fromInput(bodyObject(ctx.body), 'update');
+        const current = await readRow(ctx, def.table, ctx.params.id);
+        const row = Object.keys(data).length ? await ctx.platform.records.update(ctx.subject, def.table, String(current.id), data) : current;
+        return answer(ctx, row);
+      }),
+    );
+  }
+  return routes;
 }

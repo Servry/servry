@@ -9,6 +9,7 @@ import { ForbiddenError, NotFoundError, ValidationError, sendJson } from '@servr
 import {
   apiBase,
   bodyObject,
+  has,
   parseFields,
   parseFilters,
   parsePaging,
@@ -21,6 +22,7 @@ import {
   type FilterSpec,
   type TmfContext,
 } from './base.ts';
+import { partyRef } from './party.ts';
 
 export const TMF621_VERSION = 5;
 export const TMF621_BASE = apiBase('troubleTicket', TMF621_VERSION);
@@ -91,15 +93,11 @@ const SORTABLE: Record<string, string> = {
   status: 'status',
 };
 
-const has = (row: Row, field: string): boolean => field in row && row[field] !== null && row[field] !== undefined;
 
-function party(row: Row, field: string, role: string, referredType: string): Record<string, unknown> {
+function party(row: Row, field: string, role: string, referredType: 'Organization' | 'Individual'): Record<string, unknown> {
   const refs = (row._refs ?? {}) as Record<string, string | null>;
-  const ref: Record<string, unknown> = { id: String(row[field]) };
-  if (refs[field]) ref.name = refs[field];
-  ref['@type'] = 'PartyRef';
-  ref['@referredType'] = referredType;
-  return { role, partyOrPartyRole: ref, '@type': 'RelatedPartyRefOrPartyRoleRef' };
+  // The href points to the TMF632 organization or individual (see party.ts).
+  return { role, partyOrPartyRole: partyRef(referredType, row[field], refs[field] ?? null), '@type': 'RelatedPartyRefOrPartyRoleRef' };
 }
 
 const NOTE_PAGE = 200;
@@ -113,7 +111,7 @@ async function notesOf(p: Platform, s: Subject, caseId: string): Promise<Record<
     for (;;) {
       const page = await p.records.list(s, 'case_note', {
         filter: { case: caseId },
-        sort: 'created_at',
+        // No explicit sort: RecordService sorts on created_at when the user may read it, otherwise on id.
         order: 'asc',
         limit: NOTE_PAGE,
         offset: rows.length,
