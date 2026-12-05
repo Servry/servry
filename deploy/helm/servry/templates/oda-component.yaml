@@ -1,0 +1,89 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
+{{- /*
+ODA Component (TM Forum Open Digital Architecture), written against the v1 component specification of the
+ODA Canvas CRD (components.oda.tmforum.org). Only rendered when oda.enabled is set and the cluster has the CRD;
+with `helm template`, pass --api-versions oda.tmforum.org/v1/Component. See docs/oda-canvas.md.
+*/ -}}
+{{- if and .Values.oda.enabled (.Capabilities.APIVersions.Has "oda.tmforum.org/v1/Component") }}
+{{- $name := include "servry.fullname" . }}
+apiVersion: oda.tmforum.org/v1
+kind: Component
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    oda.tmforum.org/componentName: {{ $name }}
+spec:
+  componentMetadata:
+    id: {{ .Values.oda.id | quote }}
+    name: servry
+    version: {{ .Chart.AppVersion | quote }}
+    description: >-
+      Servry: open-source service management. Cases as TMF621 Trouble Tickets, accounts and contacts as
+      TMF632 parties, TMF629 customers and TMF651 agreements, under the same access-control model as the REST API.
+    {{- with .Values.oda.functionalBlock }}
+    functionalBlock: {{ . | quote }}
+    {{- end }}
+    {{- with .Values.oda.status }}
+    status: {{ . | quote }}
+    {{- end }}
+    maintainers:
+      - name: Servry contributors
+        url: https://github.com/Servry/servry
+    owners:
+      - name: Servry contributors
+        url: https://github.com/Servry/servry
+  coreFunction:
+    exposedAPIs:
+      {{- range .Values.oda.exposedAPIs }}
+      - name: {{ .name }}
+        id: {{ .id }}
+        specification:
+          - url: {{ .specification | quote }}
+            version: {{ .version | quote }}
+        apiType: openapi
+        apiSDO: TMForum
+        implementation: {{ $name }}
+        path: {{ .path }}
+        port: {{ $.Values.service.port }}
+      {{- end }}
+    dependentAPIs: []
+  eventNotification:
+    publishedEvents:
+      {{- range .Values.oda.publishedEvents }}
+      - name: {{ .name }}
+        {{- with .description }}
+        description: {{ . | quote }}
+        {{- end }}
+        specification:
+          - url: {{ .specification | quote }}
+            version: {{ .version | quote }}
+            apiType: openapi
+            implementation: {{ $name }}
+            hub: {{ .hub }}
+            port: {{ $.Values.service.port }}
+      {{- end }}
+    subscribedEvents: []
+  managementFunction:
+    exposedAPIs:
+      # Prometheus metrics on the ops port (also scraped through the ServiceMonitor when that is enabled).
+      - name: metrics
+        specification:
+          - url: https://prometheus.io/docs/instrumenting/exposition_formats/
+            version: "0.0.4"
+        apiType: prometheus
+        implementation: {{ $name }}
+        path: /metrics
+        port: {{ .Values.service.opsPort }}
+    dependentAPIs: []
+  securityFunction:
+    {{- with .Values.oda.canvasSystemRole }}
+    canvasSystemRole: {{ . | quote }}
+    {{- end }}
+    # Servry's own roles, for the identity service of the Canvas; access rules are in docs/07-rechtenmodel.md.
+    componentRole:
+      {{- range .Values.oda.componentRoles }}
+      - name: {{ .name }}
+        description: {{ .description | quote }}
+      {{- end }}
+{{- end }}

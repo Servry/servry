@@ -1,6 +1,6 @@
 # T11 — ODA-componentmanifest in de Helm-chart
 
-status: bezig
+status: review
 door: Claude
 oplevering: Servry 1.0 · mijlpaal TM Forum-rand
 afhankelijk van: T08

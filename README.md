@@ -49,6 +49,7 @@ Dit zijn de verbeteringen die in het plan zijn verwerkt, bovenop "ServiceNow nab
 | [07 – Rechtenmodel](docs/07-rechtenmodel.md) | Regels als data, hoe een beslissing tot stand komt, uitleg-API, vergelijking met ServiceNow |
 | [08 – Cloud native koppelingen](docs/08-cloud-native-koppelingen.md) | Kaart behoefte → CNCF-project → Servry, gebeurtenissen (CloudEvents, Strimzi, Knative), metrics, OpenTelemetry, Kubernetes |
 | [09 – Doelarchitectuur en opleveringen](docs/09-doelarchitectuur-en-opleveringen.md) | Volledige doelarchitectuur, TM Forum aan de rand, de versies 1.0 (servicedesk), 2.0 (assurance en automatisering) en 3.0 (ITSM), kaart TM Forum ↔ Servry |
+| [Installing on the ODA Canvas](docs/oda-canvas.md) | Servry as an ODA Component: the chart's `Component` resource, values and licence |
 
 ## Meebouwen
 
