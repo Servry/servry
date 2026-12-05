@@ -1,6 +1,6 @@
 {
   "name": "@servry/tmf-api",
-  "version": "0.1.0",
+  "version": "1.0.0-alpha.1",
   "description": "TM Forum Open APIs for Servry: a translation layer over Servry records under the same access-control model.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@servry/core": "0.1.0",
-    "@servry/case-management": "0.1.0"
+    "@servry/core": "1.0.0-alpha.1",
+    "@servry/case-management": "1.0.0-alpha.1"
   }
 }

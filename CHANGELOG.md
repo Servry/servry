@@ -10,6 +10,57 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.1] - 2026-12-05
+
+### Added
+
+- PostgreSQL client, written in the project: SCRAM-SHA-256 authentication, TLS with certificate checks and
+  bound parameters. ([#1](https://github.com/Servry/servry/pull/1))
+- MySQL client, written in the project: `caching_sha2_password` authentication, TLS with certificate checks and
+  bound parameters. ([#2](https://github.com/Servry/servry/pull/2))
+- PostgreSQL (14 and later) and MySQL (8.0.17 and later) as databases, next to SQLite. Choose the database with
+  `SERVRY_DB_URL`; the password comes from `SERVRY_DB_PASSWORD` or `SERVRY_DB_PASSWORD_FILE`. The whole test suite
+  runs against each of them. ([#22](https://github.com/Servry/servry/pull/22))
+- Release pipeline: one SemVer version for all packages, `CHANGELOG.md` built from change files, a container
+  image for `linux/amd64` and `linux/arm64` at `ghcr.io/servry/servry` and a Helm chart at
+  `oci://ghcr.io/servry/charts/servry`, both signed with cosign and shipped with an SBOM and provenance. See
+  `docs/releasing.md` for how to verify them. ([#26](https://github.com/Servry/servry/pull/26))
+- TMF621 Trouble Ticket v5 at `/tmf-api/troubleTicket/v5/troubleTicket`: create, search, follow and update cases
+  through the TM Forum Open API, with the same tokens and permissions as the REST API. ([#27](https://github.com/Servry/servry/pull/27))
+- Numbered migrations with a registry: Servry records which migrations ran, refuses to start on a database that is
+  newer than the code or whose migrations changed, and `node apps/server/src/main.ts migrate-status` shows the state.
+  Every release passes an upgrade test from the previous release. See `docs/migrations.md`. ([#28](https://github.com/Servry/servry/pull/28))
+- TM Forum Open APIs for accounts, contacts and contracts: TMF632 Party Management v5 (accounts as organizations, contacts as individuals; read, create and update), TMF629 Customer Management v5 (read-only) and TMF651 Agreement Management v4 (contracts with their service level; read-only), with the same permissions as the REST API. TMF621 trouble tickets now link their related parties to these resources. ([#29](https://github.com/Servry/servry/pull/29))
+- TMF621 subscriptions: external systems can register a callback with `POST /tmf-api/troubleTicket/v5/hub` and receive TM Forum trouble ticket events (create, status change, attribute value change, delete). Each notification only goes to subscribers who may read the ticket at delivery time, with only the fields they may see. Callbacks must use https and may not point to private or loopback addresses unless `SERVRY_TMF_HUB_ALLOW_PRIVATE=1` is set. ([#30](https://github.com/Servry/servry/pull/30))
+- Helm chart: with `oda.enabled=true`, Servry registers itself as a TM Forum ODA Component on the ODA Canvas, announcing its TMF621, TMF632, TMF629 and TMF651 APIs, trouble ticket events, metrics and roles. Without the Canvas CRD nothing changes. See docs/oda-canvas.md. ([#32](https://github.com/Servry/servry/pull/32))
+
+### Changed
+
+- The storage layer is asynchronous and works through database drivers and SQL dialects, so the same code runs on
+  SQLite, PostgreSQL and MySQL. ([#21](https://github.com/Servry/servry/pull/21))
+- The web interface, data model labels, permission rule descriptions, demo data, API error messages, log lines,
+  metric help texts and the `create-admin` command are now in English. Stored values, identifiers, event types and
+  payloads are unchanged; clients that matched Dutch error texts need to match the English texts. ([#35](https://github.com/Servry/servry/pull/35))
+- The remaining Dutch texts are now in English: the "Why do I have access?" explanation shows `not:` and `empty`
+  instead of `niet:` and `leeg`, `/readyz` answers `shutting down` during shutdown, the PostgreSQL driver's withheld
+  error detail and unexpected-authentication error are in English, the `process_resident_memory_bytes` help text is
+  in English, CRM sync errors name a `contact` instead of a `contactpersoon`, the Helm chart's validation messages and
+  PrometheusRule alert texts are in English, and newly seeded demo staff accounts use `@example.test` email addresses (customer sample domains and addresses already stored do not change). `/readyz` still answers HTTP 503 during shutdown; only its body text changed. Source
+  comments, test names and the driver READMEs are translated too. Stored values, identifiers, event types and
+  payloads are unchanged. ([#39](https://github.com/Servry/servry/pull/39))
+- Repository paths and contributor commands are now English: the backlog moved from `taken/` to `tasks/`, project cards
+  from `projecten/` to `projects/`, the design documents in `docs/` have English file names, and the rules check runs with
+  `npm run rules` (`npm run regels` still works as an alias). Links to the old paths need updating. ([#40](https://github.com/Servry/servry/pull/40))
+- The remaining Dutch text is now English: server startup comments and log text in `apps/server`, the Helm chart's
+  `values.yaml` comments and install notes (`NOTES.txt`), and the cloud-native integrations and target architecture
+  documents. Links to renamed headings in `docs/09-target-architecture-and-releases.md` were updated. ([#43](https://github.com/Servry/servry/pull/43))
+
+### Fixed
+
+- Transactions keep their scope strictly, and CRM batches retry transient errors. ([#24](https://github.com/Servry/servry/pull/24))
+- The customer case form starts at Normal priority, so a case created without touching the field gets the
+  server's default instead of an empty priority. ([#25](https://github.com/Servry/servry/pull/25))
+
 ## [0.1.0] - 2026-12-03
 
 First working development version. Not published as a release; there is no image or chart for it.
