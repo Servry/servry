@@ -20,10 +20,10 @@ Next: [Responsible role] will [take the next action].
 
 ## Worked example · English as the project language
 
-At the time of the [progress update on issue #6](https://github.com/pehur00/servry/issues/6#issuecomment-7433726818), the first English-language changes were ready for review.
+At the time of the [progress update on issue #6](https://github.com/Servry/servry/issues/6#issuecomment-7433726818), the first English-language changes were ready for review.
 
 - [x] Confirm the goal of making English the default while preserving behaviour and public identifiers.
-- [x] Prepare the English working agreements and demo quickstart in [PR #8](https://github.com/pehur00/servry/pull/8). The browser walkthrough and CI passed.
+- [x] Prepare the English working agreements and demo quickstart in [PR #8](https://github.com/Servry/servry/pull/8). The browser walkthrough and CI passed.
 - [ ] Record the review and merge decision on the issue.
 - [ ] Open a PR for the tested customer case UI.
 
