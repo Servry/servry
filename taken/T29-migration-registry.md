@@ -1,6 +1,6 @@
 # T29 — Migration registry, downgrade protection and upgrade test
 
-status: review
+status: klaar
 door: Claude (Opus 5.5)
 oplevering: Servry 1.0 · milestone production-ready
 afhankelijk van: T01
