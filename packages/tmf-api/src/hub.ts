@@ -395,20 +395,20 @@ export class HubDispatcher {
     const store = this.p.store;
     const now = this.p.now();
     const stamp = now.toISOString();
+    // Subscriptions with a notification waiting for a retry are left out of the batch, so their backlog cannot
+    // fill it and hold up other subscriptions.
     const rows = await store.all(
       `SELECT "id", "seq", "subscription", "event_type", "record_id", "snapshot", "attempts", "next_attempt_at", "created_at"
-       FROM "tmf_hub_delivery" WHERE "status" = 'pending' ORDER BY "seq" LIMIT ?`,
-      [Math.max(1, Math.min(this.opts.batchSize ?? 200, 1000))],
+       FROM "tmf_hub_delivery" WHERE "status" = 'pending' AND "subscription" NOT IN (
+         SELECT "subscription" FROM "tmf_hub_delivery" WHERE "status" = 'pending' AND "next_attempt_at" > ?
+       ) ORDER BY "seq" LIMIT ?`,
+      [stamp, Math.max(1, Math.min(this.opts.batchSize ?? 200, 1000))],
     );
-    // Per subscription in order: once one notification waits or fails, later ones for that subscription wait too.
+    // Per subscription in order: once one notification fails, later ones for that subscription wait too.
     const blocked = new Set<string>();
     for (const r of rows) {
       const sub = String(r.subscription);
       if (blocked.has(sub)) continue;
-      if (String(r.next_attempt_at) > stamp) {
-        blocked.add(sub);
-        continue;
-      }
       const outcome = await this.deliverOne(r);
       if (outcome === 'skipped') {
         await store.run(`UPDATE "tmf_hub_delivery" SET "status" = 'skipped', "updated_at" = ? WHERE "id" = ?`, [stamp, String(r.id)]);

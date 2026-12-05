@@ -169,6 +169,25 @@ test('Failed deliveries are retried with backoff, in order', async (t) => {
   );
 });
 
+test('A subscription waiting for a retry does not hold up other subscriptions', async (t) => {
+  const { p, call, rx, subscribe } = await setup(t);
+  const other = await receiver(t);
+  await subscribe('u-sam');
+  const res = await call(HUB, { user: 'u-fatima', method: 'POST', body: { callback: other.url } });
+  assert.equal(res.status, 201);
+  const hub = new HubDispatcher(p, { batchSize: 2 });
+  rx.state.fail = 100;
+  for (const name of ['One', 'Two', 'Three']) {
+    await call(`${TT}/CS0000002`, { user: 'u-sam', method: 'PATCH', type: merge, body: { name } });
+  }
+  const first = await hub.flush();
+  assert.deepEqual([first.delivered, first.failed], [1, 1]);
+  // The failing subscription's backlog would fill a batch of 2; it is left out while it waits.
+  assert.equal((await hub.flush()).delivered, 2);
+  assert.equal(other.got.length, 3);
+  assert.equal(rx.got.length, 0);
+});
+
 test('Callbacks must be https and may not point to private or loopback addresses', async (t) => {
   const { call } = await start(t);
   setHubSecurity({ allowHttp: false, allowPrivate: false });
