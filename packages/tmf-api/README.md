@@ -1,6 +1,6 @@
 # @servry/tmf-api
 
-TM Forum Open APIs for Servry ([decision 9](../../docs/06-risicos-en-beslissingen.md): TM Forum at the edge). Each API is a translation of Servry records and goes through `RecordService` with the signed-in user: what someone may not see or change in Servry, they cannot see or change through a TMF API either. Login works as for the REST API (Bearer token; the `x-servry-user` header only in development mode).
+TM Forum Open APIs for Servry ([decision 9](../../docs/06-risks-and-decisions.md): TM Forum at the edge). Each API is a translation of Servry records and goes through `RecordService` with the signed-in user: what someone may not see or change in Servry, they cannot see or change through a TMF API either. Login works as for the REST API (Bearer token; the `x-servry-user` header only in development mode).
 
 ## Shared basis (`src/base.ts`)
 
@@ -43,7 +43,7 @@ Base path: `/tmf-api/troubleTicket/v5/troubleTicket`.
 | `statusChangeHistory`, `statusChangeDate` | status changes from the timeline |
 | `statusChangeReason` | when the status becomes `resolved`: the resolution (`resolution_notes`) |
 | `note` | `case_note` (only the notes the user may see; customers do not see internal notes) |
-| `relatedParty` | role `customer`: the account (`Organization`); role `reporter`: the contact (`Individual`). The Party resources follow in T09 |
+| `relatedParty` | role `customer`: the account (`Organization`); role `reporter`: the contact (`Individual`). The `href` links to the TMF632 organization or individual |
 
 Notes:
 
@@ -53,3 +53,53 @@ Notes:
 - Notes cannot be changed or removed. In a `PATCH`, a note whose `id` already exists is left as it is; every other note is added. Notes are added as comments (visible to the customer); internal notes are made through the REST API.
 - In a `PATCH` with `relatedParty`, only the parties listed change.
 - Changes go through `RecordService`, so they appear on the timeline and are emitted as CloudEvents like every other change. TMF688 notifications and `/hub` follow in T10.
+
+## TMF632 Party Management v5
+
+Base path: `/tmf-api/partyManagement/v5`. Checked against the official mirror [`TMF632-Party_Management-v5.0.0.oas.yaml`](https://github.com/tmforum-apis/TMF632_PartyManagement/blob/master/TMF632-Party_Management-v5.0.0.oas.yaml). Read, create and update; no delete. The access policies decide who may do what: case managers manage accounts and contacts, customer admins add and change contacts within their own accounts, customers read their own.
+
+### `organization` ↔ `account`
+
+| Organization | Servry `account` |
+|---|---|
+| `id` | `id` |
+| `name` | `name` (required on create, as in `Organization_FVO`) |
+| `organizationParentRelationship.organization` | `parent` (`relationshipType: hierarchical`); `null` in a patch removes it |
+| `contactMedium` | `phone` as `PhoneContactMedium`. Accounts have no email address; other media are refused |
+| `partyCharacteristic` | `industry` and `website` as `StringCharacteristic` |
+| `externalReference` | `external_source` (`owner`) and `external_id` (`id`), at most one |
+
+Filters: `id`, `name`, `organizationParentRelationship.organization.id`.
+
+### `individual` ↔ `contact`
+
+| Individual | Servry `contact` |
+|---|---|
+| `id` | `id` |
+| `name`, `formattedName` | `name`. Servry stores one name and does not split it into given and family name |
+| `givenName`, `familyNamePrefix`, `familyName` | on create (required, as in `Individual_FVO`) or in a patch with both given and family name: joined into `name` |
+| `contactMedium` | `email` (`EmailContactMedium`) and `phone` (`PhoneContactMedium`), one of each; a second entry of the same kind is refused. A merge patch replaces the array, so a medium that is left out is cleared |
+| `relatedParty` | role `account`: the organization of the contact |
+| `partyCharacteristic` | `isAccountAdmin` (read-only) |
+
+Filters: `id`, `name`, `relatedParty.partyOrPartyRole.id` (the account), `contactMedium.emailAddress`.
+
+## TMF629 Customer Management v5
+
+Base path: `/tmf-api/customer/v5/customer`, read-only. Checked against [`TMF629-Customer_Management-v5.0.1.oas.yaml`](https://github.com/tmforum-apis/TMF629_CustomerManagement/blob/master/TMF629-Customer_Management-v5.0.1.oas.yaml). Every account is a customer: `id` is the account id, `engagedParty` refers to the TMF632 organization, `agreement` lists all contracts the user may see (TMF651, not limited to one page), and `contactMedium` holds the phone number. Filters: `id`, `name`, `engagedParty.id`.
+
+## TMF651 Agreement Management v4
+
+Base path: `/tmf-api/agreementManagement/v4/agreement`, read-only. Version 4 because it is the release TM Forum marks as stable for TMF651; a v5 artifact is listed in the directory but not as stable, and it is not in the official `tmforum-apis` mirror. This follows [`TMF651-Agreement-v4.0.0.swagger.json`](https://github.com/tmforum-apis/TMF651_AgreementManagement/blob/master/TMF651-Agreement-v4.0.0.swagger.json).
+
+| Agreement | Servry `contract` |
+|---|---|
+| `id`, `name` | `id`, `name` |
+| `agreementType` | always `contract` |
+| `status` | `inactive` (not active), `pending` (before the start date), `expired` (after the end date), otherwise `active` |
+| `agreementPeriod` | `start_date` and `end_date` as UTC date-times (start and end of the day) |
+| `engagedParty` | the account, role `customer`, linking to the TMF632 organization |
+| `characteristic` | `slaPolicyId`, `slaPolicy` (name) and `coversChildAccounts` |
+| `agreementItem` | one item (mandatory in v4, at least one): its `termOrCondition` is the service level (`id` = SLA policy, `description`, `validFor` = the period). Empty item if the user may not see the SLA policy. A Servry contract has no product items |
+
+Filters: `id`, `name`, `engagedParty.id`.

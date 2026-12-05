@@ -79,7 +79,7 @@ test('The server refuses a newer database with a clear message and a non-zero ex
   assert.match(server.out, /Servry cannot start on this database/);
   assert.match(server.out, /Migration core 0001 \(from-the-future\) was applied by Servry 99\.1\.0/);
   assert.match(server.out, /Start Servry 99\.1 or later, or restore the backup made before the upgrade/);
-  assert.doesNotMatch(server.out, /draait op/, 'the server did not start listening');
+  assert.doesNotMatch(server.out, /is running at/, 'the server did not start listening');
 });
 
 test('migrate-status does not create a missing SQLite database', { skip: testDbKind() !== 'sqlite' }, (t) => {

@@ -19,15 +19,15 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: Gebeurtenissen van Servry worden al meer dan 5 minuten niet afgeleverd
-            description: Controleer of de afnemer (broker of Kafka Bridge) bereikbaar is. Er gaat niets verloren; de gebeurtenissen wachten in de outbox.
+            summary: Servry events have not been delivered for more than 5 minutes
+            description: Check that the receiver (broker or Kafka Bridge) is reachable. Nothing is lost; the events wait in the outbox.
         - alert: ServryEventsOpgegeven
           expr: increase(servry_events_dead_total{namespace="{{ .Release.Namespace }}"}[15m]) > 0
           labels:
             severity: warning
           annotations:
-            summary: Servry heeft gebeurtenissen opgegeven na herhaalde mislukte aflevering
-            description: Zie de tabel _outbox (status dead, kolom last_error).
+            summary: Servry gave up on events after repeated failed deliveries
+            description: See the _outbox table (status dead, column last_error).
         - alert: ServryServerfouten
           expr: |
             sum(rate(servry_http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
@@ -36,5 +36,5 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: Meer dan 5% van de verzoeken aan Servry geeft een serverfout
+            summary: More than 5% of requests to Servry return a server error
 {{- end }}

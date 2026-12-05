@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Module CRM-koppelingen: haal accounts, contactpersonen en SLA-niveaus op uit een extern CRM (pull),
-// of laat het CRM ze aanleveren via een webhook (push). Gratis en open: geen betaalde connectoren.
+// CRM connectors module: fetch accounts, contacts and SLA levels from an external CRM (pull),
+// or let the CRM deliver them through a webhook (push). Free and open: no paid connectors.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ServryModule, Platform, Row, Subject } from '@servry/core';
@@ -18,8 +18,8 @@ const isAdmin = (s: Subject | null): boolean => !!s?.roles.includes('admin');
 
 async function loadConnector(p: Platform, id: string): Promise<Row> {
   const c = await p.records.load('crm_connector', id);
-  if (!c) throw new NotFoundError('Onbekende connector');
-  if (!c.active) throw new ValidationError('Deze connector staat uit');
+  if (!c) throw new NotFoundError('Unknown connector');
+  if (!c.active) throw new ValidationError('This connector is turned off');
   return c;
 }
 
@@ -37,15 +37,15 @@ export async function applyBatch(p: Platform, connector: Row, batch: Batch, kind
   });
 }
 
-/** Zet een push-bericht om: per entiteit de ruwe CRM-records, omgezet via de mapping van de connector. */
+/** Converts a push message: per entity the raw CRM records, mapped through the connector's mapping. */
 function batchFromPush(body: unknown, mapping: ConnectorMapping): Batch {
-  if (!body || typeof body !== 'object') throw new ValidationError('Verwacht een JSON-object met accounts, contacts en/of contracts');
+  if (!body || typeof body !== 'object') throw new ValidationError('Expected a JSON object with accounts, contacts and/or contracts');
   const b = body as Record<string, unknown>;
   const batch: Batch = {};
   for (const key of ['accounts', 'contacts', 'contracts'] as const) {
     if (b[key] === undefined) continue;
-    if (!Array.isArray(b[key])) throw new ValidationError(`'${key}' moet een lijst zijn`);
-    if ((b[key] as unknown[]).length > 5000) throw new ValidationError(`Te veel records in '${key}' (maximaal 5000 per bericht)`);
+    if (!Array.isArray(b[key])) throw new ValidationError(`'${key}' must be a list`);
+    if ((b[key] as unknown[]).length > 5000) throw new ValidationError(`Too many records in '${key}' (at most 5000 per message)`);
     batch[key] = mapItems(b[key] as unknown[], mapping?.[key]);
   }
   return batch;
@@ -53,52 +53,52 @@ function batchFromPush(body: unknown, mapping: ConnectorMapping): Batch {
 
 export const crmConnectorsModule: ServryModule = {
   name: 'crm-connectors',
-  label: 'CRM-koppelingen',
+  label: 'CRM connectors',
   version: '0.1.0',
-  description: 'Synchroniseer accounts, contactpersonen en SLA-niveaus met een extern CRM',
+  description: 'Synchronise accounts, contacts and SLA tiers with an external CRM',
   dependsOn: ['core', 'case-management'],
   migrations,
   tables: [
     {
       name: 'crm_connector',
-      label: 'CRM-koppelingen',
+      label: 'CRM connectors',
       display: 'name',
       fields: [
-        { name: 'name', type: 'string', label: 'Naam', required: true },
+        { name: 'name', type: 'string', label: 'Name', required: true },
         {
           name: 'kind',
           type: 'choice',
-          label: 'Soort',
+          label: 'Kind',
           required: true,
           default: 'push',
           choices: [
-            { value: 'push', label: 'Webhook (CRM levert aan)' },
-            { value: 'json_rest', label: 'JSON/REST (Servry haalt op)' },
+            { value: 'push', label: 'Webhook (the CRM pushes)' },
+            { value: 'json_rest', label: 'JSON/REST (Servry pulls)' },
           ],
         },
-        { name: 'source', type: 'string', label: 'Bronnaam (external_source)', required: true },
-        { name: 'base_url', type: 'string', label: 'Basis-URL van de API' },
-        { name: 'auth_header', type: 'string', label: 'Auth-header', default: 'Authorization' },
-        { name: 'auth_scheme', type: 'string', label: 'Auth-schema', default: 'Bearer' },
-        { name: 'secret_env', type: 'string', label: 'Omgevingsvariabele met token (SERVRY_CRM_…)' },
-        { name: 'mapping', type: 'json', label: 'Veldmapping', default: {} },
-        { name: 'tier_map', type: 'json', label: 'SLA-niveau → SLA-beleid', default: {} },
-        { name: 'active', type: 'boolean', label: 'Actief', default: true },
-        { name: 'push_token_hash', type: 'string', label: 'Push-token (hash)', secret: true },
-        { name: 'last_sync_at', type: 'datetime', label: 'Laatste synchronisatie', system: true },
-        { name: 'last_result', type: 'json', label: 'Laatste resultaat', system: true },
+        { name: 'source', type: 'string', label: 'Source name (external_source)', required: true },
+        { name: 'base_url', type: 'string', label: 'API base URL' },
+        { name: 'auth_header', type: 'string', label: 'Auth header', default: 'Authorization' },
+        { name: 'auth_scheme', type: 'string', label: 'Auth scheme', default: 'Bearer' },
+        { name: 'secret_env', type: 'string', label: 'Environment variable with the token (SERVRY_CRM_…)' },
+        { name: 'mapping', type: 'json', label: 'Field mapping', default: {} },
+        { name: 'tier_map', type: 'json', label: 'SLA tier → SLA policy', default: {} },
+        { name: 'active', type: 'boolean', label: 'Active', default: true },
+        { name: 'push_token_hash', type: 'string', label: 'Push token (hash)', secret: true },
+        { name: 'last_sync_at', type: 'datetime', label: 'Last sync', system: true },
+        { name: 'last_result', type: 'json', label: 'Last result', system: true },
       ],
     },
   ],
-  // Geen extra beleid: alleen beheerders (core.admin.all) zien en beheren koppelingen.
+  // No extra policy: only administrators (core.admin.all) see and manage connectors.
   routes: [
     {
       method: 'POST',
       path: '/api/connectors/:id/sync',
       handler: async ({ platform: p, params, subject }) => {
-        if (!isAdmin(subject)) throw new ForbiddenError('Alleen beheerders kunnen synchroniseren');
+        if (!isAdmin(subject)) throw new ForbiddenError('Only administrators can synchronise');
         const c = await loadConnector(p, params.id);
-        if (c.kind !== 'json_rest') throw new ValidationError('Deze connector haalt niet zelf op (soort: webhook)');
+        if (c.kind !== 'json_rest') throw new ValidationError('This connector does not pull data itself (kind: webhook)');
         const batch = await fetchBatch({
           base_url: String(c.base_url ?? ''),
           auth_header: c.auth_header,
@@ -113,11 +113,11 @@ export const crmConnectorsModule: ServryModule = {
       method: 'POST',
       path: '/api/connectors/:id/push-token',
       handler: async ({ platform: p, params, subject }) => {
-        if (!isAdmin(subject)) throw new ForbiddenError('Alleen beheerders kunnen tokens uitgeven');
+        if (!isAdmin(subject)) throw new ForbiddenError('Only administrators can issue tokens');
         await loadConnector(p, params.id);
         const token = `servry_push_${randomBytes(24).toString('base64url')}`;
         await p.records.update(SYSTEM_SUBJECT, 'crm_connector', params.id, { push_token_hash: sha256(token) });
-        return { token, note: 'Bewaar dit token: het wordt niet opnieuw getoond.' };
+        return { token, note: 'Store this token: it is shown only once.' };
       },
     },
     {
@@ -130,11 +130,11 @@ export const crmConnectorsModule: ServryModule = {
         const c = await p.records.load('crm_connector', params.id);
         const expected = Buffer.from(String(c?.push_token_hash ?? ''), 'utf8');
         const given = Buffer.from(token ? sha256(token) : '', 'utf8');
-        // Altijd dezelfde vergelijking uitvoeren, ook als de connector niet bestaat (geen timing-verschil).
+        // Always run the same comparison, even when the connector does not exist (no timing difference).
         const ok = expected.length === given.length && expected.length > 0 && timingSafeEqual(expected, given);
-        if (!c || !ok) throw new UnauthorizedError('Ongeldig push-token');
-        if (!c.active) throw new ValidationError('Deze connector staat uit');
-        // Gewone JSON of een CloudEvent (structured of binary mode), bijv. afgeleverd door Knative, Argo Events of Dapr.
+        if (!c || !ok) throw new UnauthorizedError('Invalid push token');
+        if (!c.active) throw new ValidationError('This connector is turned off');
+        // Plain JSON or a CloudEvent (structured or binary mode), e.g. delivered by Knative, Argo Events or Dapr.
         const { data } = readCloudEvent(req, body);
         return applyBatch(p, c, batchFromPush(data, (c.mapping ?? {}) as ConnectorMapping), 'push');
       },
@@ -143,7 +143,7 @@ export const crmConnectorsModule: ServryModule = {
   seed: async (p) => {
     await p.records.create(SYSTEM_SUBJECT, 'crm_connector', {
       id: 'crm-demo',
-      name: 'Demo-CRM (webhook)',
+      name: 'Demo CRM (webhook)',
       kind: 'push',
       source: 'demo-crm',
       mapping: {

@@ -53,18 +53,18 @@ class Connection {
       const type = reader.bytes(4).readInt32BE();
       if (type === 0 && ['start', 'verified', 'password'].includes(stage)) {
         reader.end(); stage = 'ok';
-      } else if (type === 5) throw new Error('MD5-aanmelding wordt niet ondersteund; gebruik SCRAM-SHA-256');
+      } else if (type === 5) throw new Error('MD5 authentication is not supported; use SCRAM-SHA-256');
       else if (type === 3 && stage === 'start') {
         reader.end();
-        if (!secure) throw new Error('Wachtwoordaanmelding vereist TLS');
-        if (password === undefined) throw new Error('Wachtwoord ontbreekt');
+        if (!secure) throw new Error('Password authentication requires TLS');
+        if (password === undefined) throw new Error('The password is missing');
         await this.wire.write(frame('p', string(password)));
         stage = 'password';
       } else if (type === 10 && stage === 'start') {
         const mechanisms = [];
         for (let method = reader.text(); method; method = reader.text()) mechanisms.push(method);
         reader.end();
-        if (!mechanisms.includes('SCRAM-SHA-256') || password === undefined) throw new Error('SCRAM-aanmelding niet mogelijk');
+        if (!mechanisms.includes('SCRAM-SHA-256') || password === undefined) throw new Error('SCRAM authentication is not possible');
         scram = new Scram(user);
         const first = Buffer.from(scram.start());
         await this.wire.write(frame('p', string('SCRAM-SHA-256'), int32(first.length), first));
@@ -77,7 +77,7 @@ class Connection {
       } else if (type === 12 && stage === 'proof') {
         scram!.verify(data.toString('utf8', 4));
         stage = 'verified';
-      } else throw new Error('Onverwachte PostgreSQL-aanmeldmethode');
+      } else throw new Error('Unexpected PostgreSQL authentication method');
     }
   }
 
@@ -125,9 +125,9 @@ class Connection {
 export function createPostgresDriver<Dialect>(url: string, dialect: Dialect, options: PostgresOptions = {}) {
   const { host, port, user, database, options: settings } = target(url, ['postgres:', 'postgresql:'], 5432);
   const mode = settings.get('sslmode') ?? 'verify-full';
-  if (!['disable', 'require', 'verify-full'].includes(mode)) throw new Error('Ongeldige sslmode');
+  if (!['disable', 'require', 'verify-full'].includes(mode)) throw new Error('Invalid sslmode');
   if (mode === 'disable' && host !== 'localhost' && host !== '::1' && !(isIP(host) === 4 && host.startsWith('127.'))) {
-    throw new Error('TLS uitschakelen kan alleen lokaal');
+    throw new Error('TLS can only be disabled for a local server');
   }
   const schema = settings.get('schema');
   const timeout = positive(options.operationTimeout ?? 30000, 'operationTimeout');

@@ -1,6 +1,6 @@
 # Database migrations and upgrades
 
-An upgrade within a major version works without manual steps: start the new version on the existing database and it brings the database up to date. This page explains how that works, how to write a migration, and how every release proves the upgrade from the previous one ([T29](../taken/T29-migration-registry.md)).
+An upgrade within a major version works without manual steps: start the new version on the existing database and it brings the database up to date. This page explains how that works, how to write a migration, and how every release proves the upgrade from the previous one ([T29](../tasks/T29-migration-registry.md)).
 
 ## How a database is brought up to date
 
@@ -11,9 +11,9 @@ At every start, before it accepts requests, Servry:
 3. **Runs the pending numbered migrations**, module by module in dependency order (`core` first) and per module in number order, and records each one.
 4. **Raises `schema_version`** to the running version. It never lowers it.
 
-Migrations only go forward. There are no down migrations: going back to an older version means restoring the backup made before the upgrade ([T16](../taken/T16-back-up-en-herstel.md)).
+Migrations only go forward. There are no down migrations: going back to an older version means restoring the backup made before the upgrade ([T16](../tasks/T16-backup-and-restore.md)).
 
-Running more than one replica during an upgrade is not safe yet: locking so that only one replica migrates at a time comes with [T05](../taken/T05-meerdere-replicas.md). Until then, upgrade with one replica.
+Running more than one replica during an upgrade is not safe yet: locking so that only one replica migrates at a time comes with [T05](../tasks/T05-multiple-replicas.md). Until then, upgrade with one replica.
 
 ## The registry
 
@@ -94,7 +94,7 @@ Rules:
 
 ### Expand, then contract
 
-A minor release only adds. When a field changes shape, the minor release adds the new form and writes both the old and the new form, so that two replicas of different versions can run side by side during a rolling upgrade ([T05](../taken/T05-meerdere-replicas.md)) and REST and CloudEvents consumers keep working. Renaming or removing the old form waits for the next major release.
+A minor release only adds. When a field changes shape, the minor release adds the new form and writes both the old and the new form, so that two replicas of different versions can run side by side during a rolling upgrade ([T05](../tasks/T05-multiple-replicas.md)) and REST and CloudEvents consumers keep working. Renaming or removing the old form waits for the next major release.
 
 ### Upgrade path
 
@@ -117,4 +117,4 @@ The script checks out the previous release in a temporary `git worktree`, starts
 
 It needs the full git history (in CI: `actions/checkout` with `fetch-depth: 0`) and exits with 0 when the upgrade works. It uses SQLite by default. With `SERVRY_DB_URL` (and `SERVRY_DB_PASSWORD`, `SERVRY_DB_CA_FILE`) set, both versions use that database instead; use an empty, disposable one, and a previous release that supports it (PostgreSQL and MySQL from commit `e1810fc` on). `--keep` keeps the temporary directory for inspection.
 
-The [release workflow](../taken/T28-release-pipeline.md) runs it with SQLite on the exact release commit against the previous release tag; publishing requires a pass. Until the first release, the baseline is commit `cb0c014` on `main`.
+The [release workflow](../tasks/T28-release-pipeline.md) runs it with SQLite on the exact release commit against the previous release tag; publishing requires a pass. Until the first release, the baseline is commit `cb0c014` on `main`.

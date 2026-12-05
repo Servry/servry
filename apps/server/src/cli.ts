@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Beheeropdrachten voor een installatie zonder ontwikkelmodus. Gebruikt dezelfde database als de server (SERVRY_DB_URL of SERVRY_DB).
+// Administration commands for an installation without development mode. Uses the same database as the server (SERVRY_DB_URL or SERVRY_DB).
 //
-//   node apps/server/src/cli.ts create-admin --name "Naam" --email adres@voorbeeld.nl
+//   node apps/server/src/cli.ts create-admin --name "Name" --email name@example.org
 //
-// In Kubernetes: kubectl exec deploy/<naam> -- node apps/server/src/cli.ts create-admin --name ... --email ...
+// In Kubernetes: kubectl exec deploy/<name> -- node apps/server/src/cli.ts create-admin --name ... --email ...
 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ function option(name: string): string | undefined {
 }
 
 function usage(): never {
-  console.error('Gebruik: node apps/server/src/cli.ts create-admin --name "Naam" --email adres@voorbeeld.nl');
+  console.error('Usage: node apps/server/src/cli.ts create-admin --name "Name" --email address@example.org');
   process.exit(2);
 }
 
@@ -31,11 +31,11 @@ if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) usage();
 
 const platform = await createPlatform({ db: database.db, dbOptions: database.options });
 if ((await platform.records.find('user', { email })).length) {
-  console.error(`Er bestaat al een gebruiker met e-mailadres ${email}.`);
+  console.error(`A user with email address ${email} already exists.`);
   process.exit(1);
 }
 const user = await platform.records.create(SYSTEM_SUBJECT, 'user', { name, email, kind: 'staff', roles: ['admin'], active: true });
 const token = await platform.issueToken(String(user.id));
 await platform.close();
-console.log(`Beheerder aangemaakt: ${name} (${user.id})`);
-console.log(`API-token (wordt niet opnieuw getoond): ${token}`);
+console.log(`Administrator created: ${name} (${user.id})`);
+console.log(`API token (shown only once): ${token}`);

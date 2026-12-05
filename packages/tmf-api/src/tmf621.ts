@@ -9,6 +9,8 @@ import { ForbiddenError, NotFoundError, ValidationError, sendJson } from '@servr
 import {
   apiBase,
   bodyObject,
+  has,
+  listAll,
   parseFields,
   parseFilters,
   parsePaging,
@@ -21,6 +23,7 @@ import {
   type FilterSpec,
   type TmfContext,
 } from './base.ts';
+import { partyRef } from './party.ts';
 
 export const TMF621_VERSION = 5;
 export const TMF621_BASE = apiBase('troubleTicket', TMF621_VERSION);
@@ -91,40 +94,17 @@ const SORTABLE: Record<string, string> = {
   status: 'status',
 };
 
-const has = (row: Row, field: string): boolean => field in row && row[field] !== null && row[field] !== undefined;
 
-function party(row: Row, field: string, role: string, referredType: string): Record<string, unknown> {
+function party(row: Row, field: string, role: string, referredType: 'Organization' | 'Individual'): Record<string, unknown> {
   const refs = (row._refs ?? {}) as Record<string, string | null>;
-  const ref: Record<string, unknown> = { id: String(row[field]) };
-  if (refs[field]) ref.name = refs[field];
-  ref['@type'] = 'PartyRef';
-  ref['@referredType'] = referredType;
-  return { role, partyOrPartyRole: ref, '@type': 'RelatedPartyRefOrPartyRoleRef' };
+  // The href points to the TMF632 organization or individual (see party.ts).
+  return { role, partyOrPartyRole: partyRef(referredType, row[field], refs[field] ?? null), '@type': 'RelatedPartyRefOrPartyRoleRef' };
 }
-
-const NOTE_PAGE = 200;
 
 /** Notes the user may see, oldest first. Internal notes stay hidden from customers through the access policies. */
 async function notesOf(p: Platform, s: Subject, caseId: string): Promise<Record<string, unknown>[]> {
-  // RecordService returns at most 200 rows per call, so page through all of them: a long-running ticket keeps
-  // every note it shows, and a PATCH recognizes every existing note id.
-  const rows: Row[] = [];
-  try {
-    for (;;) {
-      const page = await p.records.list(s, 'case_note', {
-        filter: { case: caseId },
-        sort: 'created_at',
-        order: 'asc',
-        limit: NOTE_PAGE,
-        offset: rows.length,
-      });
-      rows.push(...page.rows);
-      if (page.rows.length < NOTE_PAGE || rows.length >= page.total) break;
-    }
-  } catch (err) {
-    if (err instanceof ForbiddenError) return [];
-    throw err;
-  }
+  // Every visible note, beyond the first page too, so a PATCH also recognizes every existing note id.
+  const rows = await listAll(p, s, 'case_note', { case: caseId });
   return rows.map((n) => {
     const note: Record<string, unknown> = { id: String(n.id) };
     const author = ((n._refs ?? {}) as Record<string, string | null>).created_by;

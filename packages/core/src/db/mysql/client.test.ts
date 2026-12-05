@@ -83,7 +83,7 @@ async function setup(socket: Socket, read: ReturnType<typeof peer>) {
 }
 
 for (const modern of [false, true]) {
-  test('handshake, auth-switch, statements, LRU en foutcode met DEPRECATE_EOF=' + modern, async () => {
+  test('handshake, auth-switch, statements, LRU and error code with DEPRECATE_EOF=' + modern, async () => {
     const password = randomBytes(12).toString('hex');
     await fake(async s => {
       const read = peer(s);
@@ -115,7 +115,7 @@ for (const modern of [false, true]) {
           const terminator = modern ? Buffer.from([254,...ok.subarray(1)]) : eof;
           const rows = modern ? [Buffer.from([1]),col,row,terminator] : [Buffer.from([1]),col,eof,row,terminator];
           s.write(Buffer.concat(rows.map((p, j) => packet(j + 1, p))));
-        } else s.write(packet(1, Buffer.concat([Buffer.from([255,0xbd,4]), Buffer.from('#40001gevoelige waarde')])));
+        } else s.write(packet(1, Buffer.concat([Buffer.from([255,0xbd,4]), Buffer.from('#40001sensitive value')])));
       }
       assert.deepEqual(await read(0), Buffer.from([0x19,8,0,0,0]));
       assert.equal((await read(0))[0], 0x16);
@@ -127,7 +127,7 @@ for (const modern of [false, true]) {
       try {
         const c = await d.acquire();
         assert.deepEqual((await c.query('SELECT ?', ["a'b"])).rows, [{ val: "a'b" }]);
-        await assert.rejects(c.query('SELECT ?', ["a'b"]), { code: 1213, sqlState: '40001', retryable: true, message: 'MySQL-fout (1213)' });
+        await assert.rejects(c.query('SELECT ?', ["a'b"]), { code: 1213, sqlState: '40001', retryable: true, message: 'MySQL error (1213)' });
         assert.deepEqual(await c.query('INSERT DEFAULT'), { rows: [], affected: 1, insertId: 7 });
         c.release();
       } finally { await d.close(); }
@@ -135,7 +135,7 @@ for (const modern of [false, true]) {
   });
 }
 
-test('volledige aanmelding zonder TLS vraagt expliciete RSA-toestemming', async () => {
+test('full authentication without TLS requires explicit RSA permission', async () => {
   const password = randomBytes(12).toString('hex');
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   for (const allow of [false, true]) {
@@ -160,7 +160,7 @@ test('volledige aanmelding zonder TLS vraagt expliciete RSA-toestemming', async 
   }
 });
 
-test('fuzz: ongeldige lengtes, volgnummers, binaire rijen en afgebroken handshakes', async () => {
+test('fuzz: invalid lengths, sequence numbers, binary rows and aborted handshakes', async () => {
   for (let i = 0; i < 32; i++) {
     const bytes = createHash('sha256').update(String(i)).digest();
     await fake(async s => {
@@ -185,7 +185,7 @@ test('A number beyond the safe integer range is sent as DOUBLE, a safe integer a
   assert.equal(parameters(1, [1e20]).subarray(13).readDoubleLE(), 1e20);
 });
 
-test('MySQL met TLS, parameters, transacties, FOUND_ROWS en grote pakketten', { skip: !process.env.SERVRY_TEST_MYSQL_URL }, async () => {
+test('MySQL with TLS, parameters, transactions, FOUND_ROWS and large packets', { skip: !process.env.SERVRY_TEST_MYSQL_URL }, async () => {
   const ca = process.env.SERVRY_TEST_MYSQL_CA;
   const d = createMysqlDriver(process.env.SERVRY_TEST_MYSQL_URL!, 'mysql', { ca: ca && readFileSync(ca), max: 1 });
   try {

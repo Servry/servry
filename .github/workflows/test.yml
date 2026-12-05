@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      # Geen npm-afhankelijkheden: npm ci legt alleen de koppelingen tussen de workspaces.
+      # No npm dependencies: npm ci only links the workspaces.
       - run: npm ci
       - run: npm test
 
@@ -102,8 +102,9 @@ jobs:
       - if: failure()
         run: docker logs servry-ci
 
-  # De harde regels uit AGENTS.md die een machine kan nagaan: geen npm-afhankelijkheden,
-  # TypeScript zonder build-stap en de SPDX-kop. Zie scripts/check-rules.ts.
+  # The hard rules from AGENTS.md that a machine can check: no npm dependencies,
+  # TypeScript without a build step and the SPDX header. See scripts/check-rules.ts.
+  # The job keeps the name `regels` because branch protection requires a check with that name.
   regels:
     runs-on: ubuntu-latest
     steps:
@@ -111,4 +112,4 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: npm run regels
+      - run: npm run rules

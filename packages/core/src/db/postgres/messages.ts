@@ -5,7 +5,7 @@ import { invalid } from './wire.ts';
 export const int32 = (n: number) => { const b = Buffer.alloc(4); b.writeInt32BE(n); return b; };
 const count = (n: number) => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; };
 export function string(value: string) {
-  if (value.includes('\0')) throw new Error('Nulteken in tekst');
+  if (value.includes('\0')) throw new Error('Null character in text');
   return Buffer.from(value + '\0');
 }
 export function frame(tag: string, ...parts: Buffer[]) {
@@ -13,7 +13,7 @@ export function frame(tag: string, ...parts: Buffer[]) {
 }
 
 export function extended(sql: string, params: SqlValue[]) {
-  if (params.length > 65535) throw new Error('Te veel parameters');
+  if (params.length > 65535) throw new Error('Too many parameters');
   const values: Buffer[] = [];
   for (const value of params) {
     if (value === null) values.push(int32(-1));
@@ -97,11 +97,11 @@ export class PgError extends Error {
     reader.end();
     const code = fields.get('C') || '';
     if (!/^[0-9A-Z]{5}$/.test(code)) invalid();
-    super('PostgreSQL-fout (' + code + ')');
+    super('PostgreSQL error (' + code + ')');
     this.code = code;
     const severity = fields.get('V') || fields.get('S') || '';
     this.severity = ['ERROR', 'FATAL', 'PANIC'].includes(severity) ? severity : 'ERROR';
-    if (fields.has('D')) this.detail = 'Detail afgeschermd';
+    if (fields.has('D')) this.detail = 'Detail withheld';
     this.retryable = code === '40001' || code === '40P01';
   }
 }

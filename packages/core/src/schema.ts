@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Metadata-gedreven datamodel: modules beschrijven hun tabellen als data.
+// Metadata-driven data model: modules describe their tables as data.
 
 export type FieldType =
   | 'string'
@@ -23,14 +23,14 @@ export interface FieldDef {
   type: FieldType;
   label?: string;
   required?: boolean;
-  /** Tabel waarnaar een 'reference'-veld verwijst. */
+  /** Table that a 'reference' field points to. */
   ref?: string;
   choices?: Choice[];
-  /** Standaardwaarde bij aanmaken: een waarde, of een functie die de context krijgt. */
+  /** Default value on create: a value, or a function that receives the context. */
   default?: unknown | ((ctx: DefaultContext) => unknown);
-  /** Beheerd door het systeem: via de API nooit schrijfbaar, ongeacht het beleid. */
+  /** Managed by the system: never writable through the API, regardless of policies. */
   system?: boolean;
-  /** Geheim (bijv. een token-hash): via de API nooit leesbaar of schrijfbaar, ongeacht het beleid. */
+  /** Secret (e.g. a token hash): never readable or writable through the API, regardless of policies. */
   secret?: boolean;
 }
 
@@ -44,7 +44,7 @@ export type Row = Record<string, any>;
 
 export interface ComputeContext {
   now: Date;
-  /** Leest een ander record zonder toegangscontrole; het resultaat valt zelf onder de veldregels. */
+  /** Reads another record without access control; the result itself is subject to the field rules. */
   lookup: (table: string, id: string) => Promise<Row | undefined>;
 }
 
@@ -52,31 +52,31 @@ export interface ComputedFieldDef {
   name: string;
   type: FieldType;
   label?: string;
-  /** Wordt bij elke leesactie berekend en niet opgeslagen. May return a Promise. */
+  /** Computed on every read and not stored. May return a Promise. */
   compute: (row: Row, ctx: ComputeContext) => unknown;
 }
 
 export interface TableDef {
   name: string;
   label: string;
-  /** Wordt door het platform ingevuld met de naam van de module. */
+  /** Filled in by the platform with the name of the module. */
   module?: string;
-  /** Veld dat als weergavenaam dient (bijv. 'name' of 'number'). */
+  /** Field that serves as the display name (e.g. 'name' or 'number'). */
   display?: string;
-  /** Velden waarin de zoekbalk zoekt; standaard het weergaveveld. */
+  /** Fields that the search bar searches; the display field by default. */
   search?: string[];
   fields: FieldDef[];
   computed?: ComputedFieldDef[];
-  /** false: geen CloudEvents voor wijzigingen in deze tabel. */
+  /** false: no CloudEvents for changes to this table. */
   events?: boolean;
 }
 
 export const SYSTEM_FIELDS: FieldDef[] = [
   { name: 'id', type: 'string', label: 'ID', system: true },
-  { name: 'created_at', type: 'datetime', label: 'Aangemaakt', system: true },
-  { name: 'updated_at', type: 'datetime', label: 'Bijgewerkt', system: true },
-  { name: 'created_by', type: 'reference', ref: 'user', label: 'Aangemaakt door', system: true },
-  { name: 'updated_by', type: 'reference', ref: 'user', label: 'Bijgewerkt door', system: true },
+  { name: 'created_at', type: 'datetime', label: 'Created at', system: true },
+  { name: 'updated_at', type: 'datetime', label: 'Updated at', system: true },
+  { name: 'created_by', type: 'reference', ref: 'user', label: 'Created by', system: true },
+  { name: 'updated_by', type: 'reference', ref: 'user', label: 'Updated by', system: true },
 ];
 
 const NAME = /^[a-z][a-z0-9_]*$/;
@@ -85,14 +85,14 @@ export class SchemaRegistry {
   private tables = new Map<string, TableDef>();
 
   define(def: TableDef, module: string): void {
-    if (!NAME.test(def.name)) throw new Error(`Ongeldige tabelnaam: '${def.name}'`);
-    if (this.tables.has(def.name)) throw new Error(`Tabel '${def.name}' is al gedefinieerd`);
+    if (!NAME.test(def.name)) throw new Error(`Invalid table name: '${def.name}'`);
+    if (this.tables.has(def.name)) throw new Error(`Table '${def.name}' is already defined`);
     const table: TableDef = { ...def, module, fields: [], computed: [...(def.computed ?? [])] };
     this.tables.set(def.name, table);
     this.addFields(def.name, [...SYSTEM_FIELDS, ...def.fields]);
   }
 
-  /** Een module kan velden toevoegen aan een tabel van een andere module. */
+  /** A module can add fields to a table of another module. */
   extend(tableName: string, fields: FieldDef[]): void {
     this.addFields(tableName, fields);
   }
@@ -101,25 +101,25 @@ export class SchemaRegistry {
     const table = this.get(tableName);
     const names = new Set(this.allFieldNames(tableName));
     for (const f of fields) {
-      if (!NAME.test(f.name)) throw new Error(`Ongeldige veldnaam '${f.name}' in '${tableName}'`);
-      if (names.has(f.name)) throw new Error(`Veld '${f.name}' bestaat al in '${tableName}'`);
-      if (f.type === 'reference' && !f.ref) throw new Error(`Referentieveld '${tableName}.${f.name}' mist 'ref'`);
-      if (f.type === 'choice' && !f.choices?.length) throw new Error(`Keuzeveld '${tableName}.${f.name}' mist 'choices'`);
+      if (!NAME.test(f.name)) throw new Error(`Invalid field name '${f.name}' in '${tableName}'`);
+      if (names.has(f.name)) throw new Error(`Field '${f.name}' already exists in '${tableName}'`);
+      if (f.type === 'reference' && !f.ref) throw new Error(`Reference field '${tableName}.${f.name}' lacks 'ref'`);
+      if (f.type === 'choice' && !f.choices?.length) throw new Error(`Choice field '${tableName}.${f.name}' lacks 'choices'`);
       names.add(f.name);
       table.fields.push(f);
     }
   }
 
-  /** Controleert na het laden van alle modules of referenties naar bestaande tabellen wijzen. */
+  /** Checks after loading all modules that references point to existing tables. */
   validateReferences(): void {
     for (const t of this.tables.values()) {
       for (const f of t.fields) {
         if (f.type === 'reference' && !this.tables.has(f.ref!)) {
-          throw new Error(`'${t.name}.${f.name}' verwijst naar onbekende tabel '${f.ref}'`);
+          throw new Error(`'${t.name}.${f.name}' refers to unknown table '${f.ref}'`);
         }
       }
       for (const name of [t.display, ...(t.search ?? [])]) {
-        if (name && !this.storedField(t.name, name)) throw new Error(`Tabel '${t.name}' noemt onbekend veld '${name}'`);
+        if (name && !this.storedField(t.name, name)) throw new Error(`Table '${t.name}' names unknown field '${name}'`);
       }
     }
   }
@@ -130,7 +130,7 @@ export class SchemaRegistry {
 
   get(name: string): TableDef {
     const t = this.tables.get(name);
-    if (!t) throw new Error(`Onbekende tabel '${name}'`);
+    if (!t) throw new Error(`Unknown table '${name}'`);
     return t;
   }
 

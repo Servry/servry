@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Het complete rechtenmodel van Case Management, als leesbare data.
-// Rollen: agent, case_manager (opgeslagen), staff/customer (soort gebruiker), customer_admin (afgeleid uit contactpersoon).
+// The complete access model of Case Management, as readable data.
+// Roles: agent, case_manager (stored), staff/customer (user kind), customer_admin (derived from the contact).
 
 import type { PolicyInput } from '@servry/core';
 
 const STAFF = ['agent', 'case_manager'];
 
-/** Velden van een zaak die klanten mogen zien: geen groep, vertrouwelijkheid of interne SLA-velden. */
+/** Case fields that customers may see: no group, confidentiality or internal SLA fields. */
 const CUSTOMER_CASE_FIELDS = [
   'id',
   'number',
@@ -36,21 +36,21 @@ export const policies: PolicyInput[] = [
   // Accounts
   {
     id: 'cm.account.staff.read',
-    description: 'Agents en casemanagers zien alle accounts.',
+    description: 'Agents and case managers see all accounts.',
     table: 'account',
     actions: ['read'],
     roles: STAFF,
   },
   {
     id: 'cm.account.manager.write',
-    description: 'Casemanagers beheren accounts.',
+    description: 'Case managers manage accounts.',
     table: 'account',
     actions: ['create', 'update', 'delete'],
     roles: ['case_manager'],
   },
   {
     id: 'cm.account.customer.read',
-    description: 'Klanten zien hun eigen account(s); klantbeheerders ook de onderliggende accounts.',
+    description: 'Customers see their own account(s); customer administrators also see the child accounts.',
     table: 'account',
     actions: ['read'],
     roles: ['customer'],
@@ -58,24 +58,24 @@ export const policies: PolicyInput[] = [
     fields: { read: ['id', 'name', 'parent', 'website', 'phone'] },
   },
 
-  // Contactpersonen
+  // Contacts
   {
     id: 'cm.contact.staff.read',
-    description: 'Agents en casemanagers zien alle contactpersonen.',
+    description: 'Agents and case managers see all contacts.',
     table: 'contact',
     actions: ['read'],
     roles: STAFF,
   },
   {
     id: 'cm.contact.manager.write',
-    description: 'Casemanagers beheren contactpersonen.',
+    description: 'Case managers manage contacts.',
     table: 'contact',
     actions: ['create', 'update', 'delete'],
     roles: ['case_manager'],
   },
   {
     id: 'cm.contact.customer.read',
-    description: 'Klanten zien de contactpersonen van hun eigen account(s).',
+    description: 'Customers see the contacts of their own account(s).',
     table: 'contact',
     actions: ['read'],
     roles: ['customer'],
@@ -85,7 +85,7 @@ export const policies: PolicyInput[] = [
   {
     id: 'cm.contact.customer-admin.manage',
     description:
-      'Klantbeheerders voegen contactpersonen toe en wijzigen ze, alleen binnen hun eigen accounts. Ze kunnen niemand beheerder maken.',
+      'Customer administrators add and change contacts, only within their own accounts. They cannot make anyone an administrator.',
     table: 'contact',
     actions: ['create', 'update'],
     roles: ['customer_admin'],
@@ -93,24 +93,24 @@ export const policies: PolicyInput[] = [
     fields: { write: ['name', 'email', 'phone', 'account'] },
   },
 
-  // Contracten (bepalen het SLA-beleid)
+  // Contracts (determine the SLA policy)
   {
     id: 'cm.contract.staff.read',
-    description: 'Agents en casemanagers zien alle contracten.',
+    description: 'Agents and case managers see all contracts.',
     table: 'contract',
     actions: ['read'],
     roles: STAFF,
   },
   {
     id: 'cm.contract.manager.write',
-    description: 'Casemanagers beheren contracten.',
+    description: 'Case managers manage contracts.',
     table: 'contract',
     actions: ['create', 'update', 'delete'],
     roles: ['case_manager'],
   },
   {
     id: 'cm.contract.customer.read',
-    description: 'Klanten zien de contracten van hun eigen account(s).',
+    description: 'Customers see the contracts of their own account(s).',
     table: 'contract',
     actions: ['read'],
     roles: ['customer'],
@@ -119,7 +119,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.sla_policy.customer.read',
-    description: 'Klanten zien naam en omschrijving van SLA-beleid (bijvoorbeeld bij hun contract).',
+    description: 'Customers see the name and description of SLA policies (for example on their contract).',
     table: 'sla_policy',
     actions: ['read'],
     roles: ['customer'],
@@ -127,18 +127,18 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.user.staff.read',
-    description: 'Agents en casemanagers zien alle gebruikers (ook klanten), maar niet hun rollen.',
+    description: 'Agents and case managers see all users (customers too), but not their roles.',
     table: 'user',
     actions: ['read'],
     roles: STAFF,
     fields: { read: ['id', 'name', 'email', 'kind', 'active'] },
   },
 
-  // Zaken
+  // Cases
   {
     id: 'cm.case.agent.read',
     description:
-      'Agents zien alle niet-vertrouwelijke zaken, plus vertrouwelijke zaken van hun eigen groep of die aan hen zijn toegewezen.',
+      'Agents see all non-confidential cases, plus confidential cases of their own group or assigned to them.',
     table: 'case',
     actions: ['read'],
     roles: ['agent'],
@@ -146,7 +146,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.case.agent.create',
-    description: 'Agents maken zaken aan (vertrouwelijk maken kan alleen een casemanager).',
+    description: 'Agents create cases (only a case manager can mark a case confidential).',
     table: 'case',
     actions: ['create'],
     roles: ['agent'],
@@ -157,7 +157,7 @@ export const policies: PolicyInput[] = [
   {
     id: 'cm.case.agent.update',
     description:
-      'Agents werken zaken bij van hun eigen groep, die aan hen zijn toegewezen, of die nog niemand heeft opgepakt. Doorzetten naar een andere groep mag.',
+      'Agents update cases of their own group, cases assigned to them, or cases nobody has picked up yet. Passing a case to another group is allowed.',
     table: 'case',
     actions: ['update'],
     roles: ['agent'],
@@ -182,14 +182,14 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.case.manager.all',
-    description: 'Casemanagers mogen alles met zaken, ook vertrouwelijke.',
+    description: 'Case managers may do everything with cases, including confidential ones.',
     table: 'case',
     actions: ['read', 'create', 'update', 'delete'],
     roles: ['case_manager'],
   },
   {
     id: 'cm.case.customer.read-own',
-    description: 'Klanten zien hun eigen zaken, zonder interne velden.',
+    description: 'Customers see their own cases, without internal fields.',
     table: 'case',
     actions: ['read'],
     roles: ['customer'],
@@ -198,7 +198,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.case.customer-admin.read',
-    description: 'Klantbeheerders zien alle zaken van hun account(s), inclusief onderliggende accounts.',
+    description: 'Customer administrators see all cases of their account(s), including child accounts.',
     table: 'case',
     actions: ['read'],
     roles: ['customer_admin'],
@@ -207,7 +207,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.case.customer.create',
-    description: 'Klanten melden zaken voor hun eigen account. Prioriteit 1 kent alleen de servicedesk toe.',
+    description: 'Customers report cases for their own account. Only the service desk assigns priority 1.',
     table: 'case',
     actions: ['create'],
     roles: ['customer'],
@@ -216,7 +216,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.case.customer.update',
-    description: 'Klanten vullen de omschrijving van hun eigen zaken aan en sluiten of heropenen een opgeloste zaak.',
+    description: 'Customers add to the description of their own cases and close or reopen a resolved case.',
     table: 'case',
     actions: ['update'],
     roles: ['customer'],
@@ -225,7 +225,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.case.closed.locked',
-    description: 'Gesloten en geannuleerde zaken zijn niet meer te wijzigen, behalve door casemanagers.',
+    description: 'Closed and cancelled cases can no longer be changed, except by case managers.',
     table: 'case',
     actions: ['update'],
     effect: 'deny',
@@ -233,10 +233,10 @@ export const policies: PolicyInput[] = [
     exceptRoles: ['case_manager'],
   },
 
-  // Notities: rechten erven van de zaak via $can
+  // Notes: permissions are inherited from the case through $can
   {
     id: 'cm.note.staff.read',
-    description: 'Medewerkers zien alle notities bij zaken die ze mogen zien.',
+    description: 'Staff see all notes on cases they may see.',
     table: 'case_note',
     actions: ['read'],
     roles: STAFF,
@@ -244,7 +244,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.note.staff.create',
-    description: 'Medewerkers plaatsen reacties en interne notities bij zaken die ze mogen zien.',
+    description: 'Staff post replies and internal notes on cases they may see.',
     table: 'case_note',
     actions: ['create'],
     roles: STAFF,
@@ -253,7 +253,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.note.customer.read',
-    description: 'Klanten zien alleen reacties (geen interne notities) bij zaken die ze mogen zien.',
+    description: 'Customers see only replies (no internal notes) on cases they may see.',
     table: 'case_note',
     actions: ['read'],
     roles: ['customer'],
@@ -261,7 +261,7 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.note.customer.create',
-    description: 'Klanten reageren op zaken die ze mogen zien.',
+    description: 'Customers reply on cases they may see.',
     table: 'case_note',
     actions: ['create'],
     roles: ['customer'],

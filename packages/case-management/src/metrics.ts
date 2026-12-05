@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Prometheus-metrics van Case Management: open zaken en verlopen SLA's. Eén SQL-query per metric,
-// zodat een scrape ook bij veel zaken snel blijft. Geschikt voor alerts in Alertmanager en dashboards.
+// Prometheus metrics for Case Management: open cases and breached SLAs. One SQL query per metric,
+// so a scrape stays fast with many cases. Suitable for Alertmanager alerts and dashboards.
 
 import type { MetricFamily, Platform } from '@servry/core';
 import { OPEN_STATUSES } from './tables.ts';
@@ -17,7 +17,7 @@ export async function caseMetrics(p: Platform): Promise<MetricFamily[]> {
     `SELECT COUNT(*) AS n FROM "case" WHERE "status" IN (${open}) AND "first_response_at" IS NULL AND "response_due" IS NOT NULL AND "response_due" < ?`,
     [...OPEN_STATUSES, now],
   );
-  // Een gepauzeerde zaak (wacht op klant) telt niet als verlopen: de pauze schuift de deadline op.
+  // A paused case (waiting for the customer) does not count as breached: the pause moves the deadline.
   const resolutionBreached = await p.store.get(
     `SELECT COUNT(*) AS n FROM "case" WHERE "status" IN (${open}) AND "sla_paused_at" IS NULL AND "resolution_due" IS NOT NULL AND "resolution_due" < ?`,
     [...OPEN_STATUSES, now],
@@ -25,13 +25,13 @@ export async function caseMetrics(p: Platform): Promise<MetricFamily[]> {
   return [
     {
       name: 'servry_cases_open',
-      help: 'Open zaken per prioriteit en status',
+      help: 'Open cases by priority and status',
       type: 'gauge',
       samples: byState.map((r) => ({ labels: { priority: String(r.priority ?? 'none'), status: String(r.status) }, value: Number(r.n) })),
     },
     {
       name: 'servry_cases_sla_breached',
-      help: 'Open zaken waarvan de SLA-deadline is verstreken',
+      help: 'Open cases whose SLA deadline has passed',
       type: 'gauge',
       samples: [
         { labels: { sla: 'response' }, value: Number(responseBreached?.n ?? 0) },

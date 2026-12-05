@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// HTTP-API zonder framework: een kleine router, JSON in en uit, en statische bestanden voor de web-UI.
+// HTTP API without a framework: a small router, JSON in and out, and static files for the web UI.
 
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -13,11 +13,11 @@ import { tracer, type Span } from './otel/trace.ts';
 import { log } from './otel/log.ts';
 
 export interface ServerOptions {
-  /** Ontwikkelmodus: inloggen met de header x-servry-user (alleen lokaal gebruiken!). */
+  /** Development mode: sign in with the x-servry-user header (use locally only!). */
   dev?: boolean;
-  /** Map met de statische web-UI. */
+  /** Folder with the static web UI. */
   webRoot?: string;
-  /** Maximale grootte van een request body in bytes. */
+  /** Maximum size of a request body in bytes. */
   maxBody?: number;
 }
 
@@ -87,7 +87,7 @@ async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > max) throw new ServryError(413, 'Verzoek is te groot');
+    if (size > max) throw new ServryError(413, 'Request is too large');
     chunks.push(chunk as Buffer);
   }
   if (!size) return undefined;
@@ -95,14 +95,14 @@ async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
   try {
     return JSON.parse(text);
   } catch {
-    throw new ValidationError('Ongeldige JSON in het verzoek');
+    throw new ValidationError('Invalid JSON in the request');
   }
 }
 
 const isAdmin = (s: Subject): boolean => s.roles.includes('admin');
 
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-/** Bekende methoden volgens de HTTP-semantiek van OpenTelemetry; andere worden '_OTHER'. */
+/** Known methods according to the OpenTelemetry HTTP semantics; others become '_OTHER'. */
 const SEMCONV_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'CONNECT', 'TRACE']);
 
 function coreRoutes(opts: ServerOptions): Route[] {
@@ -158,7 +158,7 @@ function coreRoutes(opts: ServerOptions): Route[] {
           try {
             filter = JSON.parse(raw);
           } catch {
-            throw new ValidationError('filter moet geldige JSON zijn');
+            throw new ValidationError('filter must be valid JSON');
           }
         }
         const order = query.get('order');
@@ -211,14 +211,14 @@ function coreRoutes(opts: ServerOptions): Route[] {
         const table = query.get('table') ?? '';
         const id = query.get('id') ?? '';
         const action = (query.get('action') ?? 'read') as Action;
-        if (!ACTIONS.includes(action)) throw new ValidationError(`Onbekende actie '${action}'`);
-        if (!platform.schema.has(table)) throw new NotFoundError(`Onbekende tabel '${table}'`);
+        if (!ACTIONS.includes(action)) throw new ValidationError(`Unknown action '${action}'`);
+        if (!platform.schema.has(table)) throw new NotFoundError(`Unknown table '${table}'`);
         let target = s;
         const userId = query.get('user');
         if (userId && userId !== s.id) {
-          if (!isAdmin(s)) throw new ForbiddenError('Alleen beheerders kunnen de toegang van anderen uitleggen');
+          if (!isAdmin(s)) throw new ForbiddenError('Only administrators can explain the access of others');
           const t = await platform.subjectFor(userId);
-          if (!t) throw new NotFoundError('Onbekende of inactieve gebruiker');
+          if (!t) throw new NotFoundError('Unknown or inactive user');
           target = t;
         }
         const row = await platform.records.load(table, id);
@@ -255,10 +255,10 @@ function coreRoutes(opts: ServerOptions): Route[] {
       method: 'POST',
       path: '/api/users/:id/token',
       handler: async ({ subject, platform, params }) => {
-        if (!isAdmin(subject!)) throw new ForbiddenError('Alleen beheerders kunnen tokens uitgeven');
+        if (!isAdmin(subject!)) throw new ForbiddenError('Only administrators can issue tokens');
         const user = await platform.records.load('user', params.id);
         if (!user || user.id === 'system') throw new NotFoundError();
-        return { token: await platform.issueToken(params.id), note: 'Bewaar dit token: het wordt niet opnieuw getoond.' };
+        return { token: await platform.issueToken(params.id), note: 'Store this token: it is shown only once.' };
       },
     },
   ];
@@ -279,48 +279,48 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
   const routes = [...coreRoutes(opts), ...platform.modules.flatMap((m) => m.routes ?? [])].map(compile);
   const webRoot = opts.webRoot ? resolve(opts.webRoot) : null;
   const maxBody = opts.maxBody ?? 1_000_000;
-  // Het label 'route' is het routepatroon (bijv. /api/t/:table/:id), niet het pad: zo blijft het aantal reeksen klein.
-  const requests = platform.metrics.counter('servry_http_requests_total', 'HTTP-verzoeken per methode, route en status', ['method', 'route', 'status']);
-  const duration = platform.metrics.histogram('servry_http_request_duration_seconds', 'Duur van HTTP-verzoeken in seconden', ['method', 'route']);
+  // The 'route' label is the route pattern (e.g. /api/t/:table/:id), not the path: this keeps the number of series small.
+  const requests = platform.metrics.counter('servry_http_requests_total', 'HTTP requests by method, route and status', ['method', 'route', 'status']);
+  const duration = platform.metrics.histogram('servry_http_request_duration_seconds', 'Duration of HTTP requests in seconds', ['method', 'route']);
 
   const authenticate = async (req: IncomingMessage): Promise<Subject | null> => {
     const auth = req.headers.authorization;
     if (auth?.startsWith('Bearer ')) {
       const s = await platform.subjectForToken(auth.slice(7).trim());
-      if (!s) throw new UnauthorizedError('Ongeldig of verlopen token');
+      if (!s) throw new UnauthorizedError('Invalid or expired token');
       return s;
     }
     const devUser = req.headers['x-servry-user'];
     if (opts.dev && typeof devUser === 'string' && devUser) {
       const s = await platform.subjectFor(devUser);
-      if (!s) throw new UnauthorizedError('Onbekende of inactieve gebruiker');
+      if (!s) throw new UnauthorizedError('Unknown or inactive user');
       return s;
     }
     return null;
   };
 
   const serveStatic = async (url: URL, res: ServerResponse): Promise<void> => {
-    if (!webRoot) return send(res, 404, { error: 'Niet gevonden' });
+    if (!webRoot) return send(res, 404, { error: 'Not found' });
     let rel: string;
     try {
       rel = decodeURIComponent(url.pathname);
     } catch {
-      return send(res, 400, { error: 'Ongeldig pad' });
+      return send(res, 400, { error: 'Invalid path' });
     }
-    if (rel.includes('\0')) return send(res, 400, { error: 'Ongeldig pad' });
+    if (rel.includes('\0')) return send(res, 400, { error: 'Invalid path' });
     let file = resolve(join(webRoot, normalize(rel)));
-    if (file !== webRoot && !file.startsWith(webRoot + sep)) return send(res, 403, { error: 'Geen toegang' });
+    if (file !== webRoot && !file.startsWith(webRoot + sep)) return send(res, 403, { error: 'Access denied' });
     let info = await stat(file).catch(() => null);
     if (info?.isDirectory()) {
       file = join(file, 'index.html');
       info = await stat(file).catch(() => null);
     }
     if (!info) {
-      if (extname(rel)) return send(res, 404, { error: 'Niet gevonden' });
+      if (extname(rel)) return send(res, 404, { error: 'Not found' });
       file = join(webRoot, 'index.html');
     }
     const content = await readFile(file).catch(() => null);
-    if (!content) return send(res, 404, { error: 'Niet gevonden' });
+    if (!content) return send(res, 404, { error: 'Not found' });
     res.writeHead(200, {
       ...SECURITY_HEADERS,
       'content-type': MIME[extname(file)] ?? 'application/octet-stream',
@@ -332,7 +332,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const started = process.hrtime.bigint();
     const state = { route: 'unmatched' };
-    // Eén SERVER-span per verzoek (OTel HTTP-semantiek). Een traceparent van de aanroeper zet diens trace voort.
+    // One SERVER span per request (OTel HTTP semantics). A traceparent from the caller continues its trace.
     const rawMethod = req.method ?? '';
     const spanMethod = SEMCONV_METHODS.has(rawMethod) ? rawMethod : '_OTHER';
     const span = tracer.startSpan(spanMethod === '_OTHER' ? 'HTTP' : spanMethod, {
@@ -376,7 +376,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
       // /api/ is the Servry REST API; /tmf-api/ holds the TM Forum Open APIs that modules add (see packages/tmf-api).
       if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/tmf-api/')) {
         state.route = 'static';
-        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Methode niet toegestaan' });
+        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
         return await serveStatic(url, res);
       }
       let pathMatched = false;
@@ -392,7 +392,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
         route.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
         let subject: Subject | null;
         if (route.auth === 'none') {
-          // Open routes (bijv. een webhook met een eigen token) controleren zelf; een onbekend token is hier geen fout.
+          // Open routes (e.g. a webhook with its own token) check for themselves; an unknown token is not an error here.
           try {
             subject = await authenticate(req);
           } catch {
@@ -408,14 +408,14 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
         if (!res.headersSent) send(res, 200, result);
         return;
       }
-      send(res, pathMatched ? 405 : 404, { error: pathMatched ? 'Methode niet toegestaan' : 'Niet gevonden' });
+      send(res, pathMatched ? 405 : 404, { error: pathMatched ? 'Method not allowed' : 'Not found' });
     } catch (err) {
       if (err instanceof ServryError) {
         fail(err.status, err.message, err.details ?? undefined);
       } else {
         span.recordException(err);
-        log.error(`Interne fout bij ${req.method} ${state.route}`, { error: err });
-        fail(500, 'Interne fout');
+        log.error(`Internal error at ${req.method} ${state.route}`, { error: err });
+        fail(500, 'Internal error');
       }
     }
   }

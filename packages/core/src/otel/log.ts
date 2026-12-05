@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Logging voor Servry: leesbare tekst bij ontwikkelen, JSON-regels in een container.
+// Logging for Servry: readable text during development, JSON lines in a container.
 //
-// JSON-regels (één object per regel op stdout/stderr) leest elke cloud native logverzamelaar zonder extra
-// configuratie: Fluent Bit, Vector, Promtail/Alloy (Loki) en de filelog-receiver van de OpenTelemetry Collector.
-// Elke regel binnen een verzoek krijgt trace_id en span_id, zodat je van een logregel naar de trace kunt.
-// Met een OTLP-endpoint gaan dezelfde regels ook als OTLP-logs naar de Collector.
+// Every cloud-native log collector reads JSON lines (one object per line on stdout/stderr) without extra
+// configuration: Fluent Bit, Vector, Promtail/Alloy (Loki) and the filelog receiver of the OpenTelemetry Collector.
+// Every line within a request gets trace_id and span_id, so you can go from a log line to the trace.
+// With an OTLP endpoint the same lines also go to the Collector as OTLP logs.
 
 import { nowNs, tracer, type Attributes } from './trace.ts';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LogFormat = 'text' | 'json';
 
-/** SeverityNumber uit het OpenTelemetry-logdatamodel (DEBUG=5, INFO=9, WARN=13, ERROR=17). */
+/** SeverityNumber from the OpenTelemetry log data model (DEBUG=5, INFO=9, WARN=13, ERROR=17). */
 export const SEVERITY: Record<LogLevel, number> = { debug: 5, info: 9, warn: 13, error: 17 };
 
 export interface LogRecord {
@@ -37,7 +37,7 @@ const defaultWriter: LogWriter = (line, level) => {
   else process.stdout.write(line + '\n');
 };
 
-/** Zet een Error-attribuut om naar de OTel-attributen exception.type, exception.message en exception.stacktrace. */
+/** Converts an Error attribute to the OTel attributes exception.type, exception.message and exception.stacktrace. */
 function normalize(attrs: Record<string, unknown> | undefined): Attributes {
   const out: Attributes = {};
   for (const [k, v] of Object.entries(attrs ?? {})) {
@@ -110,13 +110,13 @@ export class Logger {
     try {
       this.write(this.render(record), level);
     } catch {
-      // Een volle of gesloten stdout mag Servry niet laten vallen.
+      // A full or closed stdout must not bring Servry down.
     }
     for (const p of this.processors) {
       try {
         p.onEmit(record);
       } catch {
-        // idem voor een kapotte exporter
+        // same for a broken exporter
       }
     }
   }
@@ -135,7 +135,7 @@ export class Logger {
       for (const [k, v] of Object.entries(r.attributes)) if (!(k in line)) line[k] = v;
       return JSON.stringify(line);
     }
-    // Tekst: zoals console.log, met een stacktrace als die er is.
+    // Text: like console.log, with a stack trace if there is one.
     const extra = Object.entries(r.attributes).filter(([k]) => !k.startsWith('exception.'));
     let line = r.message + (extra.length ? ` ${extra.map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(' ')}` : '');
     const stack = r.attributes['exception.stacktrace'] ?? r.attributes['exception.message'];
@@ -153,5 +153,5 @@ export class Logger {
   }
 }
 
-/** De logger van dit proces. */
+/** The logger of this process. */
 export const log = new Logger();

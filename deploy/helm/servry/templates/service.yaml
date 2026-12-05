@@ -14,7 +14,7 @@ spec:
       port: {{ .Values.service.port }}
       targetPort: http
       protocol: TCP
-    # Beheerpoort (healthz, readyz, metrics): alleen binnen het cluster, niet via de ingress.
+    # Operations port (healthz, readyz, metrics): only inside the cluster, not through the ingress.
     - name: ops
       port: {{ .Values.service.opsPort }}
       targetPort: ops

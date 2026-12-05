@@ -41,7 +41,7 @@ export function checkIntegerRange(fields: FieldDef[], row: Row): void {
   if (keys.length) throw new ValidationError(errors[keys[0]], { fields: errors });
 }
 
-/** Zet een waarde om naar het opslagformaat van een veldtype. */
+/** Converts a value to the storage format of a field type. */
 export function toDb(field: FieldDef, value: unknown): SqlValue {
   if (value === undefined || value === null || value === '') {
     return field.type === 'string' || field.type === 'text' ? (value === '' ? '' : null) : null;
@@ -53,22 +53,22 @@ export function toDb(field: FieldDef, value: unknown): SqlValue {
       return JSON.stringify(value);
     case 'integer': {
       const n = Math.trunc(Number(value));
-      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' moet een geheel getal zijn`);
+      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' must be a whole number`);
       return n;
     }
     case 'number': {
       const n = Number(value);
-      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' moet een getal zijn`);
+      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' must be a number`);
       return n;
     }
     case 'datetime': {
       const d = value instanceof Date ? value : new Date(String(value));
-      if (Number.isNaN(d.getTime())) throw new ValidationError(`'${field.name}' is geen geldige datum/tijd`);
+      if (Number.isNaN(d.getTime())) throw new ValidationError(`'${field.name}' is not a valid date/time`);
       return d.toISOString();
     }
     case 'date': {
       const s = String(value);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new ValidationError(`'${field.name}' moet een datum zijn (JJJJ-MM-DD)`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new ValidationError(`'${field.name}' must be a date (YYYY-MM-DD)`);
       return s;
     }
     default:
@@ -76,7 +76,7 @@ export function toDb(field: FieldDef, value: unknown): SqlValue {
   }
 }
 
-/** Zet een opgeslagen waarde terug naar de JavaScript-waarde. */
+/** Converts a stored value back to the JavaScript value. */
 export function fromDb(field: FieldDef, value: unknown): unknown {
   if (value === null || value === undefined) return null;
   switch (field.type) {

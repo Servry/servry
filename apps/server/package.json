@@ -2,7 +2,7 @@
   "name": "@servry/server",
   "version": "0.1.0",
   "private": true,
-  "description": "Servry-server: laadt de modules en serveert de API en de web-UI.",
+  "description": "Servry server: loads the modules and serves the API and the web UI.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "dependencies": {

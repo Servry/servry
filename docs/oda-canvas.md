@@ -53,9 +53,9 @@ kubectl -n components get exposedapis
 |---|---|
 | `componentMetadata` | `id` (value `oda.id`, default `servry`), name, chart `appVersion`, description, optional `functionalBlock` and `status` |
 | `coreFunction.exposedAPIs` | TMF621 Trouble Ticket v5, TMF632 Party Management v5, TMF629 Customer Management v5 and TMF651 Agreement Management v4, each with its specification URL, its path under `/tmf-api/` and the service port |
-| `eventNotification.publishedEvents` | TMF621 trouble ticket events, delivered through the hub at `/tmf-api/troubleTicket/v5/hub` (see [cloud-native integrations](08-cloud-native-koppelingen.md)) |
+| `eventNotification.publishedEvents` | TMF621 trouble ticket events, delivered through the hub at `/tmf-api/troubleTicket/v5/hub` (see [cloud-native integrations](08-cloud-native-integrations.md)) |
 | `managementFunction.exposedAPIs` | Prometheus metrics at `/metrics` on the ops port (`service.opsPort`, default 9464) |
-| `securityFunction.componentRole` | Servry's roles (admin, case_manager, agent, customer); what each role may do is defined by the [access-control model](07-rechtenmodel.md) |
+| `securityFunction.componentRole` | Servry's roles (admin, case_manager, agent, customer); what each role may do is defined by the [access-control model](07-access-control-model.md) |
 
 All APIs keep Servry's own authentication and access control: the Canvas gateway routes requests, but every request is
 still checked against the same permissions as the REST API.

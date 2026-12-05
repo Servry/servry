@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Beheerpoort voor Kubernetes en Prometheus, los van de publieke API (standaard poort 9464):
-//   /healthz  liveness: het proces leeft
-//   /readyz   readiness: de database antwoordt en de server stopt niet
-//   /metrics  Prometheus-metrics (tekstformaat 0.0.4)
-// Zo komen metrics en probes niet via de ingress naar buiten.
+// Operations port for Kubernetes and Prometheus, separate from the public API (default port 9464):
+//   /healthz  liveness: the process is alive
+//   /readyz   readiness: the database answers and the server is not stopping
+//   /metrics  Prometheus metrics (text format 0.0.4)
+// This keeps metrics and probes from being exposed through the ingress.
 
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Platform } from './platform.ts';
 import { log } from './otel/log.ts';
 
 export interface OpsOptions {
-  /** Geeft false terug zodra de server afsluit; dan meldt /readyz 503 en stuurt Kubernetes geen verkeer meer. */
+  /** Returns false once the server shuts down; /readyz then reports 503 and Kubernetes stops sending traffic. */
   ready?: () => boolean;
 }
 
@@ -22,29 +22,29 @@ function reply(res: ServerResponse, status: number, body: string, type = 'text/p
 export function createOpsHandler(platform: Platform, opts: OpsOptions = {}) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-    if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Methode niet toegestaan\n');
+    if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Method not allowed\n');
     switch (path) {
       case '/healthz':
       case '/livez':
         return reply(res, 200, 'ok\n');
       case '/readyz': {
-        if (opts.ready && !opts.ready()) return reply(res, 503, 'afsluiten\n');
+        if (opts.ready && !opts.ready()) return reply(res, 503, 'shutting down\n');
         try {
           await platform.store.ping();
           return reply(res, 200, 'ok\n');
         } catch {
-          return reply(res, 503, 'database niet bereikbaar\n');
+          return reply(res, 503, 'database not reachable\n');
         }
       }
       case '/metrics':
         try {
           return reply(res, 200, await platform.metrics.render(), 'text/plain; version=0.0.4; charset=utf-8');
         } catch (err) {
-          log.error('Metrics maken faalde', { error: err });
-          return reply(res, 500, 'metrics niet beschikbaar\n');
+          log.error('Building metrics failed', { error: err });
+          return reply(res, 500, 'metrics not available\n');
         }
       default:
-        return reply(res, 404, 'niet gevonden\n');
+        return reply(res, 404, 'not found\n');
     }
   };
 }

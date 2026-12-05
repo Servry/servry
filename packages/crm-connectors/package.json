@@ -1,7 +1,7 @@
 {
   "name": "@servry/crm-connectors",
   "version": "0.1.0",
-  "description": "Koppelingen met externe CRM's voor Servry: accounts, contactpersonen en contracten (SLA-niveau) synchroniseren.",
+  "description": "Connectors to external CRMs for Servry: synchronise accounts, contacts and contracts (SLA level).",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": {
