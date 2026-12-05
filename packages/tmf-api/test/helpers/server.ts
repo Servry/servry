@@ -50,10 +50,11 @@ export const auditModule: ServryModule = {
   ],
 };
 
-export async function start(t: { after: (fn: () => void) => void }) {
+export async function start(t: { after: (fn: () => void) => void }, opts: { events?: boolean } = {}) {
   let now = new Date('2026-11-30T10:00:00Z');
   const p = await Platform.create({
     ...(await testDb()),
+    ...(opts.events ? { events: { enabled: true } } : {}),
     modules: [coreModule, caseManagementModule, tmfApiModule, auditModule],
     clock: () => now,
   });

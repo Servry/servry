@@ -1,7 +1,7 @@
 # T10 — TMF688 en `/hub`: abonnementen en meldingen
 
-status: open
-owner: —
+status: done
+owner: Claude
 release: Servry 1.0 · mijlpaal TM Forum-rand
 depends on: T08
 

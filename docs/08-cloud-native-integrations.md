@@ -139,6 +139,25 @@ events:
 - **Geheime velden** (token-hashes) gaan nooit mee. Voorbeelddata maakt geen gebeurtenissen.
 - **Privacy:** gebeurtenissen bevatten persoonsgegevens, zoals namen en e-mailadressen. De broker valt daarmee onder je AVG-verwerking: regel daar ook toegang en bewaartermijn.
 
+### TM Forum subscriptions (`/hub`)
+
+Besides the CloudEvents sink for the whole installation, each user or system can subscribe to TMF621 notifications in the TM Forum way, with its own token and permissions:
+
+```http
+POST /tmf-api/troubleTicket/v5/hub
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "callback": "https://listener.example.org/tmf", "query": "eventType=TroubleTicketStatusChangeEvent" }
+```
+
+- Servry POSTs each notification to `<callback>/listener/<eventType>`, for example `/listener/troubleTicketCreateEvent`, in the TMF event format (`eventId`, `eventTime`, `eventType`, `event.troubleTicket`). Events: `TroubleTicketCreateEvent`, `TroubleTicketAttributeValueChangeEvent`, `TroubleTicketStatusChangeEvent` and `TroubleTicketDeleteEvent`.
+- **Permissions at delivery:** a notification is sent only if the subscriber may read the ticket at that moment, and only with the fields they may see. A change they may not see sends nothing: an attribute change only when at least one changed field is readable for them, a new note only when they may read that note (a customer never hears about an internal work note). A ticket that was deleted before delivery is only announced by its delete event.
+- **Private to the subscriber:** subscriptions and their callbacks are not part of the shared CloudEvents stream.
+- **Same guarantees as the outbox:** notifications are queued in the transaction of the change, delivered per subscription in order, at least once (deduplicate on `eventId`), with the same backoff; after 20 failed attempts a notification is given up (`dead`).
+- **Callback security (SSRF):** only `https`; no private, loopback or link-local addresses, also after DNS resolution at every delivery; no redirects; 10 s timeout. `SERVRY_TMF_HUB_ALLOW_PRIVATE=1` allows private addresses over `https` (for example a listener inside the cluster). Development mode (`SERVRY_DEV=1`) is the only exception to `https`, and only for a listener on the same machine (loopback addresses); `http` to any other address is always refused.
+- Cancel with `DELETE /tmf-api/troubleTicket/v5/hub/{id}`. Details in [`packages/tmf-api`](../packages/tmf-api/README.md).
+
 ## Metrics
 
 | Metric | Type | Betekenis |
