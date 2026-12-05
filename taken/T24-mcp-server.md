@@ -1,19 +1,19 @@
-# T24 — MCP-server voor AI-agents
+# T24 — MCP server for AI agents
 
 status: open
 door: —
-oplevering: Servry 1.0 · mijlpaal werkplek en kanalen
+oplevering: Servry 1.0 · milestone workspace and channels
 afhankelijk van: T01
 
-## Doel
-AI-agents werken via het Model Context Protocol met Servry, onder dezelfde rechten en audit als mensen.
+## Goal
+AI agents work with Servry through the Model Context Protocol, under the same permissions and audit as people.
 
 ## Scope
-- Endpoint `/mcp` met het Streamable HTTP-transport en JSON-RPC 2.0 volgens de actuele MCP-specificatie (controleer de versie op modelcontextprotocol.io).
-- `initialize`, `tools/list`, `tools/call`. Tools: tabellen tonen, records zoeken en lezen, aanmaken, wijzigen, tijdlijn, toegang uitleggen.
-- Inloggen met een API-token (later OIDC uit T12). Elke actie onder die gebruiker; in de tijdlijn staat `via: mcp`.
-- Beschrijvingen van tools in begrijpelijke taal; invoer valideren met het schema.
+- Endpoint `/mcp` with the Streamable HTTP transport and JSON-RPC 2.0 according to the current MCP specification (check the version on modelcontextprotocol.io).
+- `initialize`, `tools/list`, `tools/call`. Tools: list tables, search and read records, create, update, timeline, explain access.
+- Sign-in with an API token (later OIDC from T12). Every action runs as that user; the timeline shows `via: mcp`.
+- Tool descriptions in plain language; validate input against the schema.
 
-## Acceptatiecriteria
-- Tests: een agent zonder recht kan niets lezen of wijzigen; acties staan in de tijdlijn met `via: mcp`.
-- Documentatie: een agent koppelen.
+## Acceptance criteria
+- Tests: an agent without permission can read or change nothing; actions are in the timeline with `via: mcp`.
+- Documentation: connecting an agent.

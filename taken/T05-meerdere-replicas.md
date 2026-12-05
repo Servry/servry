@@ -1,20 +1,20 @@
-# T05 — Meerdere replica's: vergrendeling voor outbox en migraties
+# T05 — Multiple replicas: locking for the outbox and migrations
 
 status: open
 door: —
-oplevering: Servry 1.0 · mijlpaal productieklaar
+oplevering: Servry 1.0 · milestone production-ready
 afhankelijk van: T04, T29
 
-## Doel
-Met PostgreSQL of MySQL kunnen meerdere Servry-pods tegelijk draaien.
+## Goal
+With PostgreSQL or MySQL, several Servry pods can run at the same time.
 
 ## Scope
-- **Dispatcher van de outbox:** alleen één replica levert tegelijk af, zodat de volgorde behouden blijft. Gebruik een lease in de tabel `_lease` (`name`, `owner`, `until`): een replica neemt of verlengt de lease met één `UPDATE ... WHERE owner = ? OR until < ?`; werkt in elk dialect.
-- **Migraties:** bij gelijktijdig opstarten migreert er één tegelijk (`pg_advisory_lock` in PostgreSQL, `GET_LOCK` in MySQL, op één vaste verbinding).
-- **Helm:** meer dan één replica toestaan zodra de database niet SQLite is (`RollingUpdate`, PodDisruptionBudget). Met SQLite blijft de chart weigeren.
-- Readiness meldt pas `ok` na een geslaagde migratie.
+- **Outbox dispatcher:** only one replica delivers at a time, so the order is preserved. Use a lease in the `_lease` table (`name`, `owner`, `until`): a replica takes or renews the lease with one `UPDATE ... WHERE owner = ? OR until < ?`; this works in every dialect.
+- **Migrations:** when several replicas start at the same time, one migrates at a time (`pg_advisory_lock` in PostgreSQL, `GET_LOCK` in MySQL, on one fixed connection).
+- **Helm:** allow more than one replica as soon as the database is not SQLite (`RollingUpdate`, PodDisruptionBudget). With SQLite the chart keeps refusing.
+- Readiness reports `ok` only after a successful migration.
 
-## Acceptatiecriteria
-- Test met twee platforms op dezelfde database: maar één levert af, en na het stoppen van de eerste neemt de tweede het binnen de looptijd van de lease over.
-- Test: twee gelijktijdige migraties eindigen zonder fout en met één schema.
-- `helm lint` groen; docs/08 bijgewerkt.
+## Acceptance criteria
+- A test with two platforms on the same database: only one delivers, and after the first stops, the second takes over within the lease duration.
+- A test: two concurrent migrations finish without errors and with one schema.
+- `helm lint` green; docs/08 updated.

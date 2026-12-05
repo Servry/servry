@@ -1,18 +1,18 @@
-# T20 — Notificaties
+# T20 — Notifications
 
 status: open
 door: —
-oplevering: Servry 1.0 · mijlpaal werkplek en kanalen
+oplevering: Servry 1.0 · milestone workspace and channels
 afhankelijk van: T18
 
-## Doel
-Gebruikers krijgen een melding bij toewijzing, statuswijziging en een reactie van de andere partij: in de webinterface en per e-mail.
+## Goal
+Users get a notification on assignment, a status change and a reply from the other party: in the web interface and by email.
 
 ## Scope
-- Tabel `notification` (gebruiker, soort, record, gelezen op); aangemaakt door hooks.
-- API: lijst, als gelezen markeren. Iedereen ziet alleen zijn eigen notificaties.
-- E-mail via T18, met voorkeuren per gebruiker.
-- Webinterface: een bel met het aantal ongelezen.
+- A `notification` table (user, kind, record, read at); created by hooks.
+- API: list, mark as read. Everyone sees only their own notifications.
+- Email through T18, with preferences per user.
+- Web interface: a bell with the number of unread notifications.
 
-## Acceptatiecriteria
-- Tests: wie krijgt welke notificatie; niemand krijgt notificaties over records die hij niet mag lezen.
+## Acceptance criteria
+- Tests: who gets which notification; nobody gets notifications about records they may not read.
