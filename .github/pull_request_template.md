@@ -17,7 +17,7 @@
 - [ ] Alle toegang tot records via `RecordService` en het rechtenmodel
 - [ ] SQL alleen met parameters
 - [ ] Geen geheimen in code, configuratie of logs
-- [ ] Only open, vendor-neutral standards at integration points; integration contracts preserved: changes reachable via the REST API and emitted as CloudEvents, no breaking change to event types or payloads (or noted below)
+- [ ] Use only open, vendor-neutral standards at integration points. For new or changed records, fields and state transitions intended for documented external integrations, verify authorized REST access and emission of the corresponding CloudEvents. Preserve existing permissions and tenant boundaries. Keep internal-only records, fields, transitions and notes out of public responses and event payloads. Describe any compatibility changes below.
 - [ ] Documentatie bijgewerkt waar de taak dat vraagt
 - [ ] Taakbestand op `status: review`
 
