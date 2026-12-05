@@ -77,7 +77,7 @@ class Connection {
       } else if (type === 12 && stage === 'proof') {
         scram!.verify(data.toString('utf8', 4));
         stage = 'verified';
-      } else throw new Error('Onverwachte PostgreSQL-aanmeldmethode');
+      } else throw new Error('Unexpected PostgreSQL authentication method');
     }
   }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Eén plek waar alle records doorheen gaan: lezen, aanmaken, wijzigen en verwijderen,
-// altijd met toegangscontrole, validatie, hooks van modules en een tijdlijn (audit).
+// One place that all records pass through: read, create, update and delete,
+// always with access control, validation, module hooks and a timeline (audit).
 
 import { randomUUID } from 'node:crypto';
 import type { FieldDef, Row, TableDef } from './schema.ts';
@@ -13,13 +13,13 @@ import { ForbiddenError, NotFoundError, ValidationError } from './errors.ts';
 import type { HookContext, Platform, TableHooks } from './platform.ts';
 
 export interface ListOptions {
-  /** Voorwaarde in dezelfde syntax als het beleid, bijv. { status: { $in: ['new'] }, assigned_to: '$user.id' }. */
+  /** Condition in the same syntax as the policies, e.g. { status: { $in: ['new'] }, assigned_to: '$user.id' }. */
   filter?: unknown;
   sort?: string;
   order?: 'asc' | 'desc';
   limit?: number;
   offset?: number;
-  /** Vrije zoektekst op de zoekvelden van de tabel. */
+  /** Free search text on the table's search fields. */
   q?: string;
 }
 
@@ -57,13 +57,13 @@ export class RecordService {
     return this.p.schema.get(table);
   }
 
-  /** Leest een record zonder toegangscontrole (alleen voor intern gebruik). */
+  /** Reads a record without access control (internal use only). */
   async load(table: string, id: string): Promise<Row | undefined> {
     const raw = await this.p.store.get(`SELECT * FROM ${q(table)} WHERE "id" = ?`, [id]);
     return raw ? rowFromDb(this.def(table), raw) : undefined;
   }
 
-  /** Zoekt records zonder toegangscontrole op eenvoudige gelijkheid (intern, bijv. voor hooks en connectoren). */
+  /** Finds records without access control by simple equality (internal, e.g. for hooks and connectors). */
   async find(table: string, where: Record<string, unknown>): Promise<Row[]> {
     const def = this.def(table);
     const parts: string[] = [];
@@ -117,8 +117,8 @@ export class RecordService {
       }
       if (f.type === 'reference') {
         const target = await this.load(f.ref!, String(v));
-        // Een verwijzing die de gebruiker zelf invult, moet naar een record wijzen dat hij mag zien.
-        // Zo kan niemand via verwijzingen het bestaan van records aftasten.
+        // A reference that the user fills in must point to a record they may see.
+        // This way nobody can probe the existence of records through references.
         const visible = target && (s.system || !userFields.has(f.name) || (await this.p.access.canRow(s, f.ref!, 'read', target)));
         if (!visible) errors[f.name] = `'${label}' refers to an unknown record`;
       }
@@ -139,7 +139,7 @@ export class RecordService {
     const queryable = this.p.access.queryableFields(s, table);
     const limit = Math.min(200, Math.max(1, Math.trunc(Number(opts.limit ?? 50)) || 50));
     const offset = Math.max(0, Math.trunc(Number(opts.offset ?? 0)) || 0);
-    // Geen enkele leesregel: dan is de lijst leeg (en verraden we niets over filters of sortering).
+    // Not a single read rule: then the list is empty (and we reveal nothing about filters or sorting).
     if (!queryable.size) return { rows: [], total: 0, limit, offset };
 
     if (opts.filter !== undefined && opts.filter !== null && opts.filter !== '') {
@@ -328,7 +328,7 @@ export class RecordService {
     });
   }
 
-  /** Tijdlijn van een record, gefilterd op de velden die de gebruiker mag zien. */
+  /** Timeline of a record, filtered on the fields that the user may see. */
   async timeline(s: Subject, table: string, id: string): Promise<TimelineEntry[]> {
     this.def(table);
     const row = await this.load(table, id);
@@ -377,7 +377,7 @@ export class RecordService {
     return this.present(s, table, row);
   }
 
-  /** Maakt een record klaar voor de buitenwereld: berekende velden, veldmasker, rechten en weergavenamen. */
+  /** Prepares a record for the outside world: computed fields, field mask, permissions and display names. */
   async present(s: Subject, table: string, row: Row, cache: NameCache = new Map()): Promise<Row> {
     const def = this.p.schema.get(table);
     const now = this.p.now();
@@ -408,7 +408,7 @@ export class RecordService {
     return out;
   }
 
-  /** Weergavenaam van een record, alleen als de gebruiker dat record én het weergaveveld mag zien. */
+  /** Display name of a record, only if the user may see that record and its display field. */
   async displayName(s: Subject, table: string, id: string, cache: NameCache = new Map()): Promise<string | null> {
     const key = `${table}:${id}`;
     if (cache.has(key)) return cache.get(key)!;

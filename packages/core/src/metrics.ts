@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Prometheus-metrics zonder afhankelijkheden: tellers, meters en histogrammen in het tekstformaat 0.0.4.
-// Dat formaat lezen Prometheus, de Prometheus Operator (ServiceMonitor), Thanos, Cortex en de OpenTelemetry Collector.
-// Dezelfde metrics kunnen ook via OTLP worden gepusht (zie otel/otlp.ts).
+// Prometheus metrics without dependencies: counters, gauges and histograms in text format 0.0.4.
+// Prometheus, the Prometheus Operator (ServiceMonitor), Thanos, Cortex and the OpenTelemetry Collector read that format.
+// The same metrics can also be pushed through OTLP (see otel/otlp.ts).
 
 import { log } from './otel/log.ts';
 
@@ -10,7 +10,7 @@ export type Labels = Record<string, string>;
 export interface MetricSample {
   labels?: Labels;
   value: number;
-  /** Achtervoegsel op de naam, bijv. '_bucket', '_sum' of '_count' bij histogrammen. */
+  /** Suffix on the name, e.g. '_bucket', '_sum' or '_count' for histograms. */
   suffix?: string;
 }
 
@@ -137,7 +137,7 @@ export class Histogram extends Metric {
 
 export type Collector = () => MetricFamily[] | Promise<MetricFamily[]>;
 
-/** Verzameling metrics van één platform. Modules leveren extra metrics via een collector, die bij elke scrape draait. */
+/** The metrics of one platform. Modules add metrics through a collector, which runs on every scrape. */
 export class MetricsRegistry {
   private metrics = new Map<string, Metric>();
   private collectors: Collector[] = [];
@@ -170,8 +170,8 @@ export class MetricsRegistry {
   }
 
   /**
-   * Alle metrics als families: voor /metrics (Prometheus) en voor OTLP-export. Een collector die faalt, slaat
-   * alleen zijn eigen metrics over. Ongeldige of dubbele namen vallen weg (de eerste wint).
+   * All metrics as families: for /metrics (Prometheus) and for OTLP export. A failing collector only skips
+   * its own metrics. Invalid or duplicate names are dropped (the first one wins).
    */
   async collect(): Promise<MetricFamily[]> {
     const families: MetricFamily[] = [...this.metrics.values()].map((m) => m.collect());
@@ -193,7 +193,7 @@ export class MetricsRegistry {
     });
   }
 
-  /** Alle metrics als Prometheus-tekst (formaat 0.0.4). */
+  /** All metrics as Prometheus text (format 0.0.4). */
   async render(): Promise<string> {
     const lines: string[] = [];
     for (const f of await this.collect()) {
@@ -205,14 +205,14 @@ export class MetricsRegistry {
   }
 }
 
-/** Standaardmetrics van het proces, met dezelfde namen als de gangbare Prometheus-clients. */
+/** Standard process metrics, with the same names as the common Prometheus clients. */
 export function processMetrics(): MetricFamily[] {
   const cpu = process.cpuUsage();
   const mem = process.memoryUsage();
   return [
     { name: 'process_cpu_user_seconds_total', help: 'CPU time in user mode', type: 'counter', samples: [{ value: cpu.user / 1e6 }] },
     { name: 'process_cpu_system_seconds_total', help: 'CPU time in system mode', type: 'counter', samples: [{ value: cpu.system / 1e6 }] },
-    { name: 'process_resident_memory_bytes', help: 'Werkgeheugen (RSS) in bytes', type: 'gauge', samples: [{ value: mem.rss }] },
+    { name: 'process_resident_memory_bytes', help: 'Resident memory (RSS) in bytes', type: 'gauge', samples: [{ value: mem.rss }] },
     { name: 'process_start_time_seconds', help: 'Start time of the process (Unix time)', type: 'gauge', samples: [{ value: Math.round(Date.now() / 1000 - process.uptime()) }] },
     { name: 'nodejs_heap_size_used_bytes', help: 'Node.js heap used', type: 'gauge', samples: [{ value: mem.heapUsed }] },
     { name: 'nodejs_heap_size_total_bytes', help: 'Node.js heap total', type: 'gauge', samples: [{ value: mem.heapTotal }] },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Het platform laadt modules: elke module levert tabellen, beleid, hooks, routes en voorbeelddata.
-// Zo kan elk deelproject (Case Management, ITSM, HR, ...) een losse repository en release worden.
+// The platform loads modules: each module supplies tables, policies, hooks, routes and sample data.
+// This way each subproject (Case Management, ITSM, HR, ...) can become a separate repository and release.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -22,11 +22,11 @@ export interface HookContext {
   subject: Subject;
   platform: Platform;
   now: Date;
-  /** Het record dat wordt opgeslagen; een before-hook mag het aanpassen. */
+  /** The record being stored; a before hook may change it. */
   row: Row;
-  /** Bij wijzigen en verwijderen: het record zoals het was. */
+  /** On update and delete: the record as it was. */
   prev?: Row;
-  /** Velden die de aanroeper zelf heeft ingevuld of gewijzigd. */
+  /** Fields that the caller filled in or changed. */
   changed: Set<string>;
 }
 
@@ -41,7 +41,7 @@ export interface TableHooks {
   afterDelete?: Hook;
 }
 
-/** Vult de gebruiker aan met afgeleide eigenschappen en rollen (bijv. account_ids, customer_admin). */
+/** Adds derived properties and roles to the user (e.g. account_ids, customer_admin). */
 export type SubjectEnricher = (subject: Subject, platform: Platform) => void | Promise<void>;
 
 export interface RouteContext {
@@ -51,7 +51,7 @@ export interface RouteContext {
   params: Record<string, string>;
   query: URLSearchParams;
   body: unknown;
-  /** null bij routes met auth: 'none' en geen geldige inlog. */
+  /** null for routes with auth: 'none' and no valid sign-in. */
   subject: Subject | null;
   platform: Platform;
 }
@@ -59,7 +59,7 @@ export interface RouteContext {
 export interface Route {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
-  /** Standaard 'user': een ingelogde gebruiker is verplicht. */
+  /** Default 'user': a signed-in user is required. */
   auth?: 'user' | 'none';
   handler: (ctx: RouteContext) => unknown;
   /**
@@ -76,13 +76,13 @@ export interface ServryModule {
   description?: string;
   dependsOn?: string[];
   tables?: TableDef[];
-  /** Velden toevoegen aan tabellen van andere modules. */
+  /** Add fields to tables of other modules. */
   extend?: Record<string, FieldDef[]>;
   policies?: PolicyInput[];
   hooks?: Record<string, TableHooks>;
   subjectEnrichers?: SubjectEnricher[];
   routes?: Route[];
-  /** Voorbeelddata voor demo en ontwikkeling. */
+  /** Sample data for the demo and development. */
   seed?: (platform: Platform) => void | Promise<void>;
   onReady?: (platform: Platform) => void | Promise<void>;
   /**
@@ -90,7 +90,7 @@ export interface ServryModule {
    * number order: 0001, 0002, ... A released migration never changes.
    */
   migrations?: Migration[];
-  /** Eigen Prometheus-metrics van de module; draait bij elke scrape van /metrics. */
+  /** The module's own Prometheus metrics; runs on every scrape of /metrics. */
   metrics?: (platform: Platform) => MetricFamily[] | Promise<MetricFamily[]>;
 }
 
@@ -101,7 +101,7 @@ export interface PlatformOptions {
   dbOptions?: DbOptions;
   modules: ServryModule[];
   clock?: () => Date;
-  /** Gebeurtenissen (CloudEvents) via de outbox; standaard uit. */
+  /** Events (CloudEvents) through the outbox; off by default. */
   events?: EventsOptions;
   /** Servry product version (SemVer) recorded in the migration registry; defaults to the version of @servry/core. */
   version?: string;
@@ -230,7 +230,7 @@ export class Platform {
     }
   }
 
-  /** Voor tests: zet de klok. */
+  /** For tests: sets the clock. */
   setClock(clock: () => Date): void {
     this.clock = clock;
   }
@@ -253,7 +253,7 @@ export class Platform {
   }
 
   async seed(): Promise<void> {
-    // Voorbeelddata hoort niet als gebeurtenis bij afnemers terecht te komen.
+    // Sample data should not end up with receivers as events.
     await this.events.withoutEvents(() =>
       this.store.transaction(async () => {
         for (const m of this.modules) await m.seed?.(this);
@@ -268,7 +268,7 @@ export class Platform {
     );
   }
 
-  /** Bouwt de gebruiker (Subject) op: rollen, soort gebruiker als rol, en aanvullingen van modules. */
+  /** Builds the user (Subject): roles, the user kind as a role, and additions from modules. */
   async subjectFor(userId: string): Promise<Subject | null> {
     const user = await this.records.load('user', userId);
     if (!user || !user.active) return null;
@@ -293,7 +293,7 @@ export class Platform {
     return row ? this.subjectFor(String(row.id)) : null;
   }
 
-  /** Maakt een nieuw API-token voor een gebruiker. Alleen de hash wordt opgeslagen. */
+  /** Creates a new API token for a user. Only the hash is stored. */
   async issueToken(userId: string): Promise<string> {
     const token = `servry_${randomBytes(24).toString('base64url')}`;
     await this.store.transaction(async () => {

@@ -95,8 +95,8 @@ class Connection {
   async query(sql: string, params: SqlValue[] = []): Promise<QueryResult> {
     try {
       return await this.packets.wire.timed(this.timeout, async () => {
-        // MySQL 8.4 weigert deze transactiecommando's in COM_STMT_PREPARE (1295).
-        // Alleen vaste grammatica zonder waarden of meerdere statements mag via COM_QUERY.
+        // MySQL 8.4 refuses these transaction commands in COM_STMT_PREPARE (1295).
+        // Only fixed grammar without values or multiple statements may go through COM_QUERY.
         const control = /^(?:BEGIN|START TRANSACTION|(?:SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO(?: SAVEPOINT)?) [a-z_][a-z0-9_]{0,63})$/i;
         if (params.length === 0 && control.test(sql.trim())) {
           await this.packets.command(3, Buffer.from(sql.trim()));

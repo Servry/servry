@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Stelt het platform samen uit de modules. Een installatie kiest zelf welke modules ze aanzet.
+// Assembles the platform from the modules. Each installation chooses which modules it enables.
 
 import { Platform, coreModule } from '@servry/core';
 import type { DbOptions, EventsOptions, ServryModule } from '@servry/core';

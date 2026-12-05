@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Toegangsbeleid als data: declaratief, te valideren, te testen en in git te beheren.
+// Access policies as data: declarative, and possible to validate, test and manage in git.
 
 import type { SchemaRegistry } from '../schema.ts';
 import { ValidationError } from '../errors.ts';
@@ -8,14 +8,14 @@ export type Action = 'read' | 'create' | 'update' | 'delete';
 export const ACTIONS: Action[] = ['read', 'create', 'update', 'delete'];
 
 export type Scalar = string | number | boolean | null;
-/** Verwijzing naar een eigenschap van de ingelogde gebruiker, geschreven als "$user.groups". */
+/** Reference to a property of the signed-in user, written as "$user.groups". */
 export interface UserRef {
   $user: string;
 }
 export type Operand = Scalar | Scalar[] | UserRef;
 export type CmpOp = 'eq' | 'ne' | 'in' | 'nin' | 'gt' | 'gte' | 'lt' | 'lte' | 'null';
 
-/** Genormaliseerde voorwaarde (AST). Wordt zowel naar SQL als naar een JS-predicaat vertaald. */
+/** Normalised condition (AST). Translated both to SQL and to a JS predicate. */
 export type Cond =
   | { kind: 'true' }
   | { kind: 'false' }
@@ -23,42 +23,42 @@ export type Cond =
   | { kind: 'or'; items: Cond[] }
   | { kind: 'not'; item: Cond }
   | { kind: 'cmp'; field: string; op: CmpOp; value: Operand }
-  /** Referentieveld: de gebruiker mag `action` uitvoeren op het record waarnaar verwezen wordt (rechten erven). */
+  /** Reference field: the user may perform `action` on the referenced record (inherited permissions). */
   | { kind: 'can'; field: string; action: Action };
 
-/** Invoersyntax in Mongo-stijl, bijvoorbeeld { account: { $in: "$user.account_ids" }, confidential: false }. */
+/** Input syntax in Mongo style, for example { account: { $in: "$user.account_ids" }, confidential: false }. */
 export type ConditionInput = { [key: string]: unknown };
 
 export interface FieldRules {
-  /** Leesbare velden; standaard alle velden. */
+  /** Readable fields; all fields by default. */
   read?: string[] | '*';
-  /** Schrijfbare velden; standaard alle niet-systeemvelden. */
+  /** Writable fields; all non-system fields by default. */
   write?: string[] | '*';
-  /** Velden die altijd uitgesloten zijn (lezen én schrijven). */
+  /** Fields that are always excluded (reading and writing). */
   exclude?: string[];
 }
 
 export interface PolicyInput {
   id: string;
   description?: string;
-  /** Tabelnaam, of '*' voor alle tabellen (alleen zonder voorwaarde). */
+  /** Table name, or '*' for all tables (only without a condition). */
   table: string;
   actions: Action[];
-  /** Standaard 'allow'. Een 'deny' wint altijd van een 'allow'. */
+  /** 'allow' by default. A 'deny' always wins over an 'allow'. */
   effect?: 'allow' | 'deny';
-  /** De gebruiker moet minstens één van deze rollen hebben. Leeg of weggelaten = elke ingelogde gebruiker. */
+  /** The user must have at least one of these roles. Empty or omitted = every signed-in user. */
   roles?: string[];
-  /** Alleen bij 'deny': gebruikers met één van deze rollen vallen er niet onder. */
+  /** Only for 'deny': users with one of these roles are exempt. */
   exceptRoles?: string[];
-  /** Voorwaarde op het bestaande record (rij-niveau). */
+  /** Condition on the existing record (row level). */
   when?: ConditionInput;
   /**
-   * Voorwaarde waaraan een nieuw of gewijzigd record moet voldoen (create/update), zoals WITH CHECK in PostgreSQL.
-   * Standaard gelijk aan `when`, zodat niemand een record buiten zijn eigen bereik kan schuiven.
-   * `check: {}` betekent: geen extra eis na de wijziging.
+   * Condition that a new or changed record must satisfy (create/update), like WITH CHECK in PostgreSQL.
+   * Defaults to `when`, so nobody can move a record outside their own scope.
+   * `check: {}` means: no extra requirement after the change.
    */
   check?: ConditionInput;
-  /** Veldniveau-regels (alleen bij 'allow'). */
+  /** Field-level rules (only for 'allow'). */
   fields?: FieldRules;
 }
 
@@ -111,8 +111,8 @@ function parseOperand(v: unknown, where: string): Operand {
 }
 
 /**
- * Valideert en normaliseert een voorwaarde. Onbekende velden of operatoren geven direct een fout:
- * fouten in beleid worden bij het opstarten gevonden, niet pas in productie.
+ * Validates and normalises a condition. Unknown fields or operators fail immediately:
+ * errors in policies are found at startup, not only in production.
  */
 export function parseCondition(input: unknown, table: string, schema: SchemaRegistry): Cond {
   if (input === undefined || input === null) return { kind: 'true' };
@@ -156,7 +156,7 @@ export function parseCondition(input: unknown, table: string, schema: SchemaRegi
   return items.length === 1 ? items[0] : { kind: 'and', items };
 }
 
-/** Alle velden die in een voorwaarde voorkomen (voor indexen en voor controle van filters). */
+/** All fields that occur in a condition (for indexes and for checking filters). */
 export function condFields(c: Cond, out = new Set<string>()): Set<string> {
   switch (c.kind) {
     case 'and':

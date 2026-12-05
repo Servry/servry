@@ -101,7 +101,7 @@ export class PgError extends Error {
     this.code = code;
     const severity = fields.get('V') || fields.get('S') || '';
     this.severity = ['ERROR', 'FATAL', 'PANIC'].includes(severity) ? severity : 'ERROR';
-    if (fields.has('D')) this.detail = 'Detail afgeschermd';
+    if (fields.has('D')) this.detail = 'Detail withheld';
     this.retryable = code === '40001' || code === '40P01';
   }
 }

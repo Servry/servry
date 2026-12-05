@@ -31,13 +31,13 @@ async function outbox(p: Platform): Promise<Array<{ type: string; status: string
     .map((r) => ({ type: String(r.type), status: String(r.status), attempts: Number(r.attempts), event: JSON.parse(String(r.payload)) }));
 }
 
-/** Afnemer in het geheugen die je kunt laten falen. */
+/** In-memory receiver that you can make fail. */
 function memorySink(plan: (events: CloudEvent[]) => SendResult = (e) => ({ delivered: e.length })) {
   const received: CloudEvent[] = [];
   let calls = 0;
   const sink: EventSink & { received: CloudEvent[]; calls: () => number; plan: typeof plan } = {
     kind: 'test',
-    target: 'geheugen',
+    target: 'memory',
     received,
     calls: () => calls,
     plan,
@@ -65,12 +65,12 @@ function readAll(req: IncomingMessage): Promise<string> {
   });
 }
 
-test('Wijzigingen komen als CloudEvent in de outbox, in dezelfde transactie, zonder geheime velden', async () => {
+test('Changes arrive in the outbox as CloudEvents, in the same transaction, without secret fields', async () => {
   const { p } = await setup();
-  assert.equal((await p.events.stats()).pending, 0, 'voorbeelddata maakt geen gebeurtenissen');
+  assert.equal((await p.events.stats()).pending, 0, 'sample data creates no events');
 
   const fatima = (await p.subjectFor('u-fatima'))!;
-  const created = await p.records.create(fatima, 'case', { subject: 'Printer kapot', account: 'a-zorg', contact: 'c-eva' });
+  const created = await p.records.create(fatima, 'case', { subject: 'Printer broken', account: 'a-zorg', contact: 'c-eva' });
   let events = (await outbox(p));
   assert.equal(events.length, 1);
   const e = events[0].event;
@@ -84,7 +84,7 @@ test('Wijzigingen komen als CloudEvent in de outbox, in dezelfde transactie, zon
   const data = e.data as { actor: string; record: Record<string, unknown> };
   assert.equal(data.actor, 'u-fatima');
   assert.equal(data.record.number, created.number);
-  assert.equal(data.record.sla_policy, 'sla-goud', 'ook velden die hooks invullen gaan mee');
+  assert.equal(data.record.sla_policy, 'sla-goud', 'fields that hooks fill in are included too');
 
   await p.records.update(fatima, 'case', String(created.id), { status: 'in_progress' });
   events = (await outbox(p));
@@ -93,27 +93,27 @@ test('Wijzigingen komen als CloudEvent in de outbox, in dezelfde transactie, zon
   assert.deepEqual(changes.status, { from: 'new', to: 'in_progress' });
   assert.deepEqual((events[2].event.data as { from: string; to: string }).to, 'in_progress');
 
-  // Een mislukte wijziging (oplossen zonder oplossing) laat geen gebeurtenis achter.
+  // A failed change (resolving without a resolution) leaves no event behind.
   await assert.rejects(async () => await p.records.update(fatima, 'case', String(created.id), { status: 'resolved' }), /Fill in the resolution notes first/);
   assert.equal((await outbox(p)).length, 3);
 
-  // Geheime velden (token-hashes) gaan nooit mee.
-  await p.records.create(SYSTEM_SUBJECT, 'user', { name: 'Nieuwe collega', email: 'nieuw@voorbeeld.test', kind: 'staff', roles: ['agent'], active: true });
+  // Secret fields (token hashes) are never included.
+  await p.records.create(SYSTEM_SUBJECT, 'user', { name: 'New colleague', email: 'new@example.test', kind: 'staff', roles: ['agent'], active: true });
   const userEvent = (await outbox(p)).at(-1)!.event;
   assert.equal(userEvent.type, 'io.servry.user.created');
   assert.ok(!('api_token_hash' in (userEvent.data as { record: object }).record));
 
-  // Zonder 'enabled' wordt er niets vastgelegd.
+  // Without 'enabled' nothing is recorded.
   const off = await createPlatform({ ...(await testDb()), clock: () => new Date(START) });
   await off.seed();
-  await off.records.create((await off.subjectFor('u-fatima'))!, 'case', { subject: 'Geen events', account: 'a-zorg', contact: 'c-eva' });
+  await off.records.create((await off.subjectFor('u-fatima'))!, 'case', { subject: 'No events', account: 'a-zorg', contact: 'c-eva' });
   assert.equal((await off.events.stats()).pending, 0);
 });
 
-test('Dispatcher: op volgorde, opnieuw proberen met wachttijd, deels afgeleverd, en opgeven na te veel pogingen', async () => {
+test('Dispatcher: in order, retry with backoff, partly delivered, and giving up after too many attempts', async () => {
   const { p, advance } = await setup();
   const fatima = (await p.subjectFor('u-fatima'))!;
-  for (const subject of ['Eén', 'Twee', 'Drie']) await p.records.create(fatima, 'case', { subject, account: 'a-zorg', contact: 'c-eva' });
+  for (const subject of ['One', 'Two', 'Three']) await p.records.create(fatima, 'case', { subject, account: 'a-zorg', contact: 'c-eva' });
 
   const sink = memorySink(() => ({ delivered: 0, error: 'HTTP 503' }));
   const d = new EventDispatcher(p, sink, { maxAttempts: 3 });
@@ -121,27 +121,27 @@ test('Dispatcher: op volgorde, opnieuw proberen met wachttijd, deels afgeleverd,
   assert.equal((await outbox(p))[0].attempts, 1);
   assert.equal((await p.store.get(`SELECT "last_error" FROM "_outbox" ORDER BY "seq" LIMIT 1`))!.last_error, 'HTTP 503');
 
-  // Nog niet aan de beurt: de afnemer wordt niet opnieuw aangeroepen.
+  // Not due yet: the receiver is not called again.
   await d.flush();
   assert.equal(sink.calls(), 1);
 
-  // Na de wachttijd: eerst maar één afgeleverd, daarna de rest.
+  // After the wait: first only one delivered, then the rest.
   advance(backoffMs(1));
-  sink.plan = () => ({ delivered: 1, error: 'Kafka-fout' });
+  sink.plan = () => ({ delivered: 1, error: 'Kafka error' });
   assert.deepEqual(await d.flush(), { delivered: 1, failed: 1, dead: 0 });
   advance(backoffMs(1));
   sink.plan = (e) => ({ delivered: e.length });
   assert.deepEqual(await d.flush(), { delivered: 2, failed: 0, dead: 0 });
   assert.deepEqual(
     sink.received.map((e) => (e.data as { record: { subject: string } }).record.subject),
-    ['Eén', 'Twee', 'Drie'],
-    'op volgorde afgeleverd',
+    ['One', 'Two', 'Three'],
+    'delivered in order',
   );
   assert.equal((await p.events.stats()).pending, 0);
 
-  // Een gebeurtenis die blijft falen wordt na maxAttempts opgegeven; de volgende gaat gewoon door.
+  // An event that keeps failing is given up after maxAttempts; the next one simply continues.
   await p.records.create(fatima, 'case', { subject: 'Gifpil', account: 'a-zorg', contact: 'c-eva' });
-  await p.records.create(fatima, 'case', { subject: 'Daarna', account: 'a-zorg', contact: 'c-eva' });
+  await p.records.create(fatima, 'case', { subject: 'Afterwards', account: 'a-zorg', contact: 'c-eva' });
   sink.plan = (e) => ((e[0].data as { record: { subject: string } }).record.subject === 'Gifpil' ? { delivered: 0, error: 'Ongeldig' } : { delivered: e.length });
   await d.flush();
   advance(backoffMs(1));
@@ -149,7 +149,7 @@ test('Dispatcher: op volgorde, opnieuw proberen met wachttijd, deels afgeleverd,
   advance(backoffMs(2));
   assert.deepEqual(await d.flush(), { delivered: 1, failed: 0, dead: 1 });
   assert.equal((await p.events.stats()).dead, 1);
-  assert.equal(sink.received.at(-1) && (sink.received.at(-1)!.data as { record: { subject: string } }).record.subject, 'Daarna');
+  assert.equal(sink.received.at(-1) && (sink.received.at(-1)!.data as { record: { subject: string } }).record.subject, 'Afterwards');
 
   const text = (await p.metrics.render());
   assert.match(text, /^servry_events_delivered_total\{sink="test"\} 4$/m);
@@ -158,12 +158,12 @@ test('Dispatcher: op volgorde, opnieuw proberen met wachttijd, deels afgeleverd,
   assert.match(text, /^servry_outbox_oldest_pending_age_seconds 0$/m);
 });
 
-test('De wachttijd verdubbelt per poging tot hooguit vijf minuten', () => {
+test('The wait doubles per attempt up to at most five minutes', () => {
   assert.deepEqual([1, 2, 3, 4].map(backoffMs), [1000, 2000, 4000, 8000]);
   assert.equal(backoffMs(30), 300_000);
 });
 
-test('HTTP-afnemer: CloudEvents in structured mode, met token, en stopt bij de eerste fout', async (t) => {
+test('HTTP receiver: CloudEvents in structured mode, with a token, and stops at the first error', async (t) => {
   const seen: Array<{ type: string; auth: string; body: CloudEvent }> = [];
   const url = await listen(
     t,
@@ -174,23 +174,23 @@ test('HTTP-afnemer: CloudEvents in structured mode, met token, en stopt bij de e
     }),
   );
   const event = (n: number): CloudEvent => ({ specversion: '1.0', id: `e${n}`, source: 'urn:servry:test', type: 'io.servry.case.created', data: { n } });
-  const sink = httpSink(`${url}/broker`, { token: 'geheim' });
+  const sink = httpSink(`${url}/broker`, { token: 'secret' });
   assert.deepEqual(await sink.send([event(1), event(2), event(3)]), { delivered: 1, error: 'HTTP 500' });
-  assert.equal(seen.length, 2, 'na de fout niets meer versturen');
+  assert.equal(seen.length, 2, 'send nothing more after the error');
   assert.equal(seen[0].type, 'application/cloudevents+json; charset=utf-8');
-  assert.equal(seen[0].auth, 'Bearer geheim');
+  assert.equal(seen[0].auth, 'Bearer secret');
   assert.deepEqual(seen[0].body, event(1));
   assert.throws(() => httpSink('ftp://elders'), /http or https URL/);
 });
 
-test('Strimzi Kafka Bridge-afnemer: sleutel per record, CloudEvents-header, foutcodes per bericht', async (t) => {
+test('Strimzi Kafka Bridge receiver: key per record, CloudEvents header, error codes per message', async (t) => {
   let request: { path: string; type: string; body: { records: Array<{ key: string; value: CloudEvent; headers: Array<{ key: string; value: string }> }> } } | null = null;
   const url = await listen(
     t,
     createHttp(async (req, res) => {
       request = { path: String(req.url), type: String(req.headers['content-type']), body: JSON.parse(await readAll(req)) };
       res.writeHead(200, { 'content-type': 'application/vnd.kafka.v2+json' });
-      res.end(JSON.stringify({ offsets: [{ partition: 0, offset: 41 }, { error_code: 40401, message: 'Topic bestaat niet' }] }));
+      res.end(JSON.stringify({ offsets: [{ partition: 0, offset: 41 }, { error_code: 40401, message: 'Topic does not exist' }] }));
     }),
   );
   const events: CloudEvent[] = [
@@ -198,17 +198,17 @@ test('Strimzi Kafka Bridge-afnemer: sleutel per record, CloudEvents-header, fout
     { specversion: '1.0', id: 'b', source: 's', type: 'io.servry.case.updated', subject: 'case/1' },
   ];
   const sink = kafkaBridgeSink(`${url}/`, 'servry.events');
-  assert.deepEqual(await sink.send(events), { delivered: 1, error: 'Kafka error 40401: Topic bestaat niet' });
+  assert.deepEqual(await sink.send(events), { delivered: 1, error: 'Kafka error 40401: Topic does not exist' });
   assert.equal(request!.path, '/topics/servry.events');
   assert.equal(request!.type, 'application/vnd.kafka.json.v2+json');
   const record = request!.body.records[0];
-  assert.equal(record.key, 'case/1', 'zelfde record → zelfde partitie → op volgorde');
+  assert.equal(record.key, 'case/1', 'same record → same partition → in order');
   assert.deepEqual(record.value, events[0]);
   assert.equal(Buffer.from(record.headers[0].value, 'base64').toString(), 'application/cloudevents+json; charset=UTF-8');
   assert.throws(() => kafkaBridgeSink(url, 'ongeldig topic!'), /Invalid Kafka topic name/);
 });
 
-test('Afnemer uit omgevingsvariabelen', () => {
+test('Receiver from environment variables', () => {
   assert.equal(sinkFromEnv({}), null);
   assert.equal(sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://broker-ingress.knative-eventing.svc.cluster.local/ns/default' })!.kind, 'http');
   const kafka = sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://bridge:8080', SERVRY_EVENTS_KIND: 'kafka-bridge' })!;
@@ -216,19 +216,19 @@ test('Afnemer uit omgevingsvariabelen', () => {
   assert.throws(() => sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://x', SERVRY_EVENTS_KIND: 'nats' }), /choose http or kafka-bridge/);
 });
 
-test('Ontvangen: structured en binary mode van CloudEvents, gewone JSON blijft gewone JSON', () => {
+test('Receiving: structured and binary mode of CloudEvents, plain JSON stays plain JSON', () => {
   const req = (headers: Record<string, string>) => ({ headers }) as unknown as IncomingMessage;
   const structured = readCloudEvent(req({ 'content-type': 'application/cloudevents+json' }), {
     specversion: '1.0',
     id: '1',
     source: 'crm',
-    type: 'com.voorbeeld.crm.sync',
+    type: 'com.example.crm.sync',
     data: { accounts: [] },
   });
-  assert.equal(structured.event?.type, 'com.voorbeeld.crm.sync');
+  assert.equal(structured.event?.type, 'com.example.crm.sync');
   assert.deepEqual(structured.data, { accounts: [] });
 
-  const binary = readCloudEvent(req({ 'ce-specversion': '1.0', 'ce-id': '2', 'ce-type': 'com.voorbeeld.crm.sync', 'ce-source': 'crm' }), { accounts: [] });
+  const binary = readCloudEvent(req({ 'ce-specversion': '1.0', 'ce-id': '2', 'ce-type': 'com.example.crm.sync', 'ce-source': 'crm' }), { accounts: [] });
   assert.equal(binary.event?.source, 'crm');
   assert.deepEqual(binary.data, { accounts: [] });
 

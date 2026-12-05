@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Servry web-UI: plain JavaScript, geen build-stap. Alle data komt via de API, die ook alle rechten afdwingt;
-// de UI toont alleen wat de API teruggeeft (velden, rechten en uitleg).
+// Servry web UI: plain JavaScript, no build step. All data comes through the API, which also enforces all permissions;
+// the UI only shows what the API returns (fields, permissions and explanations).
 
 const OPEN = ['new', 'in_progress', 'awaiting_customer'];
 const NAV_ORDER = ['case', 'account', 'contact', 'contract', 'sla_policy', 'user', 'group', 'group_member', 'crm_connector'];
 const NAV_HIDDEN = ['case_note'];
-/** Klanten mogen bijv. medewerkersnamen en SLA-namen lezen (voor weergave), maar hebben er geen menu-item voor nodig. */
+/** Customers may read e.g. staff names and SLA names (for display), but do not need a menu item for them. */
 const STAFF_ONLY_NAV = ['user', 'sla_policy', 'group', 'group_member'];
 const REF_FILTERS = { 'case.assigned_to': { kind: 'staff' }, 'group.manager': { kind: 'staff' } };
 
@@ -18,7 +18,7 @@ const state = {
   me: null,
 };
 
-// ---------- hulpfuncties ----------
+// ---------- helpers ----------
 
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -166,7 +166,7 @@ function statusBadge(t, row) {
   return h('span', { class: `badge st-${row.status}` }, display(t, row, 'status'));
 }
 
-// ---------- start en navigatie ----------
+// ---------- start and navigation ----------
 
 async function boot() {
   try {
@@ -309,7 +309,7 @@ function searchBox(value) {
   return h('form', { class: 'search', onsubmit: (ev) => (ev.preventDefault(), setQuery('q', input.value.trim())) }, input);
 }
 
-// ---------- zaken ----------
+// ---------- cases ----------
 
 async function caseList(query) {
   const t = tableMeta('case');
@@ -386,7 +386,7 @@ async function caseDetail(id) {
   const sideFields = ['status', 'priority', 'category', 'channel', 'account', 'contact', 'contract', 'assignment_group', 'assigned_to', 'confidential', 'sla_policy'].filter(
     (f) => f in row,
   );
-  // Klanten kunnen de status alleen wijzigen om een opgeloste zaak te sluiten of te heropenen (de API dwingt dit af).
+  // Customers can only change the status to close or reopen a resolved case (the API enforces this).
   const sideWritable = !hasRole('staff') && row.status !== 'resolved' ? row._access.write.filter((f) => f !== 'status') : row._access.write;
   const form = await recordForm('case', row, sideFields, sideWritable, async (changes) => {
     await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
@@ -540,7 +540,7 @@ function timelineView(table, row, entries) {
   );
 }
 
-// ---------- uitleg van rechten ----------
+// ---------- access explanation ----------
 
 function explainPanel(table, id) {
   const body = h('div', {}, h('p', { class: 'muted small' }, 'See which rules determine your access to this record.'));
@@ -602,7 +602,7 @@ function renderExplain(table, e, isRead) {
   );
 }
 
-// ---------- generieke lijsten en formulieren ----------
+// ---------- generic lists and forms ----------
 
 function pickColumns(t) {
   const cand = t.fields.filter((f) => !f.system && f.type !== 'json' && f.type !== 'text' && t.readable.includes(f.name)).map((f) => f.name);
@@ -678,7 +678,7 @@ function toLocalInput(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Invoerveld voor één veld; geeft { el, get } terug. */
+/** Input for one field; returns { el, get }. */
 async function fieldInput(table, f, row) {
   const v = row[f.name];
   if (f.type === 'boolean') {
@@ -740,7 +740,7 @@ async function fieldInput(table, f, row) {
   return { el, get: () => el.value };
 }
 
-/** Formulier: bewerkbare velden als invoer, de rest alleen-lezen. Verstuurt alleen gewijzigde velden. */
+/** Form: editable fields as inputs, the rest read-only. Sends only changed fields. */
 async function recordForm(table, row, fields, writable, onSave) {
   const inputs = new Map();
   const rows = [];
@@ -904,7 +904,7 @@ function extraActions(table, row) {
   return h('div', {}, out, result);
 }
 
-// ---------- beleid ----------
+// ---------- policies ----------
 
 async function policiesView() {
   const list = await api('GET', '/api/access/policies');

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/** Basisfout met een HTTP-status, zodat de API fouten consequent kan teruggeven. */
+/** Base error with an HTTP status, so the API can return errors consistently. */
 export class ServryError extends Error {
   status: number;
   details: unknown;
@@ -33,7 +33,7 @@ export class ForbiddenError extends ServryError {
   }
 }
 
-/** Ook gebruikt als een record bestaat maar niet leesbaar is, zodat het bestaan niet uitlekt. */
+/** Also used when a record exists but is not readable, so its existence does not leak. */
 export class NotFoundError extends ServryError {
   constructor(message = 'Not found') {
     super(404, message);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Kleine protobuf-encoder voor OTLP (http/protobuf), zonder afhankelijkheden.
+// Small protobuf encoder for OTLP (http/protobuf), without dependencies.
 //
-// We bouwen één model in de vorm van OTLP/JSON (lowerCamelCase, hex-id's, enums als getal, 64-bit getallen als
-// decimale string). Dat model gaat ongewijzigd naar JSON (http/json) of via onderstaande schema's naar
-// protobuf (http/protobuf). De veldnummers komen uit opentelemetry-proto v1 (collector/*/v1, common, resource,
-// trace, metrics en logs).
+// We build one model in the shape of OTLP/JSON (lowerCamelCase, hex ids, enums as numbers, 64-bit numbers as
+// decimal strings). That model goes unchanged to JSON (http/json) or through the schemas below to
+// protobuf (http/protobuf). The field numbers come from opentelemetry-proto v1 (collector/*/v1, common, resource,
+// trace, metrics and logs).
 
 type Scalar =
   | 'string'
@@ -21,18 +21,18 @@ type Scalar =
   | 'packedDouble';
 
 export interface Field {
-  /** Veldnummer in het .proto-bestand. */
+  /** Field number in the .proto file. */
   n: number;
-  /** Scalair type, of een functie die het schema van het bericht geeft (functie, omdat schema's naar elkaar verwijzen). */
+  /** Scalar type, or a function that returns the message schema (a function, because schemas refer to each other). */
   t: Scalar | (() => Schema);
-  /** Herhaald veld (repeated) met berichten of strings. Herhaalde getallen zijn 'packed*'. */
+  /** Repeated field with messages or strings. Repeated numbers are 'packed*'. */
   r?: boolean;
 }
 
 export type Schema = Record<string, Field>;
 
 // ---------------------------------------------------------------------------------------------------------
-// Schema's (opentelemetry-proto v1)
+// Schemas (opentelemetry-proto v1)
 
 const AnyValue: Schema = {};
 const ArrayValue: Schema = { values: { n: 1, t: () => AnyValue, r: true } };
@@ -129,7 +129,7 @@ const LogRecord: Schema = {
 const ScopeLogs: Schema = { scope: { n: 1, t: () => InstrumentationScope }, logRecords: { n: 2, t: () => LogRecord, r: true }, schemaUrl: { n: 3, t: 'string' } };
 const ResourceLogs: Schema = { resource: { n: 1, t: () => Resource }, scopeLogs: { n: 2, t: () => ScopeLogs, r: true }, schemaUrl: { n: 3, t: 'string' } };
 
-/** Schema's van ExportTraceServiceRequest, ExportMetricsServiceRequest en ExportLogsServiceRequest. */
+/** Schemas of ExportTraceServiceRequest, ExportMetricsServiceRequest and ExportLogsServiceRequest. */
 export const OTLP_SCHEMAS = {
   traces: { resourceSpans: { n: 1, t: () => ResourceSpans, r: true } } as Schema,
   metrics: { resourceMetrics: { n: 1, t: () => ResourceMetrics, r: true } } as Schema,
@@ -204,8 +204,8 @@ function encodeScalar(n: number, t: Scalar, value: unknown): Buffer {
 }
 
 /**
- * Codeert een bericht in OTLP/JSON-vorm naar protobuf. Velden die niet in het schema staan of null/undefined
- * zijn, worden overgeslagen. Nullen worden wel gecodeerd: dat is geldig en nodig voor oneof-velden (bijv. intValue 0).
+ * Encodes a message in OTLP/JSON shape to protobuf. Fields that are not in the schema or are null/undefined
+ * are skipped. Zeros are encoded: that is valid and needed for oneof fields (e.g. intValue 0).
  */
 export function encodeMessage(schema: Schema, obj: Record<string, unknown>): Buffer {
   const parts: Buffer[] = [];

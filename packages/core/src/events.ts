@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Gebeurtenissen als CloudEvents 1.0 (CNCF-standaard) via een transactionele outbox.
+// Events as CloudEvents 1.0 (a CNCF standard) through a transactional outbox.
 //
-// Elke wijziging van een record schrijft in dezelfde databasetransactie een gebeurtenis in "_outbox".
-// Een aparte dispatcher levert die af bij één afnemer: een HTTP-endpoint (Knative Eventing, Argo Events,
-// Dapr, een eigen dienst) of Kafka via de Strimzi Kafka Bridge. Zo gaat er geen gebeurtenis verloren als
-// de afnemer even niet bereikbaar is, en wordt er nooit een gebeurtenis verstuurd voor een wijziging die
-// is teruggedraaid. Verspreiden naar meerdere afnemers is de taak van de broker, niet van Servry.
+// Every change to a record writes an event to "_outbox" in the same database transaction.
+// A separate dispatcher delivers it to one receiver: an HTTP endpoint (Knative Eventing, Argo Events,
+// Dapr, your own service) or Kafka through the Strimzi Kafka Bridge. This way no event is lost when
+// the receiver is briefly unreachable, and no event is ever sent for a change that was
+// rolled back. Fanning out to several receivers is the broker's job, not Servry's.
 //
-// Tracing: elk event krijgt de CloudEvents Distributed Tracing-extensie (traceparent/tracestate) van het
-// verzoek dat het veroorzaakte. Het afleveren zelf is een PRODUCER-span met links naar die traces.
+// Tracing: every event gets the CloudEvents Distributed Tracing extension (traceparent/tracestate) of the
+// request that caused it. The delivery itself is a PRODUCER span with links to those traces.
 
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -32,13 +32,13 @@ export interface CloudEvent {
   [extension: string]: unknown;
 }
 
-/** Voorvoegsel van alle gebeurtenistypen, in omgekeerde-domeinnotatie zoals CloudEvents aanbeveelt. */
+/** Prefix of all event types, in reverse-domain notation as CloudEvents recommends. */
 export const EVENT_TYPE_PREFIX = 'io.servry';
 
 export interface EventsOptions {
-  /** Gebeurtenissen vastleggen in de outbox. Zet dit alleen aan als er ook een afnemer is. */
+  /** Record events in the outbox. Only turn this on when there is also a receiver. */
   enabled?: boolean;
-  /** CloudEvents-attribuut 'source' van deze installatie, bijv. 'urn:servry:productie'. */
+  /** CloudEvents 'source' attribute of this installation, e.g. 'urn:servry:production'. */
   source?: string;
 }
 
@@ -64,7 +64,7 @@ export class EventBus {
     this.source = opts.source ?? 'urn:servry:default';
   }
 
-  /** Voert fn uit zonder gebeurtenissen vast te leggen (bijv. bij het laden van voorbeelddata). */
+  /** Runs fn without recording events (e.g. when loading sample data). */
   withoutEvents<T>(fn: () => T): T {
     return this.suppressed.run(true, fn);
   }
@@ -74,8 +74,8 @@ export class EventBus {
   }
 
   /**
-   * Legt een gebeurtenis vast in de outbox. Roep dit aan binnen de transactie van de wijziging (bijv. in een
-   * hook), dan wordt de gebeurtenis alleen verstuurd als de wijziging ook echt is opgeslagen.
+   * Records an event in the outbox. Call this inside the transaction of the change (e.g. in a
+   * hook), so the event is only sent if the change is actually stored.
    */
   async emit(e: { type: string; subject?: string; data?: unknown; time?: string }): Promise<string | null> {
     if (!this.enabled || this.muted) return null;
@@ -90,7 +90,7 @@ export class EventBus {
       time: e.time ?? now,
       datacontenttype: 'application/json',
       data: e.data ?? {},
-      // CloudEvents Distributed Tracing-extensie: de trace waarin dit event ontstond.
+      // CloudEvents Distributed Tracing extension: the trace in which this event originated.
       ...(tracer.current() ?? {}),
     };
     await this.p.store.run(
@@ -100,7 +100,7 @@ export class EventBus {
     return event.id;
   }
 
-  /** Standaardgebeurtenis bij aanmaken, wijzigen of verwijderen van een record. Geheime velden gaan nooit mee. */
+  /** Standard event when a record is created, updated or deleted. Secret fields are never included. */
   async recordChanged(
     table: string,
     action: 'created' | 'updated' | 'deleted',
@@ -147,10 +147,10 @@ export class EventBus {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Afnemers
+// Receivers
 
 export interface SendResult {
-  /** Aantal gebeurtenissen vooraan in de lijst dat is afgeleverd. */
+  /** Number of events at the front of the list that were delivered. */
   delivered: number;
   error?: string;
 }
@@ -158,13 +158,13 @@ export interface SendResult {
 export interface EventSink {
   readonly kind: string;
   readonly target: string;
-  /** Naam van de bestemming voor tracing: het Kafka-topic, of de host van het HTTP-endpoint. */
+  /** Name of the destination for tracing: the Kafka topic, or the host of the HTTP endpoint. */
   readonly destination?: string;
   send(events: CloudEvent[]): Promise<SendResult>;
 }
 
 export interface SinkOptions {
-  /** Optioneel token; wordt meegestuurd als 'Authorization: Bearer …'. */
+  /** Optional token; sent as 'Authorization: Bearer …'. */
   token?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -184,8 +184,8 @@ function checkUrl(url: string): URL {
 const authHeader = (token?: string): Record<string, string> => (token ? { authorization: `Bearer ${token}` } : {});
 
 /**
- * HTTP-afnemer volgens de CloudEvents HTTP-binding (structured mode). Werkt met o.a. een Knative Broker,
- * een Argo Events webhook-EventSource en de pub/sub-API van Dapr. Eén gebeurtenis per verzoek, op volgorde.
+ * HTTP receiver according to the CloudEvents HTTP binding (structured mode). Works with, among others, a Knative Broker,
+ * an Argo Events webhook EventSource and the Dapr pub/sub API. One event per request, in order.
  */
 export function httpSink(url: string, opts: SinkOptions = {}): EventSink {
   const u = checkUrl(url);
@@ -219,9 +219,9 @@ export function httpSink(url: string, opts: SinkOptions = {}): EventSink {
 }
 
 /**
- * Kafka via de Strimzi Kafka Bridge (HTTP). Volgens de CloudEvents Kafka-binding (structured mode): de waarde
- * is de volledige gebeurtenis en de header content-type is application/cloudevents+json. De sleutel is het
- * subject (bijv. 'case/123'), zodat alle gebeurtenissen van één record in dezelfde partitie en op volgorde staan.
+ * Kafka through the Strimzi Kafka Bridge (HTTP). According to the CloudEvents Kafka binding (structured mode): the value
+ * is the full event and the content-type header is application/cloudevents+json. The key is the
+ * subject (e.g. 'case/123'), so all events of one record are in the same partition and in order.
  */
 export function kafkaBridgeSink(baseUrl: string, topic: string, opts: SinkOptions = {}): EventSink {
   checkUrl(baseUrl);
@@ -263,11 +263,11 @@ export function kafkaBridgeSink(baseUrl: string, topic: string, opts: SinkOption
 }
 
 /**
- * Afnemer uit omgevingsvariabelen:
- *   SERVRY_EVENTS_SINK   URL van de afnemer (zonder deze variabele staan gebeurtenissen uit)
- *   SERVRY_EVENTS_KIND   http (standaard) of kafka-bridge
- *   SERVRY_EVENTS_TOPIC  Kafka-topic bij kafka-bridge (standaard servry.events)
- *   SERVRY_EVENTS_TOKEN  optioneel bearer-token
+ * Receiver from environment variables:
+ *   SERVRY_EVENTS_SINK   URL of the receiver (without this variable events are off)
+ *   SERVRY_EVENTS_KIND   http (default) or kafka-bridge
+ *   SERVRY_EVENTS_TOPIC  Kafka topic for kafka-bridge (default servry.events)
+ *   SERVRY_EVENTS_TOKEN  optional bearer token
  */
 export function sinkFromEnv(env: Record<string, string | undefined> = process.env, f?: typeof fetch): EventSink | null {
   const url = env.SERVRY_EVENTS_SINK;
@@ -284,10 +284,10 @@ export function sinkFromEnv(env: Record<string, string | undefined> = process.en
 
 export interface DispatcherOptions {
   batchSize?: number;
-  /** Na zoveel mislukte pogingen wordt een gebeurtenis opgegeven (status 'dead'), zodat de rest doorgaat. */
+  /** After this many failed attempts an event is given up (status 'dead'), so the rest continues. */
   maxAttempts?: number;
   intervalMs?: number;
-  /** Afgeleverde gebeurtenissen worden na zoveel dagen opgeruimd. */
+  /** Delivered events are cleaned up after this many days. */
   retentionDays?: number;
 }
 
@@ -297,7 +297,7 @@ export interface FlushResult {
   dead: number;
 }
 
-/** Wachttijd na de n-de mislukte poging: 1, 2, 4, ... seconden, hooguit 5 minuten. */
+/** Wait after the n-th failed attempt: 1, 2, 4, ... seconds, at most 5 minutes. */
 export const backoffMs = (attempts: number): number => Math.min(1000 * 2 ** Math.max(0, attempts - 1), 300_000);
 
 export class EventDispatcher {
@@ -335,7 +335,7 @@ export class EventDispatcher {
     await this.running?.catch(() => undefined);
   }
 
-  /** Levert alle gebeurtenissen af die aan de beurt zijn. Gelijktijdige aanroepen wachten op dezelfde ronde. */
+  /** Delivers all events that are due. Concurrent calls wait for the same round. */
   flush(): Promise<FlushResult> {
     if (!this.running) this.running = this.deliver().finally(() => (this.running = null));
     return this.running;
@@ -352,7 +352,7 @@ export class EventDispatcher {
         `SELECT "seq", "event_id", "payload", "attempts", "next_attempt_at" FROM "_outbox" WHERE "status" = 'pending' ORDER BY "seq" LIMIT ?`,
         [this.batchSize],
       );
-      // Op volgorde afleveren: wacht de oudste op een nieuwe poging, dan wacht de rest ook.
+      // Deliver in order: if the oldest is waiting for a retry, the rest waits too.
       const due = [];
       for (const r of batch) {
         if (String(r.next_attempt_at) > stamp) break;
@@ -400,8 +400,8 @@ export class EventDispatcher {
   }
 
   /**
-   * Levert een batch af in een PRODUCER-span (OTel-messagingsemantiek). De span begint een eigen trace en
-   * linkt naar de trace van elk event, zodat je vanuit het verzoek dat het event veroorzaakte de aflevering vindt.
+   * Delivers a batch in a PRODUCER span (OTel messaging semantics). The span starts its own trace and
+   * links to the trace of each event, so from the request that caused the event you can find the delivery.
    */
   private send(events: CloudEvent[]): Promise<SendResult> {
     const destination = this.sink.destination ?? this.sink.kind;
@@ -448,18 +448,18 @@ export class EventDispatcher {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Ontvangen
+// Receiving
 
 export interface ReceivedEvent {
-  /** De CloudEvents-attributen, of null als het bericht geen CloudEvent was. */
+  /** The CloudEvents attributes, or null if the message was not a CloudEvent. */
   event: Partial<CloudEvent> | null;
   data: unknown;
 }
 
 /**
- * Pakt een binnenkomend bericht uit. Ondersteunt de CloudEvents HTTP-binding in structured mode
- * (content-type application/cloudevents+json) en binary mode (ce-*-headers, body = data), zoals
- * Knative, Argo Events en Dapr die afleveren. Een gewoon JSON-bericht komt ongewijzigd terug.
+ * Unpacks an incoming message. Supports the CloudEvents HTTP binding in structured mode
+ * (content-type application/cloudevents+json) and binary mode (ce-* headers, body = data), as
+ * Knative, Argo Events and Dapr deliver them. A plain JSON message comes back unchanged.
  */
 export function readCloudEvent(req: IncomingMessage, body: unknown): ReceivedEvent {
   const contentType = String(req.headers['content-type'] ?? '').toLowerCase();

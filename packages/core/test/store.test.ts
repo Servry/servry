@@ -234,7 +234,7 @@ test('Migration is idempotent on an existing database', async (t) => {
   const target = testDbKind() === 'sqlite' ? { db: join(dir, 'servry.db'), dbOptions: {} } : await testDb();
   const extra: ServryModule = { name: 'extra', label: 'Extra', version: '0', dependsOn: ['core'], extend: { group: [{ name: 'code', type: 'string' }] } };
   const first = await Platform.create({ ...target, modules: [coreModule] });
-  await first.records.create(SYSTEM_SUBJECT, 'group', { id: 'g1', name: 'Eerste' });
+  await first.records.create(SYSTEM_SUBJECT, 'group', { id: 'g1', name: 'First' });
   await first.close();
   const second = await Platform.create({ ...target, modules: [coreModule, extra] });
   t.after(() => second.close());
