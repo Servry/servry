@@ -93,7 +93,10 @@ prepared, the files are bundled into [`CHANGELOG.md`](../CHANGELOG.md) in
 5. **If a gate fails**, nothing is published. Fix the problem in a new patch version; never move or reuse a tag.
 
 To try the whole workflow without publishing, run it from the Actions tab with `workflow_dispatch` on any
-branch. `dry_run` is on by default: everything is built and checked, nothing is pushed, signed or published.
+branch. `dry_run` is on by default: everything is built and checked in read-only jobs, and the release text is
+shown in the run summary. The publishing jobs, which are the only jobs with `packages: write`, `contents: write`
+or `id-token: write`, do not run at all, so nothing is pushed, signed or published. A pull request that changes the
+release pipeline gets the same dry run.
 
 ## Artifacts
 

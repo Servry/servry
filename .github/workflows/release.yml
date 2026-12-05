@@ -188,6 +188,7 @@ jobs:
           UPGRADE_STATUS: ${{ needs.upgrade.outputs.status || 'unavailable' }}
           TAG: ${{ needs.check.outputs.tag }}
           PREVIOUS: ${{ needs.check.outputs.previous }}
+          PUBLISH: ${{ needs.check.outputs.publish }}
         run: |
           ok=true
           for result in "$CHECK" "$VERIFY" "$IMAGE" "$UPGRADE"; do [ "$result" = success ] || ok=false; done
@@ -202,6 +203,12 @@ jobs:
             echo "| 3, 4, 6. image start, Trivy scan, kind install and smoke test | $IMAGE |"
             echo "| 7. SQLite upgrade check (T29) from ${PREVIOUS:-?} | $UPGRADE_STATUS |"
             echo
+            if [ "$PUBLISH" = true ]; then
+              echo "Mode: **publish** (tag on main). The publishing jobs run only if this check passes."
+            else
+              echo "Mode: **dry run**. The publishing jobs, the only ones with write permissions, do not run; nothing is pushed, signed or published."
+            fi
+            echo
             if [ "$ok" = true ]; then
               echo "**Publishable**: every gate passed on this commit."
             else
@@ -213,17 +220,88 @@ jobs:
             exit 1
           fi
 
-  # Multi-platform image with SBOM and provenance. Pushed and signed only when publishing; a dry run only builds.
+  # Package the chart once; the preview and the publishing job both use this package. Read-only.
+  chart:
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      CHART_VERSION: ${{ needs.check.outputs.chart_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - run: |
+          helm package deploy/helm/servry --destination dist
+          test -f "dist/servry-$CHART_VERSION.tgz"
+          scripts/ci/kubeconform.sh "dist/servry-$CHART_VERSION.tgz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chart
+          path: dist/servry-${{ env.CHART_VERSION }}.tgz
+
+  # Dry run only: build the multi-platform image and the release files without pushing, signing or publishing.
+  # These jobs get read-only permissions; the publishing jobs below do not run at all in a dry run.
+  preview-image:
+    needs: check
+    if: needs.check.outputs.publish != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: false
+          sbom: true
+          provenance: mode=max
+
+  preview-release:
+    needs: [check, chart]
+    if: needs.check.outputs.publish != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      VERSION: ${{ needs.check.outputs.version }}
+      IMAGE_TAGS: ${{ needs.check.outputs.image_tags }}
+      IMAGE: ${{ needs.check.outputs.image }}
+      CHART_REPO: ${{ needs.check.outputs.chart_repo }}
+      CHART_VERSION: ${{ needs.check.outputs.chart_version }}
+      NOTES: artifacts/release-notes/release-notes.md
+      CHART_PACKAGE: artifacts/chart/servry-${{ needs.check.outputs.chart_version }}.tgz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: artifacts/release-notes
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: chart
+          path: artifacts/chart
+      - run: |
+          scripts/ci/release-files.sh
+          {
+            echo "## Dry run: release text that would be published"
+            echo
+            cat release-body.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Publishing jobs: only for a tag on main, only when release-candidate passed. They alone get write permissions.
   publish-image:
     needs: [check, release-candidate]
-    if: always() && needs.check.result == 'success' && (needs.release-candidate.result == 'success' || needs.check.outputs.publish != 'true')
+    if: needs.check.outputs.publish == 'true' && needs.release-candidate.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
       id-token: write
     env:
-      PUSH: ${{ needs.check.outputs.publish == 'true' && needs.release-candidate.result == 'success' }}
       IMAGE: ${{ needs.check.outputs.image }}
       VERSION: ${{ needs.check.outputs.version }}
     outputs:
@@ -232,8 +310,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - if: env.PUSH == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -253,7 +330,7 @@ jobs:
           context: .
           file: Containerfile
           platforms: linux/amd64,linux/arm64
-          push: ${{ env.PUSH == 'true' }}
+          push: true
           tags: ${{ steps.tags.outputs.list }}
           sbom: true
           provenance: mode=max
@@ -261,44 +338,33 @@ jobs:
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-      - if: env.PUSH == 'true'
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - if: env.PUSH == 'true'
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
-        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: echo "Image ${IMAGE}:${VERSION} pushed=${PUSH} digest=${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cosign sign --yes "$IMAGE@$DIGEST"
+          echo "Published ${IMAGE}:${VERSION} (${DIGEST})" >> "$GITHUB_STEP_SUMMARY"
 
-  # The Helm chart as an OCI artifact. Pushed and signed only when publishing.
   publish-chart:
-    needs: [check, release-candidate]
-    if: always() && needs.check.result == 'success' && (needs.release-candidate.result == 'success' || needs.check.outputs.publish != 'true')
+    needs: [check, chart, release-candidate]
+    if: needs.check.outputs.publish == 'true' && needs.release-candidate.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
       id-token: write
     env:
-      PUSH: ${{ needs.check.outputs.publish == 'true' && needs.release-candidate.result == 'success' }}
       CHART_REPO: ${{ needs.check.outputs.chart_repo }}
       CHART_VERSION: ${{ needs.check.outputs.chart_version }}
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
-      - run: |
-          helm package deploy/helm/servry --destination dist
-          test -f "dist/servry-$CHART_VERSION.tgz"
-          scripts/ci/kubeconform.sh "dist/servry-$CHART_VERSION.tgz"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: chart
-          path: dist/servry-${{ env.CHART_VERSION }}.tgz
+          path: dist
       - id: push
-        if: env.PUSH == 'true'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -307,26 +373,23 @@ jobs:
           digest=$(grep -o 'sha256:[0-9a-f]\{64\}' push.log | head -n 1)
           test -n "$digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - if: env.PUSH == 'true'
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - if: env.PUSH == 'true'
-        env:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - env:
           DIGEST: ${{ steps.push.outputs.digest }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s' "$TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           cosign sign --yes "$CHART_REPO/servry@$DIGEST"
+          echo "Published oci://${CHART_REPO}/servry:${CHART_VERSION} (${DIGEST})" >> "$GITHUB_STEP_SUMMARY"
 
-  # Source archive, checksums (signed) and the GitHub Release. A dry run only shows the release text.
   github-release:
-    needs: [check, publish-image, publish-chart]
-    if: always() && needs.publish-image.result == 'success' && needs.publish-chart.result == 'success'
+    needs: [check, release-candidate, publish-image, publish-chart]
+    if: needs.check.outputs.publish == 'true' && needs.release-candidate.result == 'success' && needs.publish-image.result == 'success' && needs.publish-chart.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
     env:
-      PUBLISH: ${{ needs.check.outputs.publish }}
       TAG: ${{ needs.check.outputs.tag }}
       VERSION: ${{ needs.check.outputs.version }}
       PRERELEASE: ${{ needs.check.outputs.prerelease }}
@@ -336,6 +399,8 @@ jobs:
       CHART_VERSION: ${{ needs.check.outputs.chart_version }}
       IMAGE_DIGEST: ${{ needs.publish-image.outputs.digest }}
       CHART_DIGEST: ${{ needs.publish-chart.outputs.digest }}
+      NOTES: artifacts/release-notes/release-notes.md
+      CHART_PACKAGE: artifacts/chart/servry-${{ needs.check.outputs.chart_version }}.tgz
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -346,59 +411,10 @@ jobs:
         with:
           name: chart
           path: artifacts/chart
-      - name: Source archive and checksums
-        run: |
-          mkdir dist
-          git archive --format=tar.gz --prefix="servry-$VERSION/" -o "dist/servry-$VERSION.tar.gz" "$GITHUB_SHA"
-          cp "artifacts/chart/servry-$CHART_VERSION.tgz" dist/
-          (cd dist && sha256sum "servry-$VERSION.tar.gz" "servry-$CHART_VERSION.tgz" > SHA256SUMS)
-          cat dist/SHA256SUMS
-      - if: env.PUBLISH == 'true'
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - if: env.PUBLISH == 'true'
-        run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
-      - name: Release text
-        run: |
-          identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/${TAG}"
-          issuer=https://token.actions.githubusercontent.com
-          {
-            cat artifacts/release-notes/release-notes.md
-            echo
-            echo "## Install"
-            echo
-            echo '```sh'
-            echo "helm install servry oci://${CHART_REPO}/servry --version ${CHART_VERSION}"
-            echo "docker pull ${IMAGE}:${VERSION}"
-            echo '```'
-            echo
-            echo "| Artifact | Reference |"
-            echo "|---|---|"
-            echo "| Container image (linux/amd64, linux/arm64) | \`${IMAGE}:${VERSION}\` |"
-            echo "| Image digest | \`${IMAGE_DIGEST:-not pushed in a dry run}\` |"
-            echo "| Image tags | \`$(printf '%s' "$IMAGE_TAGS" | sed 's/,/`, `/g')\` |"
-            echo "| Helm chart | \`oci://${CHART_REPO}/servry\` version \`${CHART_VERSION}\` |"
-            echo "| Chart digest | \`${CHART_DIGEST:-not pushed in a dry run}\` |"
-            echo
-            echo "## Verify"
-            echo
-            echo "Image, chart and checksums are signed keyless with [cosign](https://docs.sigstore.dev/) by this workflow. See [docs/releasing.md](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${TAG}/docs/releasing.md#verify-a-release)."
-            echo
-            echo '```sh'
-            echo "cosign verify ${IMAGE}:${VERSION} \\"
-            echo "  --certificate-identity ${identity} \\"
-            echo "  --certificate-oidc-issuer ${issuer}"
-            echo "cosign verify ${CHART_REPO}/servry:${CHART_VERSION} \\"
-            echo "  --certificate-identity ${identity} \\"
-            echo "  --certificate-oidc-issuer ${issuer}"
-            echo "cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \\"
-            echo "  --certificate-identity ${identity} \\"
-            echo "  --certificate-oidc-issuer ${issuer}"
-            echo "sha256sum -c SHA256SUMS"
-            echo '```'
-          } > release-body.md
-          cat release-body.md >> "$GITHUB_STEP_SUMMARY"
-      - if: env.PUBLISH == 'true'
-        env:
+      - run: scripts/ci/release-files.sh
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - run: cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           flags=
@@ -409,11 +425,12 @@ jobs:
           esac
           gh release create "$TAG" --verify-tag --title "Servry $VERSION" --notes-file release-body.md $flags $latest \
             "dist/servry-$VERSION.tar.gz" "dist/servry-$CHART_VERSION.tgz" dist/SHA256SUMS dist/SHA256SUMS.sigstore.json
+          cat release-body.md >> "$GITHUB_STEP_SUMMARY"
 
   # After publishing: pull image and chart again and verify their signatures and the checksums.
   verify-published:
     needs: [check, publish-image, publish-chart, github-release]
-    if: needs.check.outputs.publish == 'true' && needs.github-release.result == 'success'
+    if: needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
