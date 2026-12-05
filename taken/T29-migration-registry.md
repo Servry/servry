@@ -34,7 +34,7 @@ In these cases the server exits with a non-zero code and `/readyz` never reports
 
 ### Upgrade test
 - `scripts/upgrade-test.ts <previous-tag>`: checks out the previous tag in a temporary `git worktree`, starts it on a fresh database with demo data, stops it, starts the current code on the same database, and runs smoke tests through the REST API (records readable with the same permissions, timeline intact, SLA state intact, outbox continues).
-- Run it with SQLite in the release workflow from T28 as a gate. PostgreSQL and MySQL join once the T04 test matrix exists.
+- Run it with SQLite on the exact release commit in the [T28 release workflow](T28-release-pipeline.md). T28 can build and dry-run in parallel, but publishing release artifacts requires a passing result for that commit. PostgreSQL and MySQL join once the T04 test matrix exists.
 - Until there is a previous release, the test uses commit `cb0c014` on `main` as the baseline.
 
 ### Documentation
