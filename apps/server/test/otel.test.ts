@@ -10,6 +10,7 @@ import { EventDispatcher, createServer, httpSink, log, parseTraceparent, setupTe
 import type { CloudEvent } from '@servry/core';
 import { createPlatform } from '../src/app.ts';
 import { decode, hex, int, str, sub, subs, type Raw } from '../../../packages/core/test/helpers/protobuf.ts';
+import { testDb } from '../../../packages/core/test/helpers/db.ts';
 
 const TID = '4bf92f3577b34da6a3ce929d0e0e4736';
 const SID = '00f067aa0ba902b7';
@@ -74,7 +75,7 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
     serviceVersion: '9.9.9',
     write: () => undefined,
   });
-  const p = await createPlatform({ events: { enabled: true, source: 'urn:servry:test' } });
+  const p = await createPlatform({ ...(await testDb()), events: { enabled: true, source: 'urn:servry:test' } });
   await p.seed();
   telemetry.attachMetrics(p.metrics);
   const base = await listen(t, createServer(p, { dev: true }));
@@ -154,7 +155,7 @@ test('OTLP/protobuf met gzip: traces, logs en metrics zijn correct te decoderen'
     },
     write: () => undefined,
   });
-  const p = await createPlatform();
+  const p = await createPlatform(await testDb());
   await p.seed();
   telemetry.attachMetrics(p.metrics);
   const base = await listen(t, createServer(p, { dev: true }));

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Beheeropdrachten voor een installatie zonder ontwikkelmodus. Gebruikt dezelfde database als de server (SERVRY_DB).
+// Beheeropdrachten voor een installatie zonder ontwikkelmodus. Gebruikt dezelfde database als de server (SERVRY_DB_URL of SERVRY_DB).
 //
 //   node apps/server/src/cli.ts create-admin --name "Naam" --email adres@voorbeeld.nl
 //
@@ -7,11 +7,11 @@
 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SYSTEM_SUBJECT } from '@servry/core';
+import { SYSTEM_SUBJECT, dbConfigFromEnv } from '@servry/core';
 import { createPlatform } from './app.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const dbPath = process.env.SERVRY_DB ?? resolve(here, '../../../data/servry.db');
+const database = dbConfigFromEnv(process.env, resolve(here, '../../../data/servry.db'));
 const [command, ...rest] = process.argv.slice(2);
 
 function option(name: string): string | undefined {
@@ -29,7 +29,7 @@ const name = option('name')?.trim();
 const email = option('email')?.trim().toLowerCase();
 if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) usage();
 
-const platform = await createPlatform({ db: dbPath });
+const platform = await createPlatform({ db: database.db, dbOptions: database.options });
 if ((await platform.records.find('user', { email })).length) {
   console.error(`Er bestaat al een gebruiker met e-mailadres ${email}.`);
   process.exit(1);

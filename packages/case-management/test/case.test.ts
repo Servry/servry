@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Platform, coreModule } from '@servry/core';
 import { caseManagementModule } from '../src/index.ts';
+import { testDb } from '../../core/test/helpers/db.ts';
 
 /** Platform met voorbeelddata en een vaste klok: maandag 30 november 2026, 11:00 in Amsterdam. */
 async function setup() {
   let now = new Date('2026-11-30T10:00:00Z');
-  const p = await Platform.create({ modules: [coreModule, caseManagementModule], clock: () => now });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule], clock: () => now });
   await p.seed();
   const as = async (id: string) => (await p.subjectFor(id))!;
   const advance = (minutes: number) => (now = new Date(now.getTime() + minutes * 60_000));

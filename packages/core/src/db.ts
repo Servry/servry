@@ -9,15 +9,37 @@ import type { FieldDef, Row, SchemaRegistry, TableDef } from './schema.ts';
 import { ValidationError } from './errors.ts';
 import { q, type Dialect, type TableSpec } from './db/dialects.ts';
 import { isRetryable, type DbDriver, type PooledConnection, type QueryResult, type SqlValue } from './db/types.ts';
-import { SqliteDriver } from './db/sqlite.ts';
 import { INTERNAL_TABLES } from './db/internal.ts';
+import { openDriver, type DbOptions } from './db/connect.ts';
 
 export type { SqlValue, QueryResult, DbDriver, DbConnection, PooledConnection } from './db/types.ts';
 export type { Dialect, ColumnKind, ColumnSpec, IndexSpec, TableSpec } from './db/dialects.ts';
-export { q, escapeLike, sqliteDialect } from './db/dialects.ts';
+export { q, escapeLike, sqliteDialect, postgresDialect, mysqlDialect } from './db/dialects.ts';
 export { SqliteDriver } from './db/sqlite.ts';
+export { dbConfigFromEnv, dbKind, openDriver, type DbConfig, type DbOptions } from './db/connect.ts';
 export { isRetryable } from './db/types.ts';
 export type { RetryableError } from './db/types.ts';
+
+/**
+ * Largest value that Servry writes to an integer field: 2^53 - 1, the largest integer that JavaScript represents
+ * exactly. RecordService refuses values outside ±MAX_INTEGER when it writes a field; values stored earlier stay as
+ * they are until that field is written again.
+ */
+export const MAX_INTEGER = Number.MAX_SAFE_INTEGER;
+
+/** Throws a ValidationError when an integer field is about to be written with a value outside ±MAX_INTEGER. */
+export function checkIntegerRange(fields: FieldDef[], row: Row): void {
+  const errors: Record<string, string> = {};
+  for (const f of fields) {
+    if (f.type !== 'integer') continue;
+    const v = toDb(f, row[f.name]);
+    if (typeof v === 'number' && !Number.isSafeInteger(v)) {
+      errors[f.name] = `'${f.label ?? f.name}' must be a whole number between -${MAX_INTEGER} and ${MAX_INTEGER}`;
+    }
+  }
+  const keys = Object.keys(errors);
+  if (keys.length) throw new ValidationError(errors[keys[0]], { fields: errors });
+}
 
 /** Zet een waarde om naar het opslagformaat van een veldtype. */
 export function toDb(field: FieldDef, value: unknown): SqlValue {
@@ -117,12 +139,12 @@ export class Store {
     this.dialect = driver.dialect;
   }
 
-  /** Opens a store for a file path or ':memory:' (SQLite). Database URLs follow with T04. */
-  static open(db = ':memory:'): Store {
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(db)) {
-      throw new Error('Database URLs are not supported yet; use a SQLite file path or :memory:');
-    }
-    return new Store(new SqliteDriver(db));
+  /**
+   * Opens a store for a connection string: postgres://..., mysql://..., sqlite:path, a SQLite file path or
+   * ':memory:'. See db/connect.ts.
+   */
+  static open(db = ':memory:', options: DbOptions = {}): Store {
+    return new Store(openDriver(db, options));
   }
 
   /** True while the current async call chain runs inside transaction(). */
@@ -250,14 +272,16 @@ export class Store {
   async ensureTable(spec: TableSpec): Promise<void> {
     const cols = spec.columns.map((c) => this.dialect.column(c));
     if (spec.primaryKey?.length) cols.push(`PRIMARY KEY (${spec.primaryKey.map(q).join(', ')})`);
-    await this.exec(`CREATE TABLE IF NOT EXISTS ${q(spec.name)} (${cols.join(', ')})`);
+    await this.exec(this.dialect.createTable(spec.name, cols));
     const existing = await this.dialect.columns(this, spec.name);
     for (const c of spec.columns) {
       if (!existing.has(c.name)) await this.exec(`ALTER TABLE ${q(spec.name)} ADD COLUMN ${this.dialect.column(c)}`);
     }
     const indexes = await this.dialect.indexes(this, spec.name);
     for (const ix of spec.indexes ?? []) {
-      if (!indexes.has(ix.name)) await this.exec(this.dialect.createIndex(ix.name, spec.name, ix.columns));
+      if (indexes.has(ix.name)) continue;
+      const types = ix.columns.map((c) => this.dialect.column(spec.columns.find((s) => s.name === c)!).replace(/^["`][^"`]*["`] /, ''));
+      await this.exec(this.dialect.createIndex(ix.name, spec.name, ix.columns, types));
     }
   }
 
@@ -272,8 +296,9 @@ export class Store {
       indexed.add('created_at');
       indexed.delete('id');
       const type = (f: FieldDef) => this.dialect.fieldType(f, f.name === 'id' || indexed.has(f.name));
+      const fieldTypes = new Map(t.fields.map((f) => [f.name, type(f)]));
       const cols = t.fields.map((f) => `${q(f.name)} ${type(f)}${f.name === 'id' ? ' PRIMARY KEY' : ''}`);
-      await this.exec(`CREATE TABLE IF NOT EXISTS ${q(t.name)} (${cols.join(', ')})`);
+      await this.exec(this.dialect.createTable(t.name, cols));
       const existing = await this.dialect.columns(this, t.name);
       for (const f of t.fields) {
         if (!existing.has(f.name)) await this.exec(`ALTER TABLE ${q(t.name)} ADD COLUMN ${q(f.name)} ${type(f)}`);
@@ -281,7 +306,7 @@ export class Store {
       const indexes = await this.dialect.indexes(this, t.name);
       for (const f of indexed) {
         const name = `ix_${t.name}_${f}`;
-        if (!indexes.has(name)) await this.exec(this.dialect.createIndex(name, t.name, [f]));
+        if (!indexes.has(name)) await this.exec(this.dialect.createIndex(name, t.name, [f], [fieldTypes.get(f) ?? '']));
       }
     }
     for (const spec of INTERNAL_TABLES) await this.ensureTable(spec);

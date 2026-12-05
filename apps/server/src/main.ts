@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Start de Servry-server.
 //   SERVRY_DEV=1          ontwikkelmodus: voorbeelddata en inloggen via gebruikerswisselaar (alleen lokaal!)
-//   SERVRY_DB=pad         databasebestand (standaard data/servry.db), of :memory:
+//   SERVRY_DB_URL         database: postgres://user@host:5432/db?sslmode=verify-full,
+//                         mysql://user@host:3306/db?ssl-mode=verify-identity, or sqlite:path (no password in the URL)
+//   SERVRY_DB_PASSWORD    database password, or SERVRY_DB_PASSWORD_FILE with the path of a file that holds it
+//   SERVRY_DB_CA_FILE     optional PEM file of the CA that signed the database server's certificate
+//   SERVRY_DB=pad         databasebestand (standaard data/servry.db), of :memory: (SQLite; SERVRY_DB_URL wins)
 //   SERVRY_SEED=1         voorbeelddata laden in een lege database, ook buiten ontwikkelmodus
 //   PORT, HOST            standaard 4310 en 127.0.0.1
 //   SERVRY_OPS_PORT       beheerpoort voor /healthz, /readyz en /metrics (standaard 9464; 'off' = uit)
@@ -25,7 +29,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EventDispatcher, createOpsServer, createServer, log, setupTelemetry, sinkFromEnv } from '@servry/core';
+import { EventDispatcher, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
 import { createPlatform } from './app.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,11 +37,14 @@ const { version } = JSON.parse(readFileSync(resolve(here, '../../../package.json
 // Als eerste: logging en OpenTelemetry, zodat ook de opstartmeldingen goed gaan.
 const telemetry = setupTelemetry({ serviceVersion: version });
 const dev = process.env.SERVRY_DEV === '1';
-const dbPath = process.env.SERVRY_DB ?? resolve(here, '../../../data/servry.db');
-if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
+const database = dbConfigFromEnv(process.env, resolve(here, '../../../data/servry.db'));
+if (dbKind(database.db) === 'sqlite') {
+  const path = database.db.replace(/^sqlite:/, '');
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+}
 
 const sink = sinkFromEnv();
-const platform = await createPlatform({ db: dbPath, events: { enabled: !!sink, source: process.env.SERVRY_EVENTS_SOURCE || undefined } });
+const platform = await createPlatform({ db: database.db, dbOptions: database.options, events: { enabled: !!sink, source: process.env.SERVRY_EVENTS_SOURCE || undefined } });
 telemetry.attachMetrics(platform.metrics);
 if ((await platform.isEmpty()) && (dev || process.env.SERVRY_SEED === '1')) {
   await platform.seed();

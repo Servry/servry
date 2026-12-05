@@ -8,9 +8,10 @@ import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core
 import type { ServryModule } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
 import { CrmSync, applyBatch, crmConnectorsModule, fetchBatch } from '../src/index.ts';
+import { testDb } from '../../core/test/helpers/db.ts';
 
 async function setup() {
-  const p = await Platform.create({ modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
   await p.seed();
   return p;
 }
@@ -186,7 +187,7 @@ test('A transient database error retries the whole batch; the stored result matc
       },
     },
   };
-  const p = await Platform.create({ modules: [coreModule, caseManagementModule, crmConnectorsModule, flaky] });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, crmConnectorsModule, flaky] });
   await p.seed();
   failures = 1;
   const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
@@ -210,6 +211,7 @@ test('A transient database error retries the whole batch; the stored result matc
 // Carried over from #23 (independent review of #24): counts and events must match the committed accounts.
 test('Batch retry commits each valid account and its event once; a rejected item is not counted', async (t) => {
   const p = await Platform.create({
+    ...(await testDb()),
     events: { enabled: true },
     modules: [coreModule, caseManagementModule, crmConnectorsModule],
     clock: () => new Date('2026-11-30T10:00:00Z'),
@@ -241,4 +243,28 @@ test('Batch retry commits each valid account and its event once; a rejected item
   assert.deepEqual(events.map((e) => e.subject).sort(), rows.map((r) => 'account/' + r.id).sort());
   const saved = await p.records.load('crm_connector', connector.id);
   assert.deepEqual(saved?.last_result, { kind: 'push', ...result });
+});
+
+test('CRM external ids match exactly in every database: a trailing space or other case is another id', async (t) => {
+  const p = await setup();
+  t.after(() => p.close());
+  const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
+  const batch = {
+    accounts: [
+      { external_id: 'EXT-9', name: 'Exact' },
+      { external_id: 'EXT-9 ', name: 'Trailing space' },
+      { external_id: 'ext-9', name: 'Lower case' },
+    ],
+  };
+  const first = await applyBatch(p, connector, batch, 'push');
+  assert.deepEqual(first.errors, []);
+  const names = async (external_id: string) =>
+    (await p.records.find('account', { external_source: 'demo-crm', external_id })).map((a) => String(a.name));
+  assert.deepEqual(await names('EXT-9'), ['Exact']);
+  assert.deepEqual(await names('EXT-9 '), ['Trailing space']);
+  assert.deepEqual(await names('ext-9'), ['Lower case']);
+  // A second run finds each account again by its own id and creates nothing new.
+  const again = await applyBatch(p, connector, batch, 'push');
+  assert.equal(again.created, 0);
+  assert.equal((await p.records.find('account', { external_source: 'demo-crm' })).filter((a) => /^ext-9 ?$/i.test(String(a.external_id))).length, 3);
 });
