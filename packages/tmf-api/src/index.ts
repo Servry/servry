@@ -7,9 +7,12 @@ import { tmf621Routes } from './tmf621.ts';
 import { partyRoutes } from './party.ts';
 import { customerRoutes } from './customer.ts';
 import { agreementRoutes } from './agreement.ts';
+import { hubModulePart } from './hub.ts';
 
 export * from './base.ts';
 export * from './paths.ts';
+export { HUB_PATH, HubDispatcher, TT_EVENTS, checkCallback, hubSecurityFromEnv, isBlockedAddress, isLoopbackAddress, listenerPath, parseHubQuery, setHubSecurity } from './hub.ts';
+export type { HubDispatcherOptions, HubFlushResult, HubSecurity } from './hub.ts';
 export { ROLE_INDIVIDUAL_ACCOUNT, organizationRef, partyRef } from './party.ts';
 export { agreementStatus } from './agreement.ts';
 export { PRIORITY_TO_TMF, ROLE_ACCOUNT, ROLE_CONTACT, STATUS_TO_TMF, TMF621_BASE, TMF621_VERSION, tmf621Routes } from './tmf621.ts';
@@ -18,7 +21,10 @@ export const tmfApiModule: ServryModule = {
   name: 'tmf-api',
   label: 'TM Forum Open APIs',
   version: '0.1.0',
-  description: 'TMF621 Trouble Ticket, TMF632 Party, TMF629 Customer and TMF651 Agreement, under the same permissions as the REST API',
+  description: 'TMF621 Trouble Ticket, TMF632 Party, TMF629 Customer and TMF651 Agreement, with /hub notifications, under the same permissions as the REST API',
   dependsOn: ['core', 'case-management'],
-  routes: [...tmf621Routes(), ...partyRoutes(), ...customerRoutes(), ...agreementRoutes()],
+  tables: hubModulePart.tables,
+  policies: hubModulePart.policies,
+  hooks: hubModulePart.hooks,
+  routes: [...tmf621Routes(), ...hubModulePart.routes!, ...partyRoutes(), ...customerRoutes(), ...agreementRoutes()],
 };

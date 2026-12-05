@@ -43,7 +43,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T07](T07-compose-and-helm-variants.md) | Compose and Helm: simple variant and connector variant | milestone production-ready | T04 | open |
 | [T08](T08-tmf621-trouble-ticket.md) | TMF621 Trouble Ticket on cases | milestone TM Forum edge | T01 | done |
 | [T09](T09-tmf632-629-651.md) | TMF632 Party, TMF629 Customer and TMF651 Agreement | milestone TM Forum edge | T08 | done |
-| [T10](T10-tmf688-hub-notifications.md) | TMF688 and `/hub`: subscriptions and notifications | milestone TM Forum edge | T08 | open |
+| [T10](T10-tmf688-hub-notifications.md) | TMF688 and `/hub`: subscriptions and notifications | milestone TM Forum edge | T08 | done |
 | [T11](T11-oda-component.md) | ODA component manifest in the Helm chart | milestone TM Forum edge | T08 | review |
 | [T12](T12-oidc-sign-in.md) | Sign-in through OIDC (Keycloak, Dex, Entra) | milestone production-ready | T01 | open |
 | [T13](T13-scim.md) | SCIM 2.0 for users and groups | milestone production-ready | T01 | open |

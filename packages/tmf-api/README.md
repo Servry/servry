@@ -103,3 +103,21 @@ Base path: `/tmf-api/agreementManagement/v4/agreement`, read-only. Version 4 bec
 | `agreementItem` | one item (mandatory in v4, at least one): its `termOrCondition` is the service level (`id` = SLA policy, `description`, `validFor` = the period). Empty item if the user may not see the SLA policy. A Servry contract has no product items |
 
 Filters: `id`, `name`, `engagedParty.id`.
+
+## TMF621 notifications: `/hub`
+
+Subscriptions follow the TM Forum hub/listener pattern of TMF621 v5, with events in the TMF688 event format.
+
+| Operation | |
+|---|---|
+| `POST /tmf-api/troubleTicket/v5/hub` | Subscribe: `callback` (required) and optional `query` (`eventType=A,B`). The signed-in user is the subscriber. 201 with the `Hub` |
+| `GET /tmf-api/troubleTicket/v5/hub/{id}` | Own subscription |
+| `DELETE /tmf-api/troubleTicket/v5/hub/{id}` | Cancel (204); pending notifications are dropped |
+
+- **Events:** `TroubleTicketCreateEvent`, `TroubleTicketStatusChangeEvent`, `TroubleTicketAttributeValueChangeEvent` (a change to a field the user can set, or a new note) and `TroubleTicketDeleteEvent`. `TroubleTicketResolvedEvent` and `TroubleTicketInformationRequiredEvent` are not sent; a resolve is a status change.
+- **Delivery:** `POST <callback>/listener/<eventType in lowerCamelCase>` with `{ eventId, eventTime, eventType, timeOccurred, domain, event: { troubleTicket }, @type }`. Any 2xx is success.
+- **Permissions:** checked at delivery, as the subscriber: no notification for a ticket they may not read now, and the ticket contains only the fields they may see (the same translation as `GET`). A change they may not see sends nothing: an attribute change needs at least one changed field they may read, a new note needs read access to that note (internal work notes never reach customers). A notification carries the ticket as it is at delivery. For a ticket deleted in the meantime, only the delete event is sent (with the ticket as it was).
+- **Private:** `tmf_hub` and `tmf_hub_delivery` emit no CloudEvents, so callbacks never reach the shared event stream.
+- **Queue:** `tmf_hub_delivery`, written in the transaction of the change by hooks, so a rolled-back change sends nothing. The `HubDispatcher` (started by the server) delivers per subscription in order, retries with backoff (1 s doubling, at most 5 minutes) and gives up after 20 attempts (`dead`). Delivered and skipped notifications are removed after 7 days.
+- **Callback security:** `https` only; in development mode (`SERVRY_DEV=1`) also `http`, but only to loopback addresses on the same machine, no credentials in the URL, and no private, loopback, link-local or other reserved addresses unless `SERVRY_TMF_HUB_ALLOW_PRIVATE=1`. The check runs when subscribing (also through the REST API) and again after DNS resolution at every delivery; redirects are not followed; timeout 10 s.
+- With more than one replica each replica runs a dispatcher; coordination follows with T05 (leases).
