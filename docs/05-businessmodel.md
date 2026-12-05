@@ -1,17 +1,17 @@
-# 05 – Gebruik, bijdragen en onderhoud
+# 05 – Use, contributing and maintenance
 
-Iedereen kan Servry downloaden, zelf hosten, aanpassen en in productie gebruiken. Dezelfde broncode bevat de modules en koppelingen. Er zijn geen licentiekosten per behandelaar, aanvrager of module. Wie zelf host, beheert de infrastructuur, back-ups, toegangsrechten en upgrades van de eigen installatie.
+Anyone can download Servry, host it themselves, change it and use it in production. The same source code contains the modules and integrations. There are no licence fees per agent, requester or module. Whoever hosts Servry manages the infrastructure, backups, access rights and upgrades of their own installation.
 
-## Licentie
+## Licence
 
-De code draagt de licentieaanduiding `AGPL-3.0-or-later`. Onder de AGPL moeten gebruikers die via een netwerk met een gewijzigde versie werken de bijbehorende broncode kunnen opvragen. De [licentievermelding](../LICENSE) en de [beslislog](06-risicos-en-beslissingen.md) beschrijven de uitgangspunten van het project.
+The code carries the licence identifier `AGPL-3.0-or-later`. Under the AGPL, users who work with a modified version over a network must be able to obtain the corresponding source code. The [licence text](../LICENSE) and the [decision log](06-risicos-en-beslissingen.md) describe the project's principles.
 
-## Bijdragen
+## Contributing
 
-Een bijdrage kan een foutmelding met stappen om die te herhalen zijn, een verbetering van de installatiehandleiding of een wijziging in een module. De [takenlijst](../taken/README.md) geeft de afhankelijkheden per taak. De [werkafspraken](../AGENTS.md) beschrijven hoe je een wijziging test en ter review aanbiedt.
+A contribution can be a bug report with steps to reproduce it, an improvement to the installation guide or a change to a module. The [backlog](../taken/README.md) lists the dependencies per task. The [working agreements](../AGENTS.md) describe how to test a change and submit it for review.
 
-## Ondersteuning en bestuur
+## Support and governance
 
-Een beheerder kan Servry zelf onderhouden of iemand inschakelen voor hosting, migratie of hulp bij upgrades. Welke ondersteuning bij een installatie nodig is, hangt onder meer af van het aantal gebruikers, de gewenste beschikbaarheid en de eisen aan herstel na een storing.
+An administrator can maintain Servry themselves or bring someone in for hosting, migration or help with upgrades. The support an installation needs depends on, among other things, the number of users, the required availability and the requirements for recovery after an outage.
 
-De beslislog vermeldt voorstellen voor een stichting die het merk beheert, voor dienstverlening rond het open product en voor een Developer Certificate of Origin bij bijdragen. De open keuzes over bestuur en licentie staan bij de [beslissingen van de initiatiefnemer](06-risicos-en-beslissingen.md#open-beslissingen-voor-de-initiatiefnemer).
+The decision log lists proposals for a foundation that manages the trademark, for services around the open product and for a Developer Certificate of Origin for contributions. The open choices about governance and licence are under the [project owner's decisions](06-risicos-en-beslissingen.md#open-beslissingen-voor-de-initiatiefnemer).
