@@ -40,7 +40,7 @@ test('checkTypeScriptSyntax: ordinary type annotations are fine', () => {
 
 test('checkTypeScriptSyntax: enum, namespace and parameter properties are violations', () => {
   const samples = [
-    ['en', 'um Kleur { Rood, Groen }'].join(''),
+    ['en', 'um Colour { Red, Green }'].join(''),
     ['name', 'space N { export const a = 1; }'].join(''),
     ['class C { constructor(pri', 'vate a: number) {} }'].join(''),
   ];

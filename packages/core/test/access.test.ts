@@ -102,7 +102,7 @@ async function setup() {
   const p = await Platform.create({ ...(await testDb()), modules: [coreModule, testModule] });
   const r = p.records;
   await r.create(SYSTEM_SUBJECT, 'user', { id: 'u1', name: 'Een' });
-  await r.create(SYSTEM_SUBJECT, 'user', { id: 'u2', name: 'Twee' });
+  await r.create(SYSTEM_SUBJECT, 'user', { id: 'u2', name: 'Two' });
   return p;
 }
 
@@ -309,7 +309,7 @@ test('Policies are validated on load', async () => {
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['fly'] }), /actions/);
   await assert.rejects(bad({ id: 'x', table: 'nope', actions: ['read'] }), /unknown table/);
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], effect: 'deny', fields: { read: ['title'] } }), /field rules/);
-  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], fields: { read: ['bestaat_niet'] } }), /unknown field/);
+  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], fields: { read: ['does_not_exist'] } }), /unknown field/);
 });
 
 test('System fields and secret fields can never be read or written through the API', async () => {

@@ -45,7 +45,7 @@ async function until<T>(fn: () => Promise<T | undefined>, ms = 3000): Promise<T>
   for (;;) {
     const v = await fn();
     if (v !== undefined) return v;
-    if (Date.now() > end) throw new Error('Niet op tijd ontvangen');
+    if (Date.now() > end) throw new Error('Not received in time');
     await new Promise((r) => setTimeout(r, 10));
   }
 }

@@ -10,8 +10,8 @@ test('Prometheus text format: counters, gauges, histograms and escaping', async 
   c.inc({ route: '/a' });
   c.inc({ route: '/a' }, 2);
   c.inc({ route: 'quote"en\\slash' });
-  m.gauge('demo_queue', 'Wachtrij').set(7);
-  const h = m.histogram('demo_duration_seconds', 'Duur', ['route'], [0.1, 1]);
+  m.gauge('demo_queue', 'Queue').set(7);
+  const h = m.histogram('demo_duration_seconds', 'Duration', ['route'], [0.1, 1]);
   h.observe(0.05, { route: '/a' });
   h.observe(0.5, { route: '/a' });
   h.observe(3, { route: '/a' });
@@ -41,7 +41,7 @@ test('Metrics enforce their own rules: labels, types and failing collectors', as
   assert.throws(() => m.counter('1-ongeldig', 'x'), /Invalid metric name/);
 
   m.addCollector(() => {
-    throw new Error('stuk');
+    throw new Error('broken');
   });
   m.addCollector(() => [{ name: 'demo_ok', help: 'Werkt', type: 'gauge', samples: [{ value: 1 }] }]);
   const original = console.error;

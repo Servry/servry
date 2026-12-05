@@ -37,7 +37,7 @@ function memorySink(plan: (events: CloudEvent[]) => SendResult = (e) => ({ deliv
   let calls = 0;
   const sink: EventSink & { received: CloudEvent[]; calls: () => number; plan: typeof plan } = {
     kind: 'test',
-    target: 'geheugen',
+    target: 'memory',
     received,
     calls: () => calls,
     plan,
@@ -70,7 +70,7 @@ test('Changes arrive in the outbox as CloudEvents, in the same transaction, with
   assert.equal((await p.events.stats()).pending, 0, 'sample data creates no events');
 
   const fatima = (await p.subjectFor('u-fatima'))!;
-  const created = await p.records.create(fatima, 'case', { subject: 'Printer kapot', account: 'a-zorg', contact: 'c-eva' });
+  const created = await p.records.create(fatima, 'case', { subject: 'Printer broken', account: 'a-zorg', contact: 'c-eva' });
   let events = (await outbox(p));
   assert.equal(events.length, 1);
   const e = events[0].event;
@@ -106,14 +106,14 @@ test('Changes arrive in the outbox as CloudEvents, in the same transaction, with
   // Without 'enabled' nothing is recorded.
   const off = await createPlatform({ ...(await testDb()), clock: () => new Date(START) });
   await off.seed();
-  await off.records.create((await off.subjectFor('u-fatima'))!, 'case', { subject: 'Geen events', account: 'a-zorg', contact: 'c-eva' });
+  await off.records.create((await off.subjectFor('u-fatima'))!, 'case', { subject: 'No events', account: 'a-zorg', contact: 'c-eva' });
   assert.equal((await off.events.stats()).pending, 0);
 });
 
 test('Dispatcher: in order, retry with backoff, partly delivered, and giving up after too many attempts', async () => {
   const { p, advance } = await setup();
   const fatima = (await p.subjectFor('u-fatima'))!;
-  for (const subject of ['Eén', 'Twee', 'Drie']) await p.records.create(fatima, 'case', { subject, account: 'a-zorg', contact: 'c-eva' });
+  for (const subject of ['One', 'Two', 'Three']) await p.records.create(fatima, 'case', { subject, account: 'a-zorg', contact: 'c-eva' });
 
   const sink = memorySink(() => ({ delivered: 0, error: 'HTTP 503' }));
   const d = new EventDispatcher(p, sink, { maxAttempts: 3 });
@@ -134,8 +134,8 @@ test('Dispatcher: in order, retry with backoff, partly delivered, and giving up 
   assert.deepEqual(await d.flush(), { delivered: 2, failed: 0, dead: 0 });
   assert.deepEqual(
     sink.received.map((e) => (e.data as { record: { subject: string } }).record.subject),
-    ['Eén', 'Twee', 'Drie'],
-    'op volgorde afgeleverd',
+    ['One', 'Two', 'Three'],
+    'delivered in order',
   );
   assert.equal((await p.events.stats()).pending, 0);
 

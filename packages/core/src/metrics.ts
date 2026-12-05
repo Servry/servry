@@ -212,7 +212,7 @@ export function processMetrics(): MetricFamily[] {
   return [
     { name: 'process_cpu_user_seconds_total', help: 'CPU time in user mode', type: 'counter', samples: [{ value: cpu.user / 1e6 }] },
     { name: 'process_cpu_system_seconds_total', help: 'CPU time in system mode', type: 'counter', samples: [{ value: cpu.system / 1e6 }] },
-    { name: 'process_resident_memory_bytes', help: 'Werkgeheugen (RSS) in bytes', type: 'gauge', samples: [{ value: mem.rss }] },
+    { name: 'process_resident_memory_bytes', help: 'Resident memory (RSS) in bytes', type: 'gauge', samples: [{ value: mem.rss }] },
     { name: 'process_start_time_seconds', help: 'Start time of the process (Unix time)', type: 'gauge', samples: [{ value: Math.round(Date.now() / 1000 - process.uptime()) }] },
     { name: 'nodejs_heap_size_used_bytes', help: 'Node.js heap used', type: 'gauge', samples: [{ value: mem.heapUsed }] },
     { name: 'nodejs_heap_size_total_bytes', help: 'Node.js heap total', type: 'gauge', samples: [{ value: mem.heapTotal }] },

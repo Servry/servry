@@ -43,7 +43,7 @@ test('Organization: create and update follow the access policies', async (t) => 
     name: 'Waterschap Delta',
     organizationParentRelationship: { relationshipType: 'hierarchical', organization: { id: 'a-gemeente' } },
     contactMedium: [{ '@type': 'PhoneContactMedium', phoneNumber: '+31 20 000 0000' }],
-    partyCharacteristic: [{ name: 'industry', value: 'Overheid', valueType: 'string' }],
+    partyCharacteristic: [{ name: 'industry', value: 'Government', valueType: 'string' }],
     externalReference: [{ owner: 'example-crm', id: 'ORG-42' }],
     '@type': 'Organization',
   };

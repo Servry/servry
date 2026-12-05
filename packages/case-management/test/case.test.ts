@@ -66,7 +66,7 @@ test('A customer cannot report a P1 or a case for another account', async () => 
 
 test('Without a contract the default SLA policy applies', async () => {
   const { p, as } = await setup();
-  const c = await p.records.create(await as('u-fatima'), 'case', { subject: 'Vraag', account: 'a-gemeente', contact: 'c-mark' });
+  const c = await p.records.create(await as('u-fatima'), 'case', { subject: 'Question', account: 'a-gemeente', contact: 'c-mark' });
   const full = (await p.records.load('case', c.id))!;
   assert.equal(full.contract, null);
   assert.equal(full.sla_policy, 'sla-brons');
@@ -90,7 +90,7 @@ test('Waiting for the customer pauses the resolution SLA; a reply from the custo
 test('The first reply from a staff member sets first_response_at', async () => {
   const { p, as } = await setup();
   assert.equal((await p.records.load('case', 'case-2'))!.first_response_at, null);
-  await p.records.create(await as('u-fatima'), 'case_note', { case: 'case-2', kind: 'work_note', body: 'Intern: even uitzoeken.' });
+  await p.records.create(await as('u-fatima'), 'case_note', { case: 'case-2', kind: 'work_note', body: 'Internal: looking into it.' });
   assert.equal((await p.records.load('case', 'case-2'))!.first_response_at, null, 'an internal note does not count as a response');
   await p.records.create(await as('u-fatima'), 'case_note', { case: 'case-2', body: 'We are looking into it.' });
   assert.equal((await p.records.load('case', 'case-2'))!.first_response_at, '2026-11-30T10:00:00.000Z');
@@ -133,7 +133,7 @@ test('A customer can only close or reopen a resolved case', async () => {
 
 test('A customer admin manages contacts within their own accounts, without granting admin rights', async () => {
   const { p, as } = await setup();
-  const c = await p.records.create(await as('u-linda'), 'contact', { name: 'Nieuwe Collega', account: 'a-bouw-zwolle', email: 'collega@bouwgroep-noord.test' });
+  const c = await p.records.create(await as('u-linda'), 'contact', { name: 'New Colleague', account: 'a-bouw-zwolle', email: 'collega@bouwgroep-noord.test' });
   assert.equal(c.account, 'a-bouw-zwolle');
   await assert.rejects(async () => await p.records.create(await as('u-linda'), 'contact', { name: 'X', account: 'a-zorg' }), (e: any) => e.status === 403);
   await assert.rejects(async () => await p.records.create(await as('u-linda'), 'contact', { name: 'X', account: 'a-bouw', is_account_admin: true }), /may not fill in/);

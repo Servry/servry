@@ -111,12 +111,12 @@ test('Webhook: only with a valid push token, data through the connector mapping'
   assert.match(token, /^servry_push_/);
 
   const payload = {
-    accounts: [{ id: 'X1', company: 'Kwekerij De Linde', supportTier: 'silver', industry: 'Tuinbouw' }],
+    accounts: [{ id: 'X1', company: 'Kwekerij De Linde', supportTier: 'silver', industry: 'Horticulture' }],
     contacts: [{ id: 'P9', fullName: 'Sanne Kok', email: 'sanne@delinde.test', companyId: 'X1' }],
   };
   const bad = await fetch(`${base}/api/connectors/crm-demo/push`, {
     method: 'POST',
-    headers: { authorization: 'Bearer verkeerd', 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer wrong', 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   });
   assert.equal(bad.status, 401);

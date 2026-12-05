@@ -115,7 +115,7 @@ for (const modern of [false, true]) {
           const terminator = modern ? Buffer.from([254,...ok.subarray(1)]) : eof;
           const rows = modern ? [Buffer.from([1]),col,row,terminator] : [Buffer.from([1]),col,eof,row,terminator];
           s.write(Buffer.concat(rows.map((p, j) => packet(j + 1, p))));
-        } else s.write(packet(1, Buffer.concat([Buffer.from([255,0xbd,4]), Buffer.from('#40001gevoelige waarde')])));
+        } else s.write(packet(1, Buffer.concat([Buffer.from([255,0xbd,4]), Buffer.from('#40001sensitive value')])));
       }
       assert.deepEqual(await read(0), Buffer.from([0x19,8,0,0,0]));
       assert.equal((await read(0))[0], 0x16);

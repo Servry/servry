@@ -55,7 +55,7 @@ test('W3C traceparent: valid and invalid headers', () => {
     assert.equal(parseTraceparent(bad), null, bad);
   }
   // A later version may have extra fields.
-  assert.equal(parseTraceparent(`cc-${TID}-${SID}-01-wat-nieuws`)?.traceId, TID);
+  assert.equal(parseTraceparent(`cc-${TID}-${SID}-01-something-new`)?.traceId, TID);
   assert.equal(formatTraceparent({ traceId: '', spanId: '', sampled: true }), null);
 });
 
@@ -85,7 +85,7 @@ test('A tracer without an exporter only propagates the caller context', () => {
   assert.equal(formatTraceparent(root.context), null);
 
   const parent = parseTraceparent(`00-${TID}-${SID}-01`)!;
-  const span = t.startSpan('verzoek', { kind: 'server', parent });
+  const span = t.startSpan('request', { kind: 'server', parent });
   assert.equal(span.recording, false);
   t.withSpan(span, () => assert.equal(t.current()?.traceparent, `00-${TID}-${SID}-01`));
   assert.equal(t.current(), null, 'no context outside the span');
@@ -99,15 +99,15 @@ test('Tracer with an exporter: parent and child, errors, sampling and headers', 
   const parent = parseTraceparent(`00-${TID}-${SID}-01`)!;
   const server = t.startSpan('GET', { kind: 'server', parent });
   await t.withSpan(server, async () => {
-    await t.inSpan('stap', {}, async (child) => {
+    await t.inSpan('step', {}, async (child) => {
       child.setAttribute('a', 1);
       assert.deepEqual(t.inject({}), { traceparent: `00-${TID}-${child.context.spanId}-01` });
     });
-    await assert.rejects(t.inSpan('mislukt', {}, () => Promise.reject(new TypeError('kapot'))), /kapot/);
+    await assert.rejects(t.inSpan('failed', {}, () => Promise.reject(new TypeError('broken'))), /broken/);
   });
   server.end();
 
-  assert.deepEqual(mem.spans.map((s) => s.name), ['stap', 'mislukt', 'GET']);
+  assert.deepEqual(mem.spans.map((s) => s.name), ['step', 'failed', 'GET']);
   const [step, failed, srv] = mem.spans;
   assert.equal(srv.parentSpanId, SID);
   assert.equal(srv.context.traceId, TID);
@@ -163,9 +163,9 @@ test('Protobuf: span with fixed64 times and hex ids, histogram with packed field
   assert.equal(int(sub(attr, 2), 3), 200n);
 
   const reg = new MetricsRegistry();
-  reg.histogram('x_duur_seconds', 'Duur', [], [0.1, 1]).observe(0.5);
+  reg.histogram('x_duration_seconds', 'Duration', [], [0.1, 1]).observe(0.5);
   const metrics = decode(encodeMessage(OTLP_SCHEMAS.metrics, metricsRequest({}, { name: 's', version: '1' }, (await reg.collect()), 0n, 1n)));
-  const metric = subs(sub(sub(metrics, 1), 2), 2).find((m) => str(m, 1) === 'x_duur_seconds')!;
+  const metric = subs(sub(sub(metrics, 1), 2), 2).find((m) => str(m, 1) === 'x_duration_seconds')!;
   assert.equal(str(metric, 3), 's');
   const dp = sub(sub(metric, 9), 1);
   assert.equal(int(dp, 4), 1n); // count (fixed64)
@@ -176,9 +176,9 @@ test('Protobuf: span with fixed64 times and hex ids, histogram with packed field
 
 test('Metrics to OTLP: counters without _total, histograms per bucket, units', async () => {
   const reg = new MetricsRegistry();
-  reg.counter('x_verzoeken_total', 'Verzoeken', ['route']).inc({ route: '/a' }, 3);
+  reg.counter('x_requests_total', 'Requests', ['route']).inc({ route: '/a' }, 3);
   reg.gauge('x_open', 'Open').set(7);
-  const h = reg.histogram('x_duur_seconds', 'Duur', ['route'], [0.1, 1]);
+  const h = reg.histogram('x_duration_seconds', 'Duration', ['route'], [0.1, 1]);
   for (const v of [0.05, 0.5, 5]) h.observe(v, { route: '/a' });
 
   const model = metricsRequest({ 'service.name': 'servry' }, { name: 's', version: '1' }, (await reg.collect()), 10n, 20n) as {
@@ -186,14 +186,14 @@ test('Metrics to OTLP: counters without _total, histograms per bucket, units', a
   };
   const metrics = model.resourceMetrics[0].scopeMetrics[0].metrics;
   const byName = Object.fromEntries(metrics.map((m) => [m.name, m]));
-  assert.ok(!byName.x_verzoeken_total);
-  assert.deepEqual(byName.x_verzoeken.sum.dataPoints[0].attributes, [{ key: 'route', value: { stringValue: '/a' } }]);
-  assert.equal(byName.x_verzoeken.sum.dataPoints[0].asDouble, 3);
-  assert.equal(byName.x_verzoeken.sum.isMonotonic, true);
-  assert.equal(byName.x_verzoeken.sum.aggregationTemporality, 2);
+  assert.ok(!byName.x_requests_total);
+  assert.deepEqual(byName.x_requests.sum.dataPoints[0].attributes, [{ key: 'route', value: { stringValue: '/a' } }]);
+  assert.equal(byName.x_requests.sum.dataPoints[0].asDouble, 3);
+  assert.equal(byName.x_requests.sum.isMonotonic, true);
+  assert.equal(byName.x_requests.sum.aggregationTemporality, 2);
   assert.equal(byName.x_open.gauge.dataPoints[0].asDouble, 7);
-  const dp = byName.x_duur_seconds.histogram.dataPoints[0];
-  assert.equal(byName.x_duur_seconds.unit, 's');
+  const dp = byName.x_duration_seconds.histogram.dataPoints[0];
+  assert.equal(byName.x_duration_seconds.unit, 's');
   assert.deepEqual(dp.explicitBounds, [0.1, 1]);
   assert.deepEqual(dp.bucketCounts, ['1', '1', '1']);
   assert.equal(dp.count, '3');
@@ -207,10 +207,10 @@ test('Logger: JSON lines with trace_id and exception attributes, text with a sta
   log.configure({ format: 'json', write: (line, level) => lines.push({ line, level }) });
   tracer.configure({ processors: [mem] });
   try {
-    await tracer.inSpan('verzoek', {}, (span) => {
+    await tracer.inSpan('request', {}, (span) => {
       log.info('Case created', { 'servry.case': 'CS1' });
-      log.error('Mislukt', { error: new RangeError('te groot') });
-      log.debug('Niet zichtbaar op niveau info');
+      log.error('Failed', { error: new RangeError('too large') });
+      log.debug('Not visible at level info');
       return span;
     });
     const span = mem.spans[0];
@@ -225,11 +225,11 @@ test('Logger: JSON lines with trace_id and exception attributes, text with a sta
     const err = JSON.parse(lines[1].line);
     assert.equal(lines[1].level, 'error');
     assert.equal(err['exception.type'], 'RangeError');
-    assert.match(err['exception.stacktrace'], /RangeError: te groot/);
+    assert.match(err['exception.stacktrace'], /RangeError: too large/);
 
     log.configure({ format: 'text' });
-    log.warn('Let op', { error: new Error('details') });
-    assert.match(lines[2].line, /^Let op\nError: details/);
+    log.warn('Watch out', { error: new Error('details') });
+    assert.match(lines[2].line, /^Watch out\nError: details/);
   } finally {
     log.reset();
     tracer.reset();
@@ -244,7 +244,7 @@ test('Environment: endpoints, protocol, headers and disabling according to the O
   assert.equal(
     signalConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://c:4318', OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'https://m.example/push' }, 'metrics', w)!.url,
     'https://m.example/push',
-    'endpoint per signaal precies zoals opgegeven',
+    'endpoint per signal exactly as given',
   );
   assert.equal(signalConfig({ OTEL_TRACES_EXPORTER: 'otlp' }, 'traces', w)!.url, 'http://localhost:4318/v1/traces');
   assert.equal(signalConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://c:4318', OTEL_TRACES_EXPORTER: 'none' }, 'traces', w), null);
@@ -257,7 +257,7 @@ test('Environment: endpoints, protocol, headers and disabling according to the O
   const cfg = signalConfig(
     {
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://c:4318',
-      OTEL_EXPORTER_OTLP_HEADERS: 'authorization=Bearer%20abc,x-team=servry,kapot',
+      OTEL_EXPORTER_OTLP_HEADERS: 'authorization=Bearer%20abc,x-team=servry,broken',
       OTEL_EXPORTER_OTLP_TRACES_HEADERS: 'x-team=tracing',
       OTEL_EXPORTER_OTLP_COMPRESSION: 'gzip',
       OTEL_EXPORTER_OTLP_TIMEOUT: '2500',
@@ -269,7 +269,7 @@ test('Environment: endpoints, protocol, headers and disabling according to the O
   assert.equal(cfg.compression, 'gzip');
   assert.equal(cfg.timeoutMs, 2500);
 
-  assert.deepEqual(parseKeyValueList('a=1, b = twee%2Cdrie ,=x,c'), { a: '1', b: 'twee,drie' });
+  assert.deepEqual(parseKeyValueList('a=1, b = two%2Cthree ,=x,c'), { a: '1', b: 'two,three' });
   const res = buildResource({ OTEL_RESOURCE_ATTRIBUTES: 'service.name=from-attributes,deployment.environment.name=test%20environment', OTEL_SERVICE_NAME: 'servry-prod' }, '1.2.3');
   assert.equal(res['service.name'], 'servry-prod');
   assert.equal(res['deployment.environment.name'], 'test environment');
@@ -319,7 +319,7 @@ test('Batch queue: a full queue drops items, flush exports in batches', async ()
   const q = new BatchQueue<number>(
     async (items) => {
       batches.push(items);
-      return fail ? { ok: false, error: 'stuk' } : { ok: true };
+      return fail ? { ok: false, error: 'broken' } : { ok: true };
     },
     { maxQueueSize: 3, maxExportBatchSize: 2, scheduledDelayMs: 60_000 },
     (e) => failures.push(e),
@@ -333,5 +333,5 @@ test('Batch queue: a full queue drops items, flush exports in batches', async ()
   q.add(7); // ignored after shutdown
   assert.deepEqual(batches, [[1, 2], [3, 4], [5]]);
   assert.deepEqual({ exported: q.exported, failed: q.failed, dropped: q.dropped }, { exported: 2, failed: 3, dropped: 1 });
-  assert.deepEqual(failures, ['stuk', 'stuk']);
+  assert.deepEqual(failures, ['broken', 'broken']);
 });

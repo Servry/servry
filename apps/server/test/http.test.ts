@@ -110,13 +110,13 @@ test('Access explanation: own records, values masked, others only for administra
 
 test('Error handling: unknown table, wrong method, invalid JSON, validation', async (t) => {
   const { call } = await start(t);
-  assert.equal((await call('/api/t/bestaat_niet', { user: 'u-anne' })).status, 404);
+  assert.equal((await call('/api/t/does_not_exist', { user: 'u-anne' })).status, 404);
   assert.equal((await call('/api/t/case', { user: 'u-anne', method: 'PUT', body: {} })).status, 405);
-  assert.equal((await call('/api/t/case', { user: 'u-anne', method: 'POST', body: '{kapot' })).status, 400);
+  assert.equal((await call('/api/t/case', { user: 'u-anne', method: 'POST', body: '{broken' })).status, 400);
   const invalid = await call('/api/t/case', { user: 'u-fatima', method: 'POST', body: { subject: '' , account: 'a-zorg' } });
   assert.equal(invalid.status, 400);
   assert.ok(invalid.json.details.fields.subject);
-  const created = await call('/api/t/case', { user: 'u-fatima', method: 'POST', body: { subject: 'Via de API', account: 'a-zorg', contact: 'c-eva' } });
+  const created = await call('/api/t/case', { user: 'u-fatima', method: 'POST', body: { subject: 'Through the API', account: 'a-zorg', contact: 'c-eva' } });
   assert.equal(created.status, 201);
   assert.equal(created.json._refs.account, 'Zorggroep Oost');
 });

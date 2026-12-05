@@ -28,7 +28,7 @@ export function createOpsHandler(platform: Platform, opts: OpsOptions = {}) {
       case '/livez':
         return reply(res, 200, 'ok\n');
       case '/readyz': {
-        if (opts.ready && !opts.ready()) return reply(res, 503, 'afsluiten\n');
+        if (opts.ready && !opts.ready()) return reply(res, 503, 'shutting down\n');
         try {
           await platform.store.ping();
           return reply(res, 200, 'ok\n');

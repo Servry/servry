@@ -242,7 +242,7 @@ const OP_TEXT: Record<string, string> = {
 };
 
 function fmt(v: unknown): string {
-  if (v === null || v === undefined) return 'leeg';
+  if (v === null || v === undefined) return 'empty';
   return JSON.stringify(v);
 }
 

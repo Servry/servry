@@ -65,7 +65,7 @@ test('SCRAM-SHA-256 from RFC 7677, including verification of the server', async 
 });
 
 test('trust, message order, types and a safe error, followed by reuse', async () => {
-  const value = "tekst met ' en $1";
+  const value = "text with ' and $1";
   const values = ['t', '12', '-42', '9007199254740993', '3', '4.5', '-1.5', '12.30', '{"a":1}', 'tekst', '\\xff', null];
   const types = [16,21,23,20,20,700,701,1700,114,25,17,25];
   const count = Buffer.from([0, types.length]);
@@ -81,7 +81,7 @@ test('trust, message order, types and a safe error, followed by reuse', async ()
         if (tag === 'B') assert.ok(payload.includes(value));
       }
       if (!i) {
-        socket.write(Buffer.concat([frame('E', Buffer.from('SERROR\0C40001\0Mvertrouwelijk\0Dwaarde\0\0')), ready]));
+        socket.write(Buffer.concat([frame('E', Buffer.from('SERROR\0C40001\0Mconfidential\0Dvalue\0\0')), ready]));
       } else {
         const fields = types.map((oid, index) => {
           const meta = Buffer.alloc(18); meta.writeUInt32BE(oid, 6);
@@ -97,7 +97,7 @@ test('trust, message order, types and a safe error, followed by reuse', async ()
     try {
       const connection = await driver.acquire();
       await assert.rejects(connection.query('SELECT $1', [value]), { code: '40001', severity: 'ERROR',
-        retryable: true, detail: 'Detail afgeschermd', message: 'PostgreSQL error (40001)' });
+        retryable: true, detail: 'Detail withheld', message: 'PostgreSQL error (40001)' });
       const result = await connection.query('SELECT $1', [value]);
       assert.equal(result.affected, 1);
       assert.deepEqual(Object.values(result.rows[0]), [true,12,-42,'9007199254740993',3,4.5,-1.5,'12.30','{"a":1}','tekst',new Uint8Array([255]),null]);
