@@ -95,6 +95,58 @@ test('Nested transactions started in parallel run one after another', async (t) 
   assert.deepEqual(await names(s), ['two']);
 });
 
+test('A failing nested transaction never rolls back a parent write issued alongside it', async (t) => {
+  const s = await store(t);
+  await s.transaction(async () => {
+    // Parent write issued while the nested transaction is still running.
+    const nested = s.transaction(async () => {
+      await s.run(`INSERT INTO "item" ("id", "name") VALUES (2, 'inner')`);
+      await sleep(10);
+      throw new Error('inner fails');
+    });
+    await sleep(2); // the nested transaction has opened its savepoint and is waiting
+    const during = s.run(`INSERT INTO "item" ("id", "name") VALUES (1, 'parent during')`);
+    // And one issued before a second failing nested transaction.
+    const before = s.run(`INSERT INTO "item" ("id", "name") VALUES (3, 'parent before')`);
+    const second = s.transaction(async () => {
+      await s.run(`INSERT INTO "item" ("id", "name") VALUES (4, 'inner 2')`);
+      throw new Error('second fails');
+    });
+    await Promise.all([assert.rejects(nested, /inner fails/), during, before, assert.rejects(second, /second fails/)]);
+  });
+  assert.deepEqual(await names(s), ['parent during', 'parent before']);
+});
+
+test('Work a transaction started but did not await settles inside it, and later queries are refused', async (t) => {
+  const s = await store(t);
+  // Not awaited inside a nested transaction that fails: still rolled back with it.
+  await s.transaction(async () => {
+    await assert.rejects(
+      s.transaction(async () => {
+        void s.run(`INSERT INTO "item" ("id", "name") VALUES (1, 'unawaited')`);
+        throw new Error('fails at once');
+      }),
+      /fails at once/,
+    );
+  });
+  // Not awaited inside a transaction that succeeds: committed before the commit.
+  await s.transaction(async () => {
+    void s.run(`INSERT INTO "item" ("id", "name") VALUES (2, 'kept')`);
+  });
+  assert.deepEqual(await names(s), ['kept']);
+  // A query that a timer issues after the transaction ended must not run on a released connection.
+  let late: Promise<unknown> | undefined;
+  await s.transaction(async () => {
+    setTimeout(() => {
+      late = s.run(`INSERT INTO "item" ("id", "name") VALUES (3, 'late')`);
+      late.catch(() => undefined);
+    }, 5);
+  });
+  await sleep(20);
+  await assert.rejects(late!, /after its transaction ended/);
+  assert.deepEqual(await names(s), ['kept']);
+});
+
 test('A retryable error is retried at the outermost level, at most 3 times', async (t) => {
   const s = await store(t);
   let attempts = 0;
@@ -242,4 +294,50 @@ test('MySQL dialect quotes identifiers with backticks and indexes long text by p
   assert.equal(mysqlDialect.fieldType({ name: 'title', type: 'string' } as any, true), 'LONGTEXT');
   assert.equal(mysqlDialect.createIndex('ix', 't', ['a', 'b'], ['LONGTEXT', 'VARCHAR(191)']), 'CREATE INDEX `ix` ON `t` (`a`(191), `b`)');
   assert.match(mysqlDialect.createTable('t', ['`id` VARCHAR(191)']), /COLLATE=utf8mb4_bin$/);
+});
+
+// Carried over from #23 (independent review of #21).
+test('Parent queries wait for a child savepoint to finish rolling back', async (t) => {
+  const s = await store(t);
+  await s.transaction(async () => {
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const child = s.transaction(async () => {
+      await s.run(`INSERT INTO "item" VALUES (1, ?)`, ['child']);
+      started.resolve();
+      await finish.promise;
+      throw new Error('cancel child');
+    });
+    await started.promise;
+    const parentWrite = s.run(`INSERT INTO "item" VALUES (2, ?)`, ['parent']);
+    finish.resolve();
+    await assert.rejects(child, /cancel child/);
+    await parentWrite;
+  });
+  assert.deepEqual(await names(s), ['parent']);
+});
+
+test('A failed scope settles its pending child before rolling back', async (t) => {
+  const s = await store(t);
+  for (const nested of [false, true]) {
+    let child: Promise<unknown> | undefined;
+    const fail = async () => {
+      child = s.transaction(async () => {
+        await sleep(5);
+        await s.run(`INSERT INTO "item" VALUES (1, ?)`, ['pending child']);
+      });
+      child.catch(() => undefined);
+      throw new Error('cancel scope');
+    };
+    if (nested) {
+      await s.transaction(async () => {
+        await assert.rejects(s.transaction(fail), /cancel scope/);
+        await s.run(`INSERT INTO "item" VALUES (2, ?)`, ['surviving parent']);
+      });
+    } else {
+      await assert.rejects(s.transaction(fail), /cancel scope/);
+    }
+    await child;
+    assert.deepEqual(await names(s), nested ? ['surviving parent'] : []);
+  }
 });

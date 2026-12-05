@@ -22,15 +22,18 @@ async function loadConnector(p: Platform, id: string): Promise<Row> {
   return c;
 }
 
-/** Past een batch toe in één transactie en legt het resultaat vast op de connector. */
+/**
+ * Applies a batch and records the result on the connector, all in one transaction. A retryable database error
+ * re-runs the whole batch with fresh counters, so the stored result always matches what was committed.
+ */
 export async function applyBatch(p: Platform, connector: Row, batch: Batch, kind: 'pull' | 'push'): Promise<SyncResult> {
-  const result = await p.store.transaction(() =>
-    new CrmSync(p, String(connector.source), (connector.tier_map ?? {}) as Record<string, string>).apply(batch),
-  );
-  const at = p.now().toISOString();
-  await p.records.update(SYSTEM_SUBJECT, 'crm_connector', String(connector.id), { last_sync_at: at, last_result: { kind, ...result } });
-  await p.addTimeline('crm_connector', String(connector.id), 'sync', 'system', { kind, ...result });
-  return result;
+  return p.store.transaction(async () => {
+    const result = await new CrmSync(p, String(connector.source), (connector.tier_map ?? {}) as Record<string, string>).apply(batch);
+    const at = p.now().toISOString();
+    await p.records.update(SYSTEM_SUBJECT, 'crm_connector', String(connector.id), { last_sync_at: at, last_result: { kind, ...result } });
+    await p.addTimeline('crm_connector', String(connector.id), 'sync', 'system', { kind, ...result });
+    return result;
+  });
 }
 
 /** Zet een push-bericht om: per entiteit de ruwe CRM-records, omgezet via de mapping van de connector. */
