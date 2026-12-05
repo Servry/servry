@@ -102,11 +102,25 @@ function party(row: Row, field: string, role: string, referredType: string): Rec
   return { role, partyOrPartyRole: ref, '@type': 'RelatedPartyRefOrPartyRoleRef' };
 }
 
+const NOTE_PAGE = 200;
+
 /** Notes the user may see, oldest first. Internal notes stay hidden from customers through the access policies. */
 async function notesOf(p: Platform, s: Subject, caseId: string): Promise<Record<string, unknown>[]> {
-  let rows: Row[];
+  // RecordService returns at most 200 rows per call, so page through all of them: a long-running ticket keeps
+  // every note it shows, and a PATCH recognizes every existing note id.
+  const rows: Row[] = [];
   try {
-    rows = (await p.records.list(s, 'case_note', { filter: { case: caseId }, sort: 'created_at', order: 'asc', limit: 200 })).rows;
+    for (;;) {
+      const page = await p.records.list(s, 'case_note', {
+        filter: { case: caseId },
+        sort: 'created_at',
+        order: 'asc',
+        limit: NOTE_PAGE,
+        offset: rows.length,
+      });
+      rows.push(...page.rows);
+      if (page.rows.length < NOTE_PAGE || rows.length >= page.total) break;
+    }
   } catch (err) {
     if (err instanceof ForbiddenError) return [];
     throw err;
@@ -198,6 +212,9 @@ const READ_ONLY = new Set([
  */
 const ACCEPTED_NOT_STORED = new Set(['severity']);
 
+/** Mandatory attributes of a create request (TroubleTicket_FVO, TMF621 v5.0.0). */
+const REQUIRED_ON_CREATE = ['description', 'severity', 'ticketType'];
+
 interface Translated {
   data: Record<string, unknown>;
   notes: { id?: string; text: string }[];
@@ -280,6 +297,12 @@ function fromTicket(body: Record<string, unknown>, mode: 'create' | 'update'): T
   }
   // Resolving a case asks for a resolution; TMF clients give it as the reason for the status change.
   if (reason !== null && data.status === 'resolved' && data.resolution_notes === undefined) data.resolution_notes = reason;
+  if (mode === 'create') {
+    // TroubleTicket_FVO in TMF621 v5.0.0 requires description, severity and ticketType on create.
+    // A PATCH is partial (JSON Merge Patch), so these checks apply to create only.
+    const missing = REQUIRED_ON_CREATE.filter((k) => typeof body[k] !== 'string' || !(body[k] as string).trim());
+    if (missing.length) throw new ValidationError(`Required to create a TroubleTicket: ${missing.join(', ')}`, { fields: missing });
+  }
   // Servry requires a subject; a TMF client may send only the (mandatory) description.
   if (mode === 'create' && (data.subject === undefined || data.subject === null) && typeof data.description === 'string') {
     data.subject = data.description.split('\n')[0].trim().slice(0, 120) || null;

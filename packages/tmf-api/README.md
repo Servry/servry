@@ -15,7 +15,9 @@ Every API in this package gets the same behaviour:
 
 ## TMF621 Trouble Ticket v5
 
-Base path: `/tmf-api/troubleTicket/v5/troubleTicket`. Version 5 (v5.0.0) of the [TM Forum specification](https://www.tmforum.org/oda/open-apis/directory/trouble-ticket-management-api-TMF621/v5.0.0) (Apache 2.0).
+Base path: `/tmf-api/troubleTicket/v5/troubleTicket`.
+
+**Specification:** TMF621 Trouble Ticket Management API **v5.0.0** (released 19 September 2023, Apache 2.0), as listed in the [TM Forum Open API directory](https://www.tmforum.org/oda/open-apis/directory/trouble-ticket-management-api-TMF621/v5.0.0) with its [user guide](https://www.tmforum.org/resources/standard/tmf621-trouble-ticket-management-api-user-guide-v5-0-0). The create schema is `TroubleTicket_FVO` (mandatory: `description`, `severity`, `ticketType`). The OpenAPI file itself is downloaded from that directory page; this repository does not include a copy. When it is upgraded, update the version here and in the contract tests.
 
 | Operation | |
 |---|---|
@@ -45,7 +47,8 @@ Base path: `/tmf-api/troubleTicket/v5/troubleTicket`. Version 5 (v5.0.0) of the 
 
 Notes:
 
-- `severity` is mandatory in a TMF621 create request, but Servry has one priority; `severity` is accepted and not stored.
+- A create request needs `description`, `severity` and `ticketType` (non-empty), as in `TroubleTicket_FVO`; a `PATCH` is partial and needs none of them. `severity` is checked but not stored, because Servry has one priority.
+- Notes are read in full, also beyond 200 per ticket.
 - Read-only attributes (`id`, `href`, dates, `statusChangeHistory`, `@type`) in a request are ignored. Attributes Servry cannot store (for example `attachment`, `requestedResolutionDate`) are refused with 400 instead of being dropped silently.
 - Notes cannot be changed or removed. In a `PATCH`, a note whose `id` already exists is left as it is; every other note is added. Notes are added as comments (visible to the customer); internal notes are made through the REST API.
 - In a `PATCH` with `relatedParty`, only the parties listed change.

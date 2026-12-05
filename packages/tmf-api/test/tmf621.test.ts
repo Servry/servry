@@ -198,8 +198,48 @@ test('Create a ticket (TMF621 example request)', async (t) => {
   assert.deepEqual(tt.note.map((n: any) => n.text), ['Router restarted, no change']);
   assert.equal((await call(`${BASE}/${tt.id}`, { user: 'u-fatima' })).json.name, 'Internet down');
 
-  const unsupported = await call(BASE, { user: 'u-fatima', method: 'POST', body: { description: 'x', attachment: [] } });
+  const required = { description: 'x', severity: 'Minor', ticketType: 'question' };
+  const unsupported = await call(BASE, { user: 'u-fatima', method: 'POST', body: { ...required, attachment: [] } });
   assert.equal(unsupported.status, 400, 'attributes Servry cannot store are refused instead of dropped');
+  assert.match(unsupported.json.message, /attachment/);
+});
+
+test('Create requires description, severity and ticketType; a PATCH does not', async (t) => {
+  const { call } = await start(t);
+  const full = { name: 'Required fields', description: 'Line down', severity: 'Major', ticketType: 'incident' };
+  for (const key of ['description', 'severity', 'ticketType'] as const) {
+    const body: Record<string, unknown> = { ...full };
+    delete body[key];
+    const res = await call(BASE, { user: 'u-fatima', method: 'POST', body: { ...body, relatedParty: [{ role: 'customer', partyOrPartyRole: { id: 'a-zorg' } }] } });
+    assert.equal(res.status, 400, `'${key}' is required`);
+    assert.match(res.json.message, new RegExp(key));
+    const blank = await call(BASE, { user: 'u-fatima', method: 'POST', body: { ...full, [key]: ' ', relatedParty: [{ role: 'customer', partyOrPartyRole: { id: 'a-zorg' } }] } });
+    assert.equal(blank.status, 400, `'${key}' cannot be blank`);
+  }
+  const patch = await call(`${BASE}/CS0000002`, { user: 'u-sam', method: 'PATCH', body: { name: 'Only the name' }, type: 'application/merge-patch+json' });
+  assert.equal(patch.status, 200, 'a partial update needs none of the create fields');
+  assert.equal(patch.json.name, 'Only the name');
+});
+
+test('A long-running ticket keeps all its notes, and resending them adds none', async (t) => {
+  const { p, call, advance } = await start(t);
+  const caseId = (await p.records.find('case', { number: 'CS0000002' }))[0].id;
+  const before = (await call(`${BASE}/CS0000002`, { user: 'u-sam' })).json.note.length;
+  for (let i = 0; i < 205; i++) {
+    advance(1);
+    await p.records.create(SYSTEM_SUBJECT, 'case_note', { case: caseId, kind: 'comment', body: `Update ${i + 1}` });
+  }
+  const long = await call(`${BASE}/CS0000002`, { user: 'u-sam' });
+  assert.equal(long.json.note.length, before + 205, 'notes beyond the first 200 are returned');
+  assert.equal(long.json.note.at(-1).text, 'Update 205');
+
+  const patch = (note: unknown[]) =>
+    call(`${BASE}/CS0000002`, { user: 'u-sam', method: 'PATCH', body: { note }, type: 'application/merge-patch+json' });
+  const once = await patch([...long.json.note, { text: 'One more' }]);
+  assert.equal(once.status, 200);
+  assert.equal(once.json.note.length, before + 206, 'only the note without an id is added');
+  const repeat = await patch(once.json.note);
+  assert.equal(repeat.json.note.length, before + 206, 'repeating the update adds nothing');
 });
 
 test('A customer creates a ticket only within their own permissions', async (t) => {
