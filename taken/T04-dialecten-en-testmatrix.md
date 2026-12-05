@@ -1,7 +1,7 @@
 # T04 — Dialecten PostgreSQL en MySQL, en dezelfde tests tegen elke database
 
-status: open
-door: —
+status: bezig
+door: Claude
 oplevering: Servry 1.0 · mijlpaal productieklaar
 afhankelijk van: T01, T02, T03
 
