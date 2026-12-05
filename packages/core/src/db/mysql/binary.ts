@@ -17,8 +17,8 @@ export function parameters(id: number, values: SqlValue[]) {
     let type: number;
     if (v === null) {
       bitmap[i >> 3] |= 1 << (i % 8); type = nullType;
-    } else if (typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v))) {
-      if (typeof v === 'number' && !Number.isSafeInteger(v)) throw new Error('Gebruik bigint voor grote gehele getallen');
+    } else if (typeof v === 'bigint' || (typeof v === 'number' && Number.isSafeInteger(v))) {
+      // A number beyond the safe integer range is a double in JavaScript already; it goes as DOUBLE below.
       const n = BigInt(v);
       if (n < -(1n << 63n) || n >= (1n << 64n)) throw new Error('Geheel getal past niet in LONGLONG');
       const b = Buffer.alloc(8);

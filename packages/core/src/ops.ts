@@ -20,7 +20,7 @@ function reply(res: ServerResponse, status: number, body: string, type = 'text/p
 }
 
 export function createOpsHandler(platform: Platform, opts: OpsOptions = {}) {
-  return (req: IncomingMessage, res: ServerResponse): void => {
+  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
     if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Methode niet toegestaan\n');
     switch (path) {
@@ -30,7 +30,7 @@ export function createOpsHandler(platform: Platform, opts: OpsOptions = {}) {
       case '/readyz': {
         if (opts.ready && !opts.ready()) return reply(res, 503, 'afsluiten\n');
         try {
-          platform.store.get('SELECT 1 AS ok');
+          await platform.store.ping();
           return reply(res, 200, 'ok\n');
         } catch {
           return reply(res, 503, 'database niet bereikbaar\n');
@@ -38,7 +38,7 @@ export function createOpsHandler(platform: Platform, opts: OpsOptions = {}) {
       }
       case '/metrics':
         try {
-          return reply(res, 200, platform.metrics.render(), 'text/plain; version=0.0.4; charset=utf-8');
+          return reply(res, 200, await platform.metrics.render(), 'text/plain; version=0.0.4; charset=utf-8');
         } catch (err) {
           log.error('Metrics maken faalde', { error: err });
           return reply(res, 500, 'metrics niet beschikbaar\n');

@@ -135,7 +135,7 @@ export class Histogram extends Metric {
   }
 }
 
-export type Collector = () => MetricFamily[];
+export type Collector = () => MetricFamily[] | Promise<MetricFamily[]>;
 
 /** Verzameling metrics van één platform. Modules leveren extra metrics via een collector, die bij elke scrape draait. */
 export class MetricsRegistry {
@@ -173,12 +173,12 @@ export class MetricsRegistry {
    * Alle metrics als families: voor /metrics (Prometheus) en voor OTLP-export. Een collector die faalt, slaat
    * alleen zijn eigen metrics over. Ongeldige of dubbele namen vallen weg (de eerste wint).
    */
-  collect(): MetricFamily[] {
+  async collect(): Promise<MetricFamily[]> {
     const families: MetricFamily[] = [...this.metrics.values()].map((m) => m.collect());
     let failures = 0;
     for (const c of this.collectors) {
       try {
-        families.push(...c());
+        families.push(...(await c()));
       } catch (err) {
         failures++;
         log.error('Metrics-collector faalde', { error: err });
@@ -194,9 +194,9 @@ export class MetricsRegistry {
   }
 
   /** Alle metrics als Prometheus-tekst (formaat 0.0.4). */
-  render(): string {
+  async render(): Promise<string> {
     const lines: string[] = [];
-    for (const f of this.collect()) {
+    for (const f of await this.collect()) {
       lines.push(`# HELP ${f.name} ${escapeHelp(f.help)}`);
       lines.push(`# TYPE ${f.name} ${f.type}`);
       for (const s of f.samples) lines.push(`${f.name}${s.suffix ?? ''}${formatLabels(s.labels)} ${formatValue(s.value)}`);

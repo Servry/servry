@@ -1,7 +1,7 @@
 # T01 — Opslaglaag asynchroon met dialecten
 
-status: bezig
-door: Claude (cloudsessie)
+status: klaar
+door: Claude (branch claude/project-thread-21tuh2)
 oplevering: Servry 1.0 · mijlpaal productieklaar
 afhankelijk van: —
 

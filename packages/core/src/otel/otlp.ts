@@ -424,7 +424,7 @@ export class PeriodicMetricReader implements ExportStats {
   private exporter: OtlpExporter;
   private resource: Attributes;
   private scope: Scope;
-  private collect: () => MetricFamily[];
+  private collect: () => MetricFamily[] | Promise<MetricFamily[]>;
   private intervalMs: number;
   private onFailure: (error: string) => void;
 
@@ -432,7 +432,7 @@ export class PeriodicMetricReader implements ExportStats {
     exporter: OtlpExporter,
     resource: Attributes,
     scope: Scope,
-    collect: () => MetricFamily[],
+    collect: () => MetricFamily[] | Promise<MetricFamily[]>,
     opts: { intervalMs?: number; startNs: bigint },
     onFailure: (error: string) => void = () => undefined,
   ) {
@@ -456,7 +456,7 @@ export class PeriodicMetricReader implements ExportStats {
       this.running = (async () => {
         let model: Model;
         try {
-          model = metricsRequest(this.resource, this.scope, this.collect(), this.startNs, BigInt(Date.now()) * 1_000_000n);
+          model = metricsRequest(this.resource, this.scope, await this.collect(), this.startNs, BigInt(Date.now()) * 1_000_000n);
         } catch (err) {
           this.failed++;
           this.onFailure(err instanceof Error ? err.message : String(err));

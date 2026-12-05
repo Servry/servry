@@ -34,10 +34,10 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 
 | Taak | Titel | Mijlpaal | Afhankelijk van | Status |
 |---|---|---|---|---|
-| [T01](T01-opslaglaag-async.md) | Opslaglaag asynchroon met dialecten | mijlpaal productieklaar | — | bezig |
+| [T01](T01-opslaglaag-async.md) | Opslaglaag asynchroon met dialecten | mijlpaal productieklaar | — | klaar |
 | [T02](T02-postgres-client.md) | PostgreSQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01) | klaar |
 | [T03](T03-mysql-client.md) | MySQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01 en T02) | klaar |
-| [T04](T04-dialecten-en-testmatrix.md) | Dialecten PostgreSQL en MySQL, en dezelfde tests tegen elke database | mijlpaal productieklaar | T01, T02, T03 | open |
+| [T04](T04-dialecten-en-testmatrix.md) | Dialecten PostgreSQL en MySQL, en dezelfde tests tegen elke database | mijlpaal productieklaar | T01, T02, T03 | klaar |
 | [T05](T05-meerdere-replicas.md) | Meerdere replica's: vergrendeling voor outbox en migraties | mijlpaal productieklaar | T04, T29 | open |
 | [T06](T06-servry-setup.md) | `servry setup`: databasekeuze met een korte setup | mijlpaal productieklaar | T04 | open |
 | [T07](T07-compose-en-helm-varianten.md) | Compose en Helm: eenvoudige variant en connectorvariant | mijlpaal productieklaar | T04 | open |

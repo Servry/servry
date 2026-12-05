@@ -7,18 +7,18 @@ import { OPEN_STATUSES } from './tables.ts';
 
 const open = OPEN_STATUSES.map(() => '?').join(', ');
 
-export function caseMetrics(p: Platform): MetricFamily[] {
+export async function caseMetrics(p: Platform): Promise<MetricFamily[]> {
   const now = p.now().toISOString();
-  const byState = p.store.all(
+  const byState = await p.store.all(
     `SELECT "priority", "status", COUNT(*) AS n FROM "case" WHERE "status" IN (${open}) GROUP BY "priority", "status"`,
     OPEN_STATUSES,
   );
-  const responseBreached = p.store.get(
+  const responseBreached = await p.store.get(
     `SELECT COUNT(*) AS n FROM "case" WHERE "status" IN (${open}) AND "first_response_at" IS NULL AND "response_due" IS NOT NULL AND "response_due" < ?`,
     [...OPEN_STATUSES, now],
   );
   // Een gepauzeerde zaak (wacht op klant) telt niet als verlopen: de pauze schuift de deadline op.
-  const resolutionBreached = p.store.get(
+  const resolutionBreached = await p.store.get(
     `SELECT COUNT(*) AS n FROM "case" WHERE "status" IN (${open}) AND "sla_paused_at" IS NULL AND "resolution_due" IS NOT NULL AND "resolution_due" < ?`,
     [...OPEN_STATUSES, now],
   );

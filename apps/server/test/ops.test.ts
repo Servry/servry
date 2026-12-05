@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { createOpsServer, createServer } from '@servry/core';
 import { OPEN_STATUSES } from '@servry/case-management';
 import { createPlatform } from '../src/app.ts';
+import { testDb, testDbEnv } from '../../../packages/core/test/helpers/db.ts';
 
 const clock = () => new Date('2026-11-30T10:00:00Z');
 
@@ -28,8 +29,8 @@ function sample(text: string, series: string): number | null {
 }
 
 test('Beheerpoort: healthz, readyz (ook tijdens afsluiten) en metrics per route', async (t) => {
-  const p = createPlatform({ clock });
-  p.seed();
+  const p = await createPlatform({ ...(await testDb()), clock });
+  await p.seed();
   let ready = true;
   const api = await listen(t, createServer(p, { dev: true }));
   const ops = await listen(t, createOpsServer(p, { ready: () => ready }));
@@ -66,12 +67,12 @@ test('Beheerpoort: healthz, readyz (ook tijdens afsluiten) en metrics per route'
   assert.equal((await fetch(`${ops}/elders`)).status, 404);
 });
 
-test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont', () => {
-  const p = createPlatform({ clock });
-  p.seed();
-  const text = p.metrics.render();
-  const anne = p.subjectFor('u-anne')!;
-  const rows = p.records.list(anne, 'case', { limit: 200 }).rows;
+test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont', async () => {
+  const p = await createPlatform({ ...(await testDb()), clock });
+  await p.seed();
+  const text = (await p.metrics.render());
+  const anne = (await p.subjectFor('u-anne'))!;
+  const rows = (await p.records.list(anne, 'case', { limit: 200 })).rows;
   const open = rows.filter((r) => OPEN_STATUSES.includes(String(r.status)));
 
   const openTotal = text
@@ -86,26 +87,77 @@ test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont
   assert.ok(breached('response_sla') + breached('resolution_sla') > 0, 'de voorbeelddata bevat verlopen SLA\'s, dus de vergelijking zegt iets');
 });
 
-test('Beheeropdracht maakt de eerste beheerder aan met een API-token', (t) => {
+test('Beheeropdracht maakt de eerste beheerder aan met een API-token', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'servry-cli-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const db = join(dir, 'servry.db');
+  const target = await testDbEnv(dir);
   const cli = resolve(dirname(fileURLToPath(import.meta.url)), '../src/cli.ts');
   const out = execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Eerste Beheerder', '--email', 'Beheer@Voorbeeld.test'], {
-    env: { ...process.env, SERVRY_DB: db },
+    env: { ...process.env, ...target.env },
     encoding: 'utf8',
   });
   const token = /API-token[^:]*: (servry_\S+)/.exec(out)?.[1];
   assert.ok(token, 'het token staat in de uitvoer');
 
-  const p = createPlatform({ db });
-  const s = p.subjectForToken(token!);
+  const p = await createPlatform({ db: target.db, dbOptions: target.dbOptions });
+  const s = await p.subjectForToken(token!);
   assert.ok(s?.roles.includes('admin'));
   assert.equal(s?.attrs.email, 'beheer@voorbeeld.test');
-  p.store.db.close();
+  await p.close();
 
   assert.throws(
-    () => execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Nog een', '--email', 'beheer@voorbeeld.test'], { env: { ...process.env, SERVRY_DB: db }, stdio: 'pipe' }),
+    () => execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Nog een', '--email', 'beheer@voorbeeld.test'], { env: { ...process.env, ...target.env }, stdio: 'pipe' }),
     /Er bestaat al een gebruiker/,
   );
+});
+
+test('The demo stays on in-memory SQLite, whatever database settings the shell passes on', async (t) => {
+  const { spawn } = await import('node:child_process');
+  const { existsSync, readFileSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'servry-demo-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+  const script = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts.demo;
+  const inherited = join(dir, 'inherited.db');
+  const child = spawn('sh', ['-c', script], {
+    cwd: root,
+    env: {
+      ...process.env,
+      PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ''}`,
+      SERVRY_DB_URL: inherited,
+      SERVRY_DB: join(dir, 'other.db'),
+      SERVRY_DB_PASSWORD_FILE: join(dir, 'missing'),
+      PORT: '0',
+      SERVRY_OPS_PORT: 'off',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // Own process group, so the shell and the server it starts stop together.
+    detached: true,
+  });
+  t.after(() => {
+    try {
+      process.kill(-child.pid!, 'SIGKILL');
+    } catch {
+      // Already gone.
+    }
+  });
+  let output = '';
+  await new Promise<void>((done, fail) => {
+    const timer = setTimeout(() => fail(new Error(`demo did not start:\n${output}`)), 20000);
+    const read = (b: Buffer) => {
+      output += b.toString();
+      if (output.includes('Voorbeelddata geladen') && /draait op/.test(output)) {
+        clearTimeout(timer);
+        done();
+      }
+    };
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      fail(new Error(`demo exited with ${code}:\n${output}`));
+    });
+  });
+  assert.equal(existsSync(inherited), false, 'no database file from SERVRY_DB_URL');
+  assert.equal(existsSync(join(dir, 'other.db')), false, 'no database file from SERVRY_DB');
 });

@@ -11,6 +11,7 @@
 // verzoek dat het veroorzaakte. Het afleveren zelf is een PRODUCER-span met links naar die traces.
 
 import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IncomingMessage } from 'node:http';
 import type { Platform } from './platform.ts';
 import type { Row } from './schema.ts';
@@ -54,7 +55,8 @@ export class EventBus {
   readonly enabled: boolean;
   readonly source: string;
   private p: Platform;
-  private suppressed = 0;
+  /** Set inside withoutEvents(); follows the async call chain, so it never leaks to concurrent requests. */
+  private suppressed = new AsyncLocalStorage<boolean>();
 
   constructor(p: Platform, opts: EventsOptions = {}) {
     this.p = p;
@@ -62,32 +64,21 @@ export class EventBus {
     this.source = opts.source ?? 'urn:servry:default';
   }
 
-  migrate(): void {
-    this.p.store.exec(
-      `CREATE TABLE IF NOT EXISTS "_outbox" ("seq" INTEGER PRIMARY KEY AUTOINCREMENT, "event_id" TEXT NOT NULL, ` +
-        `"type" TEXT NOT NULL, "subject" TEXT, "payload" TEXT NOT NULL, "created_at" TEXT NOT NULL, ` +
-        `"attempts" INTEGER NOT NULL DEFAULT 0, "next_attempt_at" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'pending', ` +
-        `"delivered_at" TEXT, "last_error" TEXT)`,
-    );
-    this.p.store.exec(`CREATE INDEX IF NOT EXISTS "ix__outbox_status" ON "_outbox" ("status", "seq")`);
-  }
-
   /** Voert fn uit zonder gebeurtenissen vast te leggen (bijv. bij het laden van voorbeelddata). */
   withoutEvents<T>(fn: () => T): T {
-    this.suppressed++;
-    try {
-      return fn();
-    } finally {
-      this.suppressed--;
-    }
+    return this.suppressed.run(true, fn);
+  }
+
+  private get muted(): boolean {
+    return this.suppressed.getStore() === true;
   }
 
   /**
    * Legt een gebeurtenis vast in de outbox. Roep dit aan binnen de transactie van de wijziging (bijv. in een
    * hook), dan wordt de gebeurtenis alleen verstuurd als de wijziging ook echt is opgeslagen.
    */
-  emit(e: { type: string; subject?: string; data?: unknown; time?: string }): string | null {
-    if (!this.enabled || this.suppressed) return null;
+  async emit(e: { type: string; subject?: string; data?: unknown; time?: string }): Promise<string | null> {
+    if (!this.enabled || this.muted) return null;
     if (!TYPE.test(e.type)) throw new Error(`Ongeldig gebeurtenistype '${e.type}'`);
     const now = this.p.now().toISOString();
     const event: CloudEvent = {
@@ -102,7 +93,7 @@ export class EventBus {
       // CloudEvents Distributed Tracing-extensie: de trace waarin dit event ontstond.
       ...(tracer.current() ?? {}),
     };
-    this.p.store.run(
+    await this.p.store.run(
       `INSERT INTO "_outbox" ("event_id", "type", "subject", "payload", "created_at", "next_attempt_at") VALUES (?, ?, ?, ?, ?, ?)`,
       [event.id, event.type, event.subject ?? null, JSON.stringify(event), now, now],
     );
@@ -110,35 +101,35 @@ export class EventBus {
   }
 
   /** Standaardgebeurtenis bij aanmaken, wijzigen of verwijderen van een record. Geheime velden gaan nooit mee. */
-  recordChanged(
+  async recordChanged(
     table: string,
     action: 'created' | 'updated' | 'deleted',
     row: Row,
     actor: string,
     changes?: Record<string, { from: unknown; to: unknown }>,
-  ): void {
-    if (!this.enabled || this.suppressed) return;
+  ): Promise<void> {
+    if (!this.enabled || this.muted) return;
     const def = this.p.schema.get(table);
     if (def.events === false) return;
     const record: Row = {};
     for (const f of def.fields) if (!f.secret) record[f.name] = row[f.name] ?? null;
-    this.emit({
+    await this.emit({
       type: `${EVENT_TYPE_PREFIX}.${table}.${action}`,
       subject: `${table}/${row.id}`,
       data: { table, id: row.id, actor, record, ...(changes ? { changes } : {}) },
     });
   }
 
-  stats(): OutboxStats {
-    const counts = this.p.store.all(`SELECT "status", COUNT(*) AS n FROM "_outbox" GROUP BY "status"`);
+  async stats(): Promise<OutboxStats> {
+    const counts = await this.p.store.all(`SELECT "status", COUNT(*) AS n FROM "_outbox" GROUP BY "status"`);
     const n = (s: string) => Number(counts.find((r) => r.status === s)?.n ?? 0);
-    const oldest = this.p.store.get(`SELECT MIN("created_at") AS at FROM "_outbox" WHERE "status" = 'pending'`);
+    const oldest = await this.p.store.get(`SELECT MIN("created_at") AS at FROM "_outbox" WHERE "status" = 'pending'`);
     return { pending: n('pending'), dead: n('dead'), delivered: n('delivered'), oldestPendingAt: (oldest?.at as string | null) ?? null };
   }
 
-  metrics(): MetricFamily[] {
+  async metrics(): Promise<MetricFamily[]> {
     if (!this.enabled) return [];
-    const s = this.stats();
+    const s = await this.stats();
     const lag = s.oldestPendingAt ? Math.max(0, (this.p.now().getTime() - Date.parse(s.oldestPendingAt)) / 1000) : 0;
     return [
       {
@@ -357,7 +348,7 @@ export class EventDispatcher {
     for (;;) {
       const now = this.p.now();
       const stamp = now.toISOString();
-      const batch = store.all(
+      const batch = await store.all(
         `SELECT "seq", "event_id", "payload", "attempts", "next_attempt_at" FROM "_outbox" WHERE "status" = 'pending' ORDER BY "seq" LIMIT ?`,
         [this.batchSize],
       );
@@ -372,7 +363,7 @@ export class EventDispatcher {
       const sent = await this.send(due.map((r) => JSON.parse(String(r.payload)) as CloudEvent));
       const ok = due.slice(0, Math.min(sent.delivered, due.length));
       if (ok.length) {
-        store.run(
+        await store.run(
           `UPDATE "_outbox" SET "status" = 'delivered', "delivered_at" = ?, "last_error" = NULL WHERE "seq" IN (${ok.map(() => '?').join(', ')})`,
           [stamp, ...ok.map((r) => Number(r.seq))],
         );
@@ -389,13 +380,13 @@ export class EventDispatcher {
       const error = (sent.error ?? 'Onbekende fout').slice(0, 500);
       this.p.metrics.counter('servry_events_delivery_failures_total', '', ['sink']).inc(sinkLabel);
       if (attempts >= this.maxAttempts) {
-        store.run(`UPDATE "_outbox" SET "status" = 'dead', "attempts" = ?, "last_error" = ? WHERE "seq" = ?`, [attempts, error, Number(head.seq)]);
+        await store.run(`UPDATE "_outbox" SET "status" = 'dead', "attempts" = ?, "last_error" = ? WHERE "seq" = ?`, [attempts, error, Number(head.seq)]);
         this.p.metrics.counter('servry_events_dead_total', '', ['sink']).inc(sinkLabel);
         log.error(`Gebeurtenis ${head.event_id} opgegeven na ${attempts} pogingen: ${error}`, { 'cloudevents.event_id': String(head.event_id) });
         result.dead++;
         continue;
       }
-      store.run(`UPDATE "_outbox" SET "attempts" = ?, "next_attempt_at" = ?, "last_error" = ? WHERE "seq" = ?`, [
+      await store.run(`UPDATE "_outbox" SET "attempts" = ?, "next_attempt_at" = ?, "last_error" = ? WHERE "seq" = ?`, [
         attempts,
         new Date(now.getTime() + backoffMs(attempts)).toISOString(),
         error,
@@ -404,7 +395,7 @@ export class EventDispatcher {
       result.failed++;
       break;
     }
-    this.cleanup();
+    await this.cleanup();
     return result;
   }
 
@@ -447,12 +438,12 @@ export class EventDispatcher {
     );
   }
 
-  private cleanup(): void {
+  private async cleanup(): Promise<void> {
     const now = this.p.now().getTime();
     if (now - this.lastCleanup < 3_600_000) return;
     this.lastCleanup = now;
     const before = new Date(now - (this.opts.retentionDays ?? 7) * 86_400_000).toISOString();
-    this.p.store.run(`DELETE FROM "_outbox" WHERE "status" = 'delivered' AND "delivered_at" < ?`, [before]);
+    await this.p.store.run(`DELETE FROM "_outbox" WHERE "status" = 'delivered' AND "delivered_at" < ?`, [before]);
   }
 }
 

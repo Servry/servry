@@ -22,7 +22,7 @@ export const SYSTEM_SUBJECT: Subject = Object.freeze({
   system: true,
 }) as Subject;
 
-export type RowLoader = (table: string, id: string) => Row | undefined;
+export type RowLoader = (table: string, id: string) => Promise<Row | undefined>;
 
 export interface PolicyExplanation {
   id: string;
@@ -139,39 +139,45 @@ export class AccessEngine {
     return `(${allow} AND ${deny})`;
   }
 
-  private matching(s: Subject, table: string, action: Action, row: Row, use: 'when' | 'check', depth: number): Policy[] {
-    const env = this.compileEnv(s, depth);
-    return this.applicable(s, table, action).allows.filter((p) => evaluate(use === 'when' ? p.when : p.check, row, table, env));
+  private async filter(policies: Policy[], row: Row, table: string, env: CompileEnv, use: 'when' | 'check'): Promise<Policy[]> {
+    const out: Policy[] = [];
+    for (const p of policies) if (await evaluate(use === 'when' ? p.when : p.check, row, table, env)) out.push(p);
+    return out;
   }
 
-  private denied(s: Subject, table: string, action: Action, row: Row, depth: number): Policy | undefined {
+  private matching(s: Subject, table: string, action: Action, row: Row, use: 'when' | 'check', depth: number): Promise<Policy[]> {
+    return this.filter(this.applicable(s, table, action).allows, row, table, this.compileEnv(s, depth), use);
+  }
+
+  private async denied(s: Subject, table: string, action: Action, row: Row, depth: number): Promise<Policy | undefined> {
     const env = this.compileEnv(s, depth);
-    return this.applicable(s, table, action).denies.find((p) => evaluate(p.when, row, table, env));
+    for (const p of this.applicable(s, table, action).denies) if (await evaluate(p.when, row, table, env)) return p;
+    return undefined;
   }
 
   /** Mag `s` actie `action` uitvoeren op dit (bestaande) record? */
-  canRow(s: Subject, table: string, action: Action, row: Row, depth = 0): boolean {
+  async canRow(s: Subject, table: string, action: Action, row: Row, depth = 0): Promise<boolean> {
     if (s.system) return true;
-    if (!this.matching(s, table, action, row, 'when', depth).length) return false;
-    return !this.denied(s, table, action, row, depth);
+    if (!(await this.matching(s, table, action, row, 'when', depth)).length) return false;
+    return !(await this.denied(s, table, action, row, depth));
   }
 
-  canId(s: Subject, table: string, action: Action, id: string, depth = 0): boolean {
-    const row = this.load(table, id);
+  async canId(s: Subject, table: string, action: Action, id: string, depth = 0): Promise<boolean> {
+    const row = await this.load(table, id);
     return row ? this.canRow(s, table, action, row, depth) : false;
   }
 
   /** Mag `s` dit nieuwe record aanmaken? Gebruikt `check` van de create-regels. */
-  canCreate(s: Subject, table: string, row: Row): boolean {
+  async canCreate(s: Subject, table: string, row: Row): Promise<boolean> {
     if (s.system) return true;
-    if (!this.matching(s, table, 'create', row, 'check', 0).length) return false;
-    return !this.denied(s, table, 'create', row, 0);
+    if (!(await this.matching(s, table, 'create', row, 'check', 0)).length) return false;
+    return !(await this.denied(s, table, 'create', row, 0));
   }
 
   /** Voldoet het record ná een wijziging nog aan een update-regel (`check`)? */
-  canUpdateTo(s: Subject, table: string, next: Row): boolean {
+  async canUpdateTo(s: Subject, table: string, next: Row): Promise<boolean> {
     if (s.system) return true;
-    return this.matching(s, table, 'update', next, 'check', 0).length > 0;
+    return (await this.matching(s, table, 'update', next, 'check', 0)).length > 0;
   }
 
   private secretFields(table: string): Set<string> {
@@ -205,7 +211,7 @@ export class AccessEngine {
   }
 
   /** Leesbare velden van een record: vereniging over alle leesregels die dit record toestaan. */
-  readableFields(s: Subject, table: string, row?: Row): Set<string> {
+  async readableFields(s: Subject, table: string, row?: Row): Promise<Set<string>> {
     const secret = this.secretFields(table);
     if (s.system) return new Set(this.schema.allFieldNames(table).filter((f) => !secret.has(f)));
     const allows = this.applicable(s, table, 'read').allows;
@@ -213,13 +219,13 @@ export class AccessEngine {
     if (!sets.length) return new Set();
     // Snelle route: als alle regels dezelfde velden geven, hoeft de rij niet geëvalueerd te worden.
     if (!row || sets.every((x) => sameSet(x, sets[0]))) return this.union(sets);
-    const env = this.compileEnv(s, 0);
-    return this.union(allows.filter((p) => evaluate(p.when, row, table, env)).map((p) => this.policyReadSet(p, table)));
+    const applying = await this.filter(allows, row, table, this.compileEnv(s, 0), 'when');
+    return this.union(applying.map((p) => this.policyReadSet(p, table)));
   }
 
-  writableFields(s: Subject, table: string, action: 'create' | 'update', row: Row): Set<string> {
+  async writableFields(s: Subject, table: string, action: 'create' | 'update', row: Row): Promise<Set<string>> {
     if (s.system) return new Set(this.schema.get(table).fields.filter((f) => !f.secret).map((f) => f.name));
-    const allows = this.matching(s, table, action, row, action === 'create' ? 'check' : 'when', 0);
+    const allows = await this.matching(s, table, action, row, action === 'create' ? 'check' : 'when', 0);
     return this.union(allows.map((p) => this.policyWriteSet(p, table)));
   }
 
@@ -247,12 +253,12 @@ export class AccessEngine {
   }
 
   /** Wat kan `s` in het algemeen met deze tabel (voor de gebruikersinterface)? */
-  tableAccess(s: Subject, table: string): TableAccess | null {
+  async tableAccess(s: Subject, table: string): Promise<TableAccess | null> {
     const reads = s.system ? [] : this.applicable(s, table, 'read').allows;
     if (!s.system && !reads.length) return null;
     const creates = s.system ? [] : this.applicable(s, table, 'create').allows;
     return {
-      readable: [...this.readableFields(s, table)],
+      readable: [...(await this.readableFields(s, table))],
       queryable: [...this.queryableFields(s, table)],
       canCreate: s.system || creates.length > 0,
       createFields: s.system
@@ -262,16 +268,23 @@ export class AccessEngine {
   }
 
   /** Uitleg per regel: waarom mag (of mag niet) `s` actie `action` op dit record? */
-  explain(s: Subject, table: string, action: Action, row: Row, opts: { hidden?: Set<string>; onlyOwn?: boolean } = {}): Explanation {
+  async explain(
+    s: Subject,
+    table: string,
+    action: Action,
+    row: Row,
+    opts: { hidden?: Set<string>; onlyOwn?: boolean } = {},
+  ): Promise<Explanation> {
     const env = this.compileEnv(s, 0);
     const list = this.candidates(table, action).filter((p) => !opts.onlyOwn || this.roleMatch(p, s));
-    const policies = list.map((p): PolicyExplanation => {
+    const policies: PolicyExplanation[] = [];
+    for (const p of list) {
       const roleMatch = this.roleMatch(p, s);
       const exempt = p.effect === 'deny' && this.exempt(p, s);
       const lines: TraceLine[] = [];
       const cond: Cond = action === 'create' && p.effect === 'allow' ? p.check : p.when;
-      const condition = roleMatch && !exempt ? trace(cond, row, table, env, 0, lines, opts.hidden) : null;
-      return {
+      const condition = roleMatch && !exempt ? await trace(cond, row, table, env, 0, lines, opts.hidden) : null;
+      policies.push({
         id: p.id,
         description: p.description,
         module: p.module,
@@ -287,8 +300,8 @@ export class AccessEngine {
           p.effect === 'allow'
             ? { read: [...this.policyReadSet(p, table)], write: [...this.policyWriteSet(p, table)] }
             : undefined,
-      };
-    });
+      });
+    }
     const allowing = policies.filter((p) => p.effect === 'allow' && p.applies);
     const denying = policies.filter((p) => p.effect === 'deny' && p.applies);
     const allowed = Boolean(s.system) || (allowing.length > 0 && denying.length === 0);
@@ -300,9 +313,9 @@ export class AccessEngine {
     const fields = !allowed
       ? []
       : action === 'read'
-        ? [...this.readableFields(s, table, row)]
+        ? [...(await this.readableFields(s, table, row))]
         : action === 'update' || action === 'create'
-          ? [...this.writableFields(s, table, action, row)]
+          ? [...(await this.writableFields(s, table, action, row))]
           : [];
     return {
       table,

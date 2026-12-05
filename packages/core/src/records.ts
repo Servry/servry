@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FieldDef, Row, TableDef } from './schema.ts';
 import type { SqlValue } from './db.ts';
-import { fromDb, q, rowFromDb, toDb } from './db.ts';
+import { checkIntegerRange, escapeLike, fromDb, q, rowFromDb, toDb } from './db.ts';
 import type { Subject } from './access/compile.ts';
 import { toSql } from './access/compile.ts';
 import { condFields, parseCondition } from './access/policy.ts';
@@ -41,8 +41,6 @@ export interface TimelineEntry {
 
 type NameCache = Map<string, string | null>;
 
-const escapeLike = (s: string): string => s.replace(/[\\%_]/g, (m) => `\\${m}`);
-
 function same(f: FieldDef, a: unknown, b: unknown): boolean {
   return toDb(f, a) === toDb(f, b);
 }
@@ -60,13 +58,13 @@ export class RecordService {
   }
 
   /** Leest een record zonder toegangscontrole (alleen voor intern gebruik). */
-  load(table: string, id: string): Row | undefined {
-    const raw = this.p.store.get(`SELECT * FROM ${q(table)} WHERE "id" = ?`, [id]);
+  async load(table: string, id: string): Promise<Row | undefined> {
+    const raw = await this.p.store.get(`SELECT * FROM ${q(table)} WHERE "id" = ?`, [id]);
     return raw ? rowFromDb(this.def(table), raw) : undefined;
   }
 
   /** Zoekt records zonder toegangscontrole op eenvoudige gelijkheid (intern, bijv. voor hooks en connectoren). */
-  find(table: string, where: Record<string, unknown>): Row[] {
+  async find(table: string, where: Record<string, unknown>): Promise<Row[]> {
     const def = this.def(table);
     const parts: string[] = [];
     const params: SqlValue[] = [];
@@ -76,12 +74,13 @@ export class RecordService {
       const dbv = toDb(f, v);
       if (dbv === null) parts.push(`${q(k)} IS NULL`);
       else {
-        parts.push(`${q(k)} = ?`);
+        // Compared as a number outside the integer range, as in the access filter (access/compile.ts).
+        parts.push(f.type === 'integer' && typeof dbv === 'number' && !Number.isSafeInteger(dbv) ? `${q(k)} = (? + 0e0)` : `${q(k)} = ?`);
         params.push(dbv);
       }
     }
     const sql = `SELECT * FROM ${q(table)}${parts.length ? ` WHERE ${parts.join(' AND ')}` : ''} ORDER BY "created_at"`;
-    return this.p.store.all(sql, params).map((r) => rowFromDb(def, r));
+    return (await this.p.store.all(sql, params)).map((r) => rowFromDb(def, r));
   }
 
   private normalize(def: TableDef, row: Row): Row {
@@ -103,7 +102,7 @@ export class RecordService {
     return data as Record<string, unknown>;
   }
 
-  private validate(def: TableDef, row: Row, userFields: Set<string>, s: Subject): void {
+  private async validate(def: TableDef, row: Row, userFields: Set<string>, s: Subject): Promise<void> {
     const errors: Record<string, string> = {};
     for (const f of def.fields) {
       const v = row[f.name];
@@ -117,10 +116,10 @@ export class RecordService {
         errors[f.name] = `'${label}' heeft een ongeldige waarde`;
       }
       if (f.type === 'reference') {
-        const target = this.load(f.ref!, String(v));
+        const target = await this.load(f.ref!, String(v));
         // Een verwijzing die de gebruiker zelf invult, moet naar een record wijzen dat hij mag zien.
         // Zo kan niemand via verwijzingen het bestaan van records aftasten.
-        const visible = target && (s.system || !userFields.has(f.name) || this.p.access.canRow(s, f.ref!, 'read', target));
+        const visible = target && (s.system || !userFields.has(f.name) || (await this.p.access.canRow(s, f.ref!, 'read', target)));
         if (!visible) errors[f.name] = `'${label}' verwijst naar een onbekend record`;
       }
     }
@@ -128,11 +127,11 @@ export class RecordService {
     if (keys.length) throw new ValidationError(errors[keys[0]], { fields: errors });
   }
 
-  private hooks(table: string, kind: keyof TableHooks, ctx: HookContext): void {
-    for (const h of this.p.hooksFor(table)) h[kind]?.(ctx);
+  private async hooks(table: string, kind: keyof TableHooks, ctx: HookContext): Promise<void> {
+    for (const h of this.p.hooksFor(table)) await h[kind]?.(ctx);
   }
 
-  list(s: Subject, table: string, opts: ListOptions = {}): ListResult {
+  async list(s: Subject, table: string, opts: ListOptions = {}): Promise<ListResult> {
     const def = this.def(table);
     const params: SqlValue[] = [];
     const aliases = { n: 0 };
@@ -159,7 +158,7 @@ export class RecordService {
           `(${fields
             .map((f) => {
               params.push(like);
-              return `t0.${q(f)} LIKE ? ESCAPE '\\'`;
+              return this.p.store.dialect.containsInsensitive(`t0.${q(f)}`);
             })
             .join(' OR ')})`,
         );
@@ -172,26 +171,28 @@ export class RecordService {
     }
     const order = opts.order === 'asc' ? 'ASC' : 'DESC';
     const whereSql = where.join(' AND ');
-    const total = Number(this.p.store.get(`SELECT COUNT(*) AS n FROM ${q(table)} t0 WHERE ${whereSql}`, params)!.n);
-    const raw = this.p.store.all(
-      `SELECT t0.* FROM ${q(table)} t0 WHERE ${whereSql} ORDER BY t0.${q(sort)} ${order}, t0."id" ${order} LIMIT ? OFFSET ?`,
+    const total = Number((await this.p.store.get(`SELECT COUNT(*) AS n FROM ${q(table)} t0 WHERE ${whereSql}`, params))!.n);
+    const raw = await this.p.store.all(
+      `SELECT t0.* FROM ${q(table)} t0 WHERE ${whereSql} ORDER BY ${this.p.store.dialect.orderBy(`t0.${q(sort)}`, order)}, t0."id" ${order} LIMIT ? OFFSET ?`,
       [...params, limit, offset],
     );
     const cache: NameCache = new Map();
-    return { rows: raw.map((r) => this.present(s, table, rowFromDb(def, r), cache)), total, limit, offset };
+    const rows: Row[] = [];
+    for (const r of raw) rows.push(await this.present(s, table, rowFromDb(def, r), cache));
+    return { rows, total, limit, offset };
   }
 
-  get(s: Subject, table: string, id: string): Row {
+  async get(s: Subject, table: string, id: string): Promise<Row> {
     this.def(table);
-    const row = this.load(table, id);
-    if (!row || !this.p.access.canRow(s, table, 'read', row)) throw new NotFoundError();
+    const row = await this.load(table, id);
+    if (!row || !(await this.p.access.canRow(s, table, 'read', row))) throw new NotFoundError();
     return this.present(s, table, row);
   }
 
-  create(s: Subject, table: string, data: unknown): Row {
+  async create(s: Subject, table: string, data: unknown): Promise<Row> {
     const def = this.def(table);
     const input = this.checkInput(s, def, data);
-    return this.p.store.transaction(() => {
+    return this.p.store.transaction(async () => {
       const now = this.p.now();
       const provided = new Set(Object.keys(input));
       let row: Row = { ...input };
@@ -206,10 +207,10 @@ export class RecordService {
       row = this.normalize(def, row);
 
       if (!s.system) {
-        if (!this.p.access.canCreate(s, table, row)) {
+        if (!(await this.p.access.canCreate(s, table, row))) {
           throw new ForbiddenError('Je hebt geen recht om dit record aan te maken');
         }
-        const writable = this.p.access.writableFields(s, table, 'create', row);
+        const writable = await this.p.access.writableFields(s, table, 'create', row);
         const blocked = [...provided].filter((k) => !writable.has(k));
         if (blocked.length) throw new ForbiddenError(`Je mag deze velden niet invullen: ${blocked.join(', ')}`, { fields: blocked });
       }
@@ -222,12 +223,13 @@ export class RecordService {
       row.updated_by = s.system && input.updated_by ? row.updated_by : row.created_by;
 
       const ctx: HookContext = { table, subject: s, platform: this.p, now, row, changed: provided };
-      this.hooks(table, 'beforeCreate', ctx);
+      await this.hooks(table, 'beforeCreate', ctx);
       row = this.normalize(def, ctx.row);
-      this.validate(def, row, provided, s);
+      await this.validate(def, row, provided, s);
 
+      checkIntegerRange(def.fields, row);
       const cols = def.fields.map((f) => f.name);
-      this.p.store.run(
+      await this.p.store.run(
         `INSERT INTO ${q(table)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
         def.fields.map((f) => toDb(f, row[f.name])),
       );
@@ -237,34 +239,34 @@ export class RecordService {
           logged[f.name] = row[f.name];
         }
       }
-      this.p.addTimeline(table, row.id, 'created', String(row.created_by ?? s.id), { fields: logged }, row.created_at);
-      this.p.events.recordChanged(table, 'created', row, String(row.created_by ?? s.id));
-      this.hooks(table, 'afterCreate', { ...ctx, row });
+      await this.p.addTimeline(table, row.id, 'created', String(row.created_by ?? s.id), { fields: logged }, row.created_at);
+      await this.p.events.recordChanged(table, 'created', row, String(row.created_by ?? s.id));
+      await this.hooks(table, 'afterCreate', { ...ctx, row });
       return this.presentAfterWrite(s, table, row.id);
     });
   }
 
-  update(s: Subject, table: string, id: string, patch: unknown): Row {
+  async update(s: Subject, table: string, id: string, patch: unknown): Promise<Row> {
     const def = this.def(table);
     const input = this.checkInput(s, def, patch);
-    return this.p.store.transaction(() => {
+    return this.p.store.transaction(async () => {
       const now = this.p.now();
-      const current = this.load(table, id);
-      if (!current || !this.p.access.canRow(s, table, 'read', current)) throw new NotFoundError();
+      const current = await this.load(table, id);
+      if (!current || !(await this.p.access.canRow(s, table, 'read', current))) throw new NotFoundError();
       const proposed = this.normalize(def, { ...current, ...input });
       const changed = new Set(
         Object.keys(input).filter((k) => !same(this.p.schema.storedField(table, k)!, current[k], proposed[k])),
       );
 
       if (!s.system) {
-        if (!this.p.access.canRow(s, table, 'update', current)) {
+        if (!(await this.p.access.canRow(s, table, 'update', current))) {
           throw new ForbiddenError('Je hebt geen recht om dit record te wijzigen');
         }
         if (changed.size) {
-          const writable = this.p.access.writableFields(s, table, 'update', current);
+          const writable = await this.p.access.writableFields(s, table, 'update', current);
           const blocked = [...changed].filter((k) => !writable.has(k));
           if (blocked.length) throw new ForbiddenError(`Je mag deze velden niet wijzigen: ${blocked.join(', ')}`, { fields: blocked });
-          if (!this.p.access.canUpdateTo(s, table, proposed)) {
+          if (!(await this.p.access.canUpdateTo(s, table, proposed))) {
             throw new ForbiddenError('Na deze wijziging zou het record buiten je bevoegdheid vallen');
           }
         }
@@ -274,13 +276,15 @@ export class RecordService {
       proposed.updated_at = now.toISOString();
       proposed.updated_by = s.id;
       const ctx: HookContext = { table, subject: s, platform: this.p, now, row: proposed, prev: current, changed };
-      this.hooks(table, 'beforeUpdate', ctx);
+      await this.hooks(table, 'beforeUpdate', ctx);
       const next = this.normalize(def, ctx.row);
-      this.validate(def, next, changed, s);
+      await this.validate(def, next, changed, s);
 
       const diff = def.fields.filter((f) => f.name !== 'id' && !same(f, current[f.name], next[f.name]));
       if (diff.length) {
-        this.p.store.run(
+        // Only the fields written now: an out-of-range value stored earlier stays as it is.
+        checkIntegerRange(diff, next);
+        await this.p.store.run(
           `UPDATE ${q(table)} SET ${diff.map((f) => `${q(f.name)} = ?`).join(', ')} WHERE "id" = ?`,
           [...diff.map((f) => toDb(f, next[f.name])), id],
         );
@@ -291,48 +295,48 @@ export class RecordService {
         changes[f.name] = { from: current[f.name], to: next[f.name] };
       }
       if (Object.keys(changes).length) {
-        this.p.addTimeline(table, id, 'updated', s.id, { changes });
-        this.p.events.recordChanged(table, 'updated', next, s.id, changes);
+        await this.p.addTimeline(table, id, 'updated', s.id, { changes });
+        await this.p.events.recordChanged(table, 'updated', next, s.id, changes);
       }
-      this.hooks(table, 'afterUpdate', { ...ctx, row: next });
+      await this.hooks(table, 'afterUpdate', { ...ctx, row: next });
       return this.presentAfterWrite(s, table, id);
     });
   }
 
-  delete(s: Subject, table: string, id: string): void {
+  async delete(s: Subject, table: string, id: string): Promise<void> {
     const def = this.def(table);
-    this.p.store.transaction(() => {
-      const current = this.load(table, id);
-      if (!current || !this.p.access.canRow(s, table, 'read', current)) throw new NotFoundError();
-      if (!s.system && !this.p.access.canRow(s, table, 'delete', current)) {
+    await this.p.store.transaction(async () => {
+      const current = await this.load(table, id);
+      if (!current || !(await this.p.access.canRow(s, table, 'read', current))) throw new NotFoundError();
+      if (!s.system && !(await this.p.access.canRow(s, table, 'delete', current))) {
         throw new ForbiddenError('Je hebt geen recht om dit record te verwijderen');
       }
       for (const t of this.p.schema.all()) {
         for (const f of t.fields) {
           if (f.type !== 'reference' || f.ref !== table || f.system) continue;
-          if (this.p.store.get(`SELECT 1 AS x FROM ${q(t.name)} WHERE ${q(f.name)} = ? LIMIT 1`, [id])) {
+          if (await this.p.store.get(`SELECT 1 AS x FROM ${q(t.name)} WHERE ${q(f.name)} = ? LIMIT 1`, [id])) {
             throw new ValidationError(`Dit record wordt nog gebruikt in '${t.label}' en kan niet worden verwijderd`);
           }
         }
       }
       const ctx: HookContext = { table, subject: s, platform: this.p, now: this.p.now(), row: current, prev: current, changed: new Set() };
-      this.hooks(table, 'beforeDelete', ctx);
-      this.p.store.run(`DELETE FROM ${q(table)} WHERE "id" = ?`, [id]);
-      this.p.addTimeline(table, id, 'deleted', s.id, { display: def.display ? current[def.display] : null });
-      this.p.events.recordChanged(table, 'deleted', current, s.id);
-      this.hooks(table, 'afterDelete', ctx);
+      await this.hooks(table, 'beforeDelete', ctx);
+      await this.p.store.run(`DELETE FROM ${q(table)} WHERE "id" = ?`, [id]);
+      await this.p.addTimeline(table, id, 'deleted', s.id, { display: def.display ? current[def.display] : null });
+      await this.p.events.recordChanged(table, 'deleted', current, s.id);
+      await this.hooks(table, 'afterDelete', ctx);
     });
   }
 
   /** Tijdlijn van een record, gefilterd op de velden die de gebruiker mag zien. */
-  timeline(s: Subject, table: string, id: string): TimelineEntry[] {
+  async timeline(s: Subject, table: string, id: string): Promise<TimelineEntry[]> {
     this.def(table);
-    const row = this.load(table, id);
-    if (!row || !this.p.access.canRow(s, table, 'read', row)) throw new NotFoundError();
-    const readable = this.p.access.readableFields(s, table, row);
+    const row = await this.load(table, id);
+    if (!row || !(await this.p.access.canRow(s, table, 'read', row))) throw new NotFoundError();
+    const readable = await this.p.access.readableFields(s, table, row);
     const cache: NameCache = new Map();
     const out: TimelineEntry[] = [];
-    for (const e of this.p.store.all(
+    for (const e of await this.p.store.all(
       `SELECT * FROM "_timeline" WHERE "table_name" = ? AND "record_id" = ? ORDER BY "id"`,
       [table, id],
     )) {
@@ -356,7 +360,7 @@ export class RecordService {
         kind: String(e.kind),
         at: String(e.at),
         actor,
-        actor_name: actor ? this.displayName(s, 'user', actor, cache) : null,
+        actor_name: actor ? await this.displayName(s, 'user', actor, cache) : null,
         data,
       });
     }
@@ -367,37 +371,37 @@ export class RecordService {
     return s.system || (Array.isArray(roles) && roles.some((r) => s.roles.includes(String(r))));
   }
 
-  private presentAfterWrite(s: Subject, table: string, id: string): Row {
-    const row = this.load(table, id)!;
-    if (!this.p.access.canRow(s, table, 'read', row)) return { id };
+  private async presentAfterWrite(s: Subject, table: string, id: string): Promise<Row> {
+    const row = (await this.load(table, id))!;
+    if (!(await this.p.access.canRow(s, table, 'read', row))) return { id };
     return this.present(s, table, row);
   }
 
   /** Maakt een record klaar voor de buitenwereld: berekende velden, veldmasker, rechten en weergavenamen. */
-  present(s: Subject, table: string, row: Row, cache: NameCache = new Map()): Row {
+  async present(s: Subject, table: string, row: Row, cache: NameCache = new Map()): Promise<Row> {
     const def = this.p.schema.get(table);
     const now = this.p.now();
     const full: Row = { ...row };
     for (const c of def.computed ?? []) {
       try {
-        full[c.name] = c.compute(row, { now, lookup: (t, id) => this.load(t, id) });
+        full[c.name] = await c.compute(row, { now, lookup: (t, id) => this.load(t, id) });
       } catch {
         full[c.name] = null;
       }
     }
-    const readable = this.p.access.readableFields(s, table, row);
+    const readable = await this.p.access.readableFields(s, table, row);
     const out: Row = {};
     for (const k of Object.keys(full)) if (readable.has(k)) out[k] = full[k];
-    const canUpdate = this.p.access.canRow(s, table, 'update', row);
+    const canUpdate = await this.p.access.canRow(s, table, 'update', row);
     out._access = {
       update: canUpdate,
-      delete: this.p.access.canRow(s, table, 'delete', row),
-      write: canUpdate ? [...this.p.access.writableFields(s, table, 'update', row)] : [],
+      delete: await this.p.access.canRow(s, table, 'delete', row),
+      write: canUpdate ? [...(await this.p.access.writableFields(s, table, 'update', row))] : [],
     };
     const refs: Record<string, string | null> = {};
     for (const f of def.fields) {
       if (f.type === 'reference' && readable.has(f.name) && row[f.name]) {
-        refs[f.name] = this.displayName(s, f.ref!, String(row[f.name]), cache);
+        refs[f.name] = await this.displayName(s, f.ref!, String(row[f.name]), cache);
       }
     }
     out._refs = refs;
@@ -405,16 +409,16 @@ export class RecordService {
   }
 
   /** Weergavenaam van een record, alleen als de gebruiker dat record én het weergaveveld mag zien. */
-  displayName(s: Subject, table: string, id: string, cache: NameCache = new Map()): string | null {
+  async displayName(s: Subject, table: string, id: string, cache: NameCache = new Map()): Promise<string | null> {
     const key = `${table}:${id}`;
     if (cache.has(key)) return cache.get(key)!;
     let name: string | null = null;
     const def = this.p.schema.get(table);
-    const target = def.display ? this.load(table, id) : undefined;
+    const target = def.display ? await this.load(table, id) : undefined;
     if (
       target &&
-      this.p.access.canRow(s, table, 'read', target) &&
-      this.p.access.readableFields(s, table, target).has(def.display!)
+      (await this.p.access.canRow(s, table, 'read', target)) &&
+      (await this.p.access.readableFields(s, table, target)).has(def.display!)
     ) {
       name = target[def.display!] === null ? null : String(target[def.display!]);
     }

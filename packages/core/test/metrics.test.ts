@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MetricsRegistry } from '../src/index.ts';
 
-test('Prometheus-tekstformaat: tellers, meters, histogrammen en escaping', () => {
+test('Prometheus-tekstformaat: tellers, meters, histogrammen en escaping', async () => {
   const m = new MetricsRegistry();
   const c = m.counter('demo_requests_total', 'Verzoeken\nmet nieuwe regel', ['route']);
   c.inc({ route: '/a' });
@@ -15,7 +15,7 @@ test('Prometheus-tekstformaat: tellers, meters, histogrammen en escaping', () =>
   h.observe(0.05, { route: '/a' });
   h.observe(0.5, { route: '/a' });
   h.observe(3, { route: '/a' });
-  const text = m.render();
+  const text = (await m.render());
 
   assert.match(text, /^# HELP demo_requests_total Verzoeken\\nmet nieuwe regel$/m);
   assert.match(text, /^# TYPE demo_requests_total counter$/m);
@@ -31,7 +31,7 @@ test('Prometheus-tekstformaat: tellers, meters, histogrammen en escaping', () =>
   assert.ok(text.endsWith('\n'));
 });
 
-test('Metrics bewaken hun eigen regels: labels, typen en falende collectors', () => {
+test('Metrics bewaken hun eigen regels: labels, typen en falende collectors', async () => {
   const m = new MetricsRegistry();
   const c = m.counter('demo_total', 'Demo', ['kind']);
   assert.throws(() => c.inc({ onbekend: 'x' }), /kent geen label/);
@@ -47,7 +47,7 @@ test('Metrics bewaken hun eigen regels: labels, typen en falende collectors', ()
   const original = console.error;
   console.error = () => undefined;
   try {
-    const text = m.render();
+    const text = (await m.render());
     assert.match(text, /^demo_ok 1$/m, 'een falende collector houdt de rest niet tegen');
     assert.match(text, /^servry_metrics_collector_failures 1$/m);
   } finally {

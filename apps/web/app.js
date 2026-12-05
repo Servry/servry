@@ -798,6 +798,7 @@ async function formView(table, id) {
   const isNew = !id;
   if (isNew && !t.canCreate) return noAccess();
   const row = isNew ? { _refs: {}, _access: { write: t.createFields } } : await api('GET', `/api/t/${table}/${encodeURIComponent(id)}`);
+  if (isNew && table === 'case' && hasRole('customer')) row.priority = '3';
   const listHref = table === 'case' ? '#/cases' : `#/t/${table}`;
   const stored = t.fields.map((f) => f.name);
   const fields = isNew
