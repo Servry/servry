@@ -54,12 +54,22 @@ function contactMediaOut(row: Row): Record<string, unknown>[] {
 function contactMediaIn(value: unknown, allowed: ('email' | 'phone')[]): Record<string, unknown> {
   if (!Array.isArray(value)) throw new ValidationError(`'contactMedium' must be an array`);
   const out: Record<string, unknown> = Object.fromEntries(allowed.map((k) => [k, null]));
+  const seen = new Set<string>();
+  // Servry stores one value per kind: a second entry of the same kind is refused instead of silently dropped.
+  const once = (kind: string) => {
+    if (seen.has(kind)) throw new ValidationError(`Only one ${kind === 'email' ? 'EmailContactMedium' : 'PhoneContactMedium'} is supported`);
+    seen.add(kind);
+  };
   for (const item of value) {
     const m = (item ?? {}) as Record<string, unknown>;
     const type = m['@type'];
-    if ((type === 'EmailContactMedium' || 'emailAddress' in m) && allowed.includes('email')) out.email = stringIn(m.emailAddress ?? null, 'emailAddress');
-    else if ((type === 'PhoneContactMedium' || 'phoneNumber' in m) && allowed.includes('phone')) out.phone = stringIn(m.phoneNumber ?? null, 'phoneNumber');
-    else throw new ValidationError(`Supported contact media: ${allowed.map((k) => (k === 'email' ? 'EmailContactMedium' : 'PhoneContactMedium')).join(', ')}`);
+    if ((type === 'EmailContactMedium' || 'emailAddress' in m) && allowed.includes('email')) {
+      once('email');
+      out.email = stringIn(m.emailAddress ?? null, 'emailAddress');
+    } else if ((type === 'PhoneContactMedium' || 'phoneNumber' in m) && allowed.includes('phone')) {
+      once('phone');
+      out.phone = stringIn(m.phoneNumber ?? null, 'phoneNumber');
+    } else throw new ValidationError(`Supported contact media: ${allowed.map((k) => (k === 'email' ? 'EmailContactMedium' : 'PhoneContactMedium')).join(', ')}`);
   }
   return out;
 }

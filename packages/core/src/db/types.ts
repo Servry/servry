@@ -28,6 +28,11 @@ export interface DbDriver<D = Dialect> {
   readonly dialect: D;
   acquire(): Promise<PooledConnection>;
   close(): Promise<void>;
+  /**
+   * Applies persistent database settings (SQLite: the WAL journal mode). Platform.create calls it only after the
+   * migration registry accepted the database, so a database that Servry refuses is left exactly as it was.
+   */
+  prepareForWrites?(): Promise<void>;
 }
 
 /** An error the driver marks as safe to retry as a whole transaction (serialization conflict, deadlock, busy). */

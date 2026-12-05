@@ -25,16 +25,25 @@
 //   OTEL_EXPORTER_OTLP_HEADERS    extra headers, bijv. authorization=Bearer%20...
 //   OTEL_SERVICE_NAME, OTEL_RESOURCE_ATTRIBUTES, OTEL_TRACES_SAMPLER(_ARG), OTEL_PROPAGATORS,
 //   OTEL_{TRACES,METRICS,LOGS}_EXPORTER (otlp/none), OTEL_SDK_DISABLED
+//
+// Commands:
+//   node apps/server/src/main.ts migrate-status [--json]   applied and pending migrations; read-only (see docs/migrations.md)
 
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EventDispatcher, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
+import { EventDispatcher, MigrationError, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
 import { HubDispatcher } from '@servry/tmf-api';
-import { createPlatform } from './app.ts';
+import { DEFAULT_MODULES, createPlatform } from './app.ts';
+import { migrateStatus } from './migrate-status.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(readFileSync(resolve(here, '../../../package.json'), 'utf8')) as { version: string };
+if (process.argv[2] === 'migrate-status') {
+  const target = dbConfigFromEnv(process.env, resolve(here, '../../../data/servry.db'));
+  const json = process.argv.slice(3).includes('--json');
+  process.exit(await migrateStatus({ db: target.db, dbOptions: target.options, modules: DEFAULT_MODULES, version, json }));
+}
 // Als eerste: logging en OpenTelemetry, zodat ook de opstartmeldingen goed gaan.
 const telemetry = setupTelemetry({ serviceVersion: version });
 const dev = process.env.SERVRY_DEV === '1';
@@ -45,7 +54,19 @@ if (dbKind(database.db) === 'sqlite') {
 }
 
 const sink = sinkFromEnv();
-const platform = await createPlatform({ db: database.db, dbOptions: database.options, events: { enabled: !!sink, source: process.env.SERVRY_EVENTS_SOURCE || undefined } });
+const platform = await createPlatform({
+  db: database.db,
+  dbOptions: database.options,
+  version,
+  events: { enabled: !!sink, source: process.env.SERVRY_EVENTS_SOURCE || undefined },
+}).catch(async (err: unknown) => {
+  // A database that is newer than this code: stop with a clear message and a non-zero exit code, so /readyz never
+  // reports ok and Kubernetes keeps the previous version running.
+  if (!(err instanceof MigrationError)) throw err;
+  log.error(err.message);
+  await Promise.race([telemetry.shutdown(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);
+  process.exit(1);
+});
 telemetry.attachMetrics(platform.metrics);
 if ((await platform.isEmpty()) && (dev || process.env.SERVRY_SEED === '1')) {
   await platform.seed();

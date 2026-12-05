@@ -40,8 +40,20 @@ async function toAgreement(ctx: TmfContext, row: Row): Promise<Record<string, un
     party['@referredType'] = 'Organization';
     a.engagedParty = [party];
   }
-  // agreementItem is mandatory in v4; a Servry contract has no product items.
-  a.agreementItem = [];
+  // agreementItem is mandatory in v4 (minItems 1). A Servry contract has no product items; its one term is the
+  // service level, as a term or condition valid for the agreement period. If the user may not see the SLA policy,
+  // the item is left empty rather than made up.
+  const item: Record<string, unknown> = {};
+  if (has(row, 'sla_policy')) {
+    const term: Record<string, unknown> = { id: String(row.sla_policy) };
+    const slaName = refName(row, 'sla_policy');
+    term.description = slaName ? `Service level: ${slaName}` : 'Service level';
+    if (a.agreementPeriod) term.validFor = a.agreementPeriod;
+    term['@type'] = 'AgreementTermOrCondition';
+    item.termOrCondition = [term];
+  }
+  item['@type'] = 'AgreementItem';
+  a.agreementItem = [item];
   const chars: Record<string, unknown>[] = [];
   if (has(row, 'sla_policy')) {
     chars.push({ name: 'slaPolicyId', value: String(row.sla_policy), valueType: 'string' });

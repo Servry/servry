@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { SYSTEM_SUBJECT } from '@servry/core';
 import { start } from './helpers/server.ts';
 
 const ORG = '/tmf-api/partyManagement/v5/organization';
@@ -109,6 +110,14 @@ test('Individual: a customer admin adds a colleague within their own accounts on
   assert.ok(foreign.status === 400 || foreign.status === 403, 'not for another customer’s account');
   assert.equal((await call(IND, { user: 'u-pieter', method: 'POST', body })).status, 403, 'a customer without admin rights cannot add contacts');
 
+  const twice = await call(`${IND}/${created.json.id}`, {
+    user: 'u-linda',
+    method: 'PATCH',
+    type: merge,
+    body: { contactMedium: [{ '@type': 'EmailContactMedium', emailAddress: 'a@b.test' }, { '@type': 'EmailContactMedium', emailAddress: 'c@d.test' }] },
+  });
+  assert.equal(twice.status, 400, 'a second email address is refused, not dropped');
+  assert.equal((await call(`${IND}/${created.json.id}`, { user: 'u-linda' })).json.contactMedium[0].emailAddress, 'sanne@bouwgroep-noord.test', 'nothing changed');
   const patched = await call(`${IND}/${created.json.id}`, { user: 'u-linda', method: 'PATCH', type: merge, body: { contactMedium: [{ '@type': 'PhoneContactMedium', phoneNumber: '+31 6 0000 0000' }] } });
   assert.equal(patched.status, 200);
   assert.deepEqual(patched.json.contactMedium.map((m: any) => m['@type']), ['PhoneContactMedium'], 'a merge patch replaces the contact media');
@@ -145,6 +154,16 @@ test('Customer: accounts in the customer role, read-only, with their agreements'
   assert.equal(audit.json.agreement, undefined, 'only agreements the user may see');
 });
 
+test('Customer: agreement links beyond the first page', async (t) => {
+  const { p, call } = await start(t);
+  for (let i = 1; i <= 205; i++) {
+    await p.records.create(SYSTEM_SUBJECT, 'contract', { id: `k-extra-${String(i).padStart(3, '0')}`, name: `Extra ${i}`, account: 'a-gemeente', sla_policy: 'sla-zilver' });
+  }
+  const res = await call(`${CUST}/a-gemeente`, { user: 'u-sam' });
+  assert.equal(res.json.agreement.length, 205);
+  assert.ok(res.json.agreement.some((a: any) => a.id === 'k-extra-205'));
+});
+
 test('Agreement: contracts with period, SLA policy and the engaged party, read-only', async (t) => {
   const { call } = await start(t);
   const res = await call(`${AGR}/k-bouw`, { user: 'u-sam' });
@@ -155,7 +174,13 @@ test('Agreement: contracts with period, SLA policy and the engaged party, read-o
   assert.equal(a.status, 'active');
   assert.deepEqual(a.agreementPeriod, { startDateTime: '2026-01-01T00:00:00.000Z', endDateTime: '2027-12-31T23:59:59.999Z' });
   assert.deepEqual(a.engagedParty.map((p: any) => [p.id, p.role, p.href]), [['a-bouw', 'customer', `${ORG}/a-bouw`]]);
-  assert.deepEqual(a.agreementItem, []);
+  assert.equal(a.agreementItem.length, 1, 'agreementItem has at least one entry (minItems 1 in v4)');
+  const term = a.agreementItem[0].termOrCondition[0];
+  assert.equal(term.id, 'sla-zilver');
+  assert.match(term.description, /^Service level: /);
+  assert.deepEqual(term.validFor, a.agreementPeriod);
+  const audit = await call(`${AGR}/k-bouw`, { user: 'u-audit' });
+  assert.deepEqual(audit.json.agreementItem, [{ '@type': 'AgreementItem' }], 'no SLA term for a user who may not see it');
   const chars = Object.fromEntries(a.characteristic.map((c: any) => [c.name, c.value]));
   assert.equal(chars.slaPolicyId, 'sla-zilver');
   assert.equal(typeof chars.slaPolicy, 'string');
