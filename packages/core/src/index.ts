@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Publieke API van @servry/core.
+// Public API of @servry/core.
 
 export * from './errors.ts';
 export * from './schema.ts';

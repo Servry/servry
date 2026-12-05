@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tests van de regelcontrole (scripts/rules.ts). Voorbeeldcode staat in arrays of is in stukken geschreven,
-// zodat de controle dit testbestand zelf niet als overtreding ziet.
+// Tests for the rules check (scripts/rules.ts). Sample code is kept in arrays or written in pieces,
+// so the check does not see this test file itself as a violation.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ import {
 
 const TAG = 'SPDX-License-Identifier: ' + 'AGPL-3.0-or-later';
 
-test('needsSpdx: bronbestanden wel, documentatie niet', () => {
+test('needsSpdx: source files yes, documentation no', () => {
   assert.equal(needsSpdx('packages/core/src/db.ts'), true);
   assert.equal(needsSpdx('apps/web/app.js'), true);
   assert.equal(needsSpdx('deploy/helm/servry/templates/deployment.yaml'), true);
@@ -26,36 +26,36 @@ test('needsSpdx: bronbestanden wel, documentatie niet', () => {
   assert.equal(needsSpdx('.gitignore'), false);
 });
 
-test('checkSpdx: kop in de eerste regels is goed, ontbrekende kop is een overtreding', () => {
+test('checkSpdx: a header in the first lines is fine, a missing header is a violation', () => {
   assert.deepEqual(checkSpdx('a.ts', `// ${TAG}\nconst a = 1;\n`), []);
   assert.deepEqual(checkSpdx('run.sh', `#!/bin/sh\n# ${TAG}\n`), []);
   assert.equal(checkSpdx('a.ts', 'const a = 1;\n').length, 1);
   assert.equal(checkSpdx('a.ts', `\n\n\n// ${TAG}\n`).length, 1);
 });
 
-test('checkTypeScriptSyntax: gewone type-annotaties zijn goed', () => {
+test('checkTypeScriptSyntax: ordinary type annotations are fine', () => {
   const source = ['interface A { x: number }', 'const a: A = { x: 1 };', 'export type { A };'].join('\n');
   assert.deepEqual(checkTypeScriptSyntax('a.ts', source), []);
 });
 
-test('checkTypeScriptSyntax: enum, namespace en parameter properties zijn overtredingen', () => {
+test('checkTypeScriptSyntax: enum, namespace and parameter properties are violations', () => {
   const samples = [
-    ['en', 'um Kleur { Rood, Groen }'].join(''),
+    ['en', 'um Colour { Red, Green }'].join(''),
     ['name', 'space N { export const a = 1; }'].join(''),
     ['class C { constructor(pri', 'vate a: number) {} }'].join(''),
   ];
   for (const sample of samples) {
     const found = checkTypeScriptSyntax('a.ts', sample);
     assert.equal(found.length, 1, sample);
-    assert.match(found[0].message, /build-stap/);
+    assert.match(found[0].message, /build step/);
   }
 });
 
-test('checkTypeScriptSyntax: ongeldige code is een overtreding', () => {
+test('checkTypeScriptSyntax: invalid code is a violation', () => {
   assert.equal(checkTypeScriptSyntax('a.ts', 'let a: = ;').length, 1);
 });
 
-test('checkRelativeImports: relatieve imports moeten een extensie hebben', () => {
+test('checkRelativeImports: relative imports must have an extension', () => {
   const q = "'";
   const lines = [
     `import { a } from ${q}./a.ts${q};`,
@@ -73,10 +73,10 @@ test('checkRelativeImports: relatieve imports moeten een extensie hebben', () =>
     found.map((v) => v.line),
     [3, 4, 5, 6],
   );
-  assert.match(found[0].message, /zonder extensie/);
+  assert.match(found[0].message, /without an extension/);
 });
 
-test('checkManifest: alleen de eigen workspaces als afhankelijkheid', () => {
+test('checkManifest: only the project workspaces as dependencies', () => {
   const workspaces = new Set(['@servry/core', '@servry/case-management']);
   assert.deepEqual(checkManifest('package.json', { name: 'servry' }, workspaces), []);
   assert.deepEqual(checkManifest('p/package.json', { dependencies: { '@servry/core': '0.1.0' } }, workspaces), []);
@@ -87,7 +87,7 @@ test('checkManifest: alleen de eigen workspaces als afhankelijkheid', () => {
   assert.equal(checkManifest('p/package.json', { dependencies: ['x'] }, workspaces).length, 1);
 });
 
-test('checkLockfile: alleen root, workspaces en koppelingen naar workspaces', () => {
+test('checkLockfile: only root, workspaces and links to workspaces', () => {
   const workspaces = new Set(['packages/core', 'apps/server']);
   const clean = {
     lockfileVersion: 3,
@@ -118,7 +118,7 @@ test('checkLockfile: alleen root, workspaces en koppelingen naar workspaces', ()
   assert.equal(checkLockfile('package-lock.json', { lockfileVersion: 1, dependencies: {} }, workspaces).length, 1);
 });
 
-test('matchesWorkspace: patronen uit "workspaces" in package.json', () => {
+test('matchesWorkspace: patterns from "workspaces" in package.json', () => {
   assert.equal(matchesWorkspace('packages/core', 'packages/*'), true);
   assert.equal(matchesWorkspace('apps/server', 'apps/*'), true);
   assert.equal(matchesWorkspace('packages/core/test', 'packages/*'), false);

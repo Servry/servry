@@ -1,9 +1,9 @@
-# PostgreSQL-client
+# PostgreSQL client
 
-T04 kan `createPostgresDriver(url, dialect, options)` importeren uit `index.ts`. Geef het PostgreSQL-dialect mee uit de opslaglaag. Gebruik `acquire()` voor één sessie, roep in een `finally` altijd `release()` aan en sluit de pool af met `close()`.
+T04 can import `createPostgresDriver(url, dialect, options)` from `index.ts`. Pass the PostgreSQL dialect from the storage layer. Use `acquire()` for one session, always call `release()` in a `finally` and close the pool with `close()`.
 
-Bijvoorbeeld `postgres://servry@localhost:5432/servry?sslmode=verify-full&schema=public`. Geef het wachtwoord via de optie `password` of `PGPASSWORD`. Met `ca` geef je de PEM-inhoud van een eigen CA mee. Standaard controleert TLS zowel de certificaatketen als de hostnaam. De expliciete modus `require` versleutelt zonder identiteitscontrole. De modus `disable` is beperkt tot loopback.
+For example `postgres://servry@localhost:5432/servry?sslmode=verify-full&schema=public`. Supply the password through the `password` option or `PGPASSWORD`. Use `ca` to pass the PEM content of your own CA. By default TLS verifies both the certificate chain and the host name. The explicit mode `require` encrypts without an identity check. The mode `disable` is limited to loopback.
 
-De standaardpool heeft maximaal tien verbindingen en een wachttijd van tien seconden. Met `max`, `acquireTimeout` en `operationTimeout` zijn grootte, wachttijd en tijdslimiet per operatie in te stellen. Tijden zijn in milliseconden. Een open of mislukte transactie bij vrijgave sluit de verbinding. Na een verbindingsfout opent een volgende aanvraag een nieuwe sessie.
+The default pool has at most ten connections and a wait of ten seconds. `max`, `acquireTimeout` and `operationTimeout` set the size, the wait and the time limit per operation. Times are in milliseconds. An open or failed transaction on release closes the connection. After a connection error the next request opens a new session.
 
-Draai vanuit de repository `node --test packages/core/src/db/postgres/client.test.ts`. Met `SERVRY_TEST_POSTGRES_URL`, `PGPASSWORD` en eventueel `SERVRY_TEST_POSTGRES_CA` (bestandspad) draait ook de integratietest. Gebruik daarvoor een testdatabase met SCRAM, TLS en toestemming voor tijdelijke tabellen. De test beëindigt zijn eigen backend om herstel na verbindingsverlies te controleren.
+From the repository, run `node --test packages/core/src/db/postgres/client.test.ts`. With `SERVRY_TEST_POSTGRES_URL`, `PGPASSWORD` and optionally `SERVRY_TEST_POSTGRES_CA` (a file path) the integration test runs too. Use a test database with SCRAM, TLS and permission for temporary tables. The test ends its own backend to check recovery after a lost connection.

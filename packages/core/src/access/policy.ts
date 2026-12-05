@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Toegangsbeleid als data: declaratief, te valideren, te testen en in git te beheren.
+// Access policies as data: declarative, and possible to validate, test and manage in git.
 
 import type { SchemaRegistry } from '../schema.ts';
 import { ValidationError } from '../errors.ts';
@@ -8,14 +8,14 @@ export type Action = 'read' | 'create' | 'update' | 'delete';
 export const ACTIONS: Action[] = ['read', 'create', 'update', 'delete'];
 
 export type Scalar = string | number | boolean | null;
-/** Verwijzing naar een eigenschap van de ingelogde gebruiker, geschreven als "$user.groups". */
+/** Reference to a property of the signed-in user, written as "$user.groups". */
 export interface UserRef {
   $user: string;
 }
 export type Operand = Scalar | Scalar[] | UserRef;
 export type CmpOp = 'eq' | 'ne' | 'in' | 'nin' | 'gt' | 'gte' | 'lt' | 'lte' | 'null';
 
-/** Genormaliseerde voorwaarde (AST). Wordt zowel naar SQL als naar een JS-predicaat vertaald. */
+/** Normalised condition (AST). Translated both to SQL and to a JS predicate. */
 export type Cond =
   | { kind: 'true' }
   | { kind: 'false' }
@@ -23,42 +23,42 @@ export type Cond =
   | { kind: 'or'; items: Cond[] }
   | { kind: 'not'; item: Cond }
   | { kind: 'cmp'; field: string; op: CmpOp; value: Operand }
-  /** Referentieveld: de gebruiker mag `action` uitvoeren op het record waarnaar verwezen wordt (rechten erven). */
+  /** Reference field: the user may perform `action` on the referenced record (inherited permissions). */
   | { kind: 'can'; field: string; action: Action };
 
-/** Invoersyntax in Mongo-stijl, bijvoorbeeld { account: { $in: "$user.account_ids" }, confidential: false }. */
+/** Input syntax in Mongo style, for example { account: { $in: "$user.account_ids" }, confidential: false }. */
 export type ConditionInput = { [key: string]: unknown };
 
 export interface FieldRules {
-  /** Leesbare velden; standaard alle velden. */
+  /** Readable fields; all fields by default. */
   read?: string[] | '*';
-  /** Schrijfbare velden; standaard alle niet-systeemvelden. */
+  /** Writable fields; all non-system fields by default. */
   write?: string[] | '*';
-  /** Velden die altijd uitgesloten zijn (lezen én schrijven). */
+  /** Fields that are always excluded (reading and writing). */
   exclude?: string[];
 }
 
 export interface PolicyInput {
   id: string;
   description?: string;
-  /** Tabelnaam, of '*' voor alle tabellen (alleen zonder voorwaarde). */
+  /** Table name, or '*' for all tables (only without a condition). */
   table: string;
   actions: Action[];
-  /** Standaard 'allow'. Een 'deny' wint altijd van een 'allow'. */
+  /** 'allow' by default. A 'deny' always wins over an 'allow'. */
   effect?: 'allow' | 'deny';
-  /** De gebruiker moet minstens één van deze rollen hebben. Leeg of weggelaten = elke ingelogde gebruiker. */
+  /** The user must have at least one of these roles. Empty or omitted = every signed-in user. */
   roles?: string[];
-  /** Alleen bij 'deny': gebruikers met één van deze rollen vallen er niet onder. */
+  /** Only for 'deny': users with one of these roles are exempt. */
   exceptRoles?: string[];
-  /** Voorwaarde op het bestaande record (rij-niveau). */
+  /** Condition on the existing record (row level). */
   when?: ConditionInput;
   /**
-   * Voorwaarde waaraan een nieuw of gewijzigd record moet voldoen (create/update), zoals WITH CHECK in PostgreSQL.
-   * Standaard gelijk aan `when`, zodat niemand een record buiten zijn eigen bereik kan schuiven.
-   * `check: {}` betekent: geen extra eis na de wijziging.
+   * Condition that a new or changed record must satisfy (create/update), like WITH CHECK in PostgreSQL.
+   * Defaults to `when`, so nobody can move a record outside their own scope.
+   * `check: {}` means: no extra requirement after the change.
    */
   check?: ConditionInput;
-  /** Veldniveau-regels (alleen bij 'allow'). */
+  /** Field-level rules (only for 'allow'). */
   fields?: FieldRules;
 }
 
@@ -102,25 +102,25 @@ function isScalar(v: unknown): v is Scalar {
 function parseOperand(v: unknown, where: string): Operand {
   if (typeof v === 'string' && v.startsWith('$user.')) {
     const path = v.slice(6);
-    if (!/^[a-z][a-z0-9_]*$/.test(path)) throw new ValidationError(`Ongeldige gebruikersverwijzing '${v}' bij '${where}'`);
+    if (!/^[a-z][a-z0-9_]*$/.test(path)) throw new ValidationError(`Invalid user reference '${v}' at '${where}'`);
     return { $user: path };
   }
   if (isScalar(v)) return v;
   if (Array.isArray(v) && v.every(isScalar)) return v;
-  throw new ValidationError(`Ongeldige waarde in voorwaarde bij '${where}'`);
+  throw new ValidationError(`Invalid value in condition at '${where}'`);
 }
 
 /**
- * Valideert en normaliseert een voorwaarde. Onbekende velden of operatoren geven direct een fout:
- * fouten in beleid worden bij het opstarten gevonden, niet pas in productie.
+ * Validates and normalises a condition. Unknown fields or operators fail immediately:
+ * errors in policies are found at startup, not only in production.
  */
 export function parseCondition(input: unknown, table: string, schema: SchemaRegistry): Cond {
   if (input === undefined || input === null) return { kind: 'true' };
-  if (typeof input !== 'object' || Array.isArray(input)) throw new ValidationError('Een voorwaarde moet een object zijn');
+  if (typeof input !== 'object' || Array.isArray(input)) throw new ValidationError('A condition must be an object');
   const items: Cond[] = [];
   for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
     if (key === '$and' || key === '$or') {
-      if (!Array.isArray(val)) throw new ValidationError(`'${key}' verwacht een lijst met voorwaarden`);
+      if (!Array.isArray(val)) throw new ValidationError(`'${key}' expects a list of conditions`);
       items.push({ kind: key === '$and' ? 'and' : 'or', items: val.map((v) => parseCondition(v, table, schema)) });
       continue;
     }
@@ -129,17 +129,17 @@ export function parseCondition(input: unknown, table: string, schema: SchemaRegi
       continue;
     }
     const field = schema.storedField(table, key);
-    if (!field) throw new ValidationError(`Onbekend veld '${key}' in voorwaarde op tabel '${table}'`);
-    if (field.type === 'json' || field.secret) throw new ValidationError(`Op veld '${key}' kan niet worden gefilterd`);
+    if (!field) throw new ValidationError(`Unknown field '${key}' in condition on table '${table}'`);
+    if (field.type === 'json' || field.secret) throw new ValidationError(`Field '${key}' cannot be filtered on`);
     if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
       const entries = Object.entries(val as Record<string, unknown>);
-      if (!entries.length) throw new ValidationError(`Lege operator bij '${key}'`);
+      if (!entries.length) throw new ValidationError(`Empty operator at '${key}'`);
       for (const [opKey, opVal] of entries) {
         const op = OPS[opKey];
-        if (!op) throw new ValidationError(`Onbekende operator '${opKey}' bij '${key}'`);
+        if (!op) throw new ValidationError(`Unknown operator '${opKey}' at '${key}'`);
         if (op === 'can') {
-          if (field.type !== 'reference') throw new ValidationError(`$can kan alleen op referentievelden ('${key}')`);
-          if (!ACTIONS.includes(opVal as Action)) throw new ValidationError(`$can verwacht een actie (read/create/update/delete)`);
+          if (field.type !== 'reference') throw new ValidationError(`$can only works on reference fields ('${key}')`);
+          if (!ACTIONS.includes(opVal as Action)) throw new ValidationError(`$can expects an action (read/create/update/delete)`);
           items.push({ kind: 'can', field: key, action: opVal as Action });
         } else if (op === 'null') {
           items.push({ kind: 'cmp', field: key, op: 'null', value: Boolean(opVal) });
@@ -156,7 +156,7 @@ export function parseCondition(input: unknown, table: string, schema: SchemaRegi
   return items.length === 1 ? items[0] : { kind: 'and', items };
 }
 
-/** Alle velden die in een voorwaarde voorkomen (voor indexen en voor controle van filters). */
+/** All fields that occur in a condition (for indexes and for checking filters). */
 export function condFields(c: Cond, out = new Set<string>()): Set<string> {
   switch (c.kind) {
     case 'and':
@@ -175,20 +175,20 @@ export function condFields(c: Cond, out = new Set<string>()): Set<string> {
 }
 
 export function normalizePolicy(input: PolicyInput, schema: SchemaRegistry, module: string): Policy {
-  const where = `beleid '${input.id}'`;
-  if (!input.id || !/^[a-z0-9][a-z0-9._-]*$/.test(input.id)) throw new Error(`Ongeldige id voor ${where}`);
+  const where = `policy '${input.id}'`;
+  if (!input.id || !/^[a-z0-9][a-z0-9._-]*$/.test(input.id)) throw new Error(`Invalid id for ${where}`);
   if (!input.actions?.length || !input.actions.every((a) => ACTIONS.includes(a))) {
-    throw new Error(`${where}: 'actions' moet een of meer van ${ACTIONS.join(', ')} bevatten`);
+    throw new Error(`${where}: 'actions' must contain one or more of ${ACTIONS.join(', ')}`);
   }
   const effect = input.effect ?? 'allow';
-  if (effect !== 'allow' && effect !== 'deny') throw new Error(`${where}: ongeldig effect '${effect}'`);
-  if (input.table !== '*' && !schema.has(input.table)) throw new Error(`${where}: onbekende tabel '${input.table}'`);
-  if (input.table === '*' && input.when) throw new Error(`${where}: beleid voor alle tabellen kan geen voorwaarde hebben`);
-  if (effect === 'deny' && input.fields) throw new Error(`${where}: een 'deny' werkt op recordniveau en kan geen veldregels hebben`);
-  if (effect === 'allow' && input.exceptRoles?.length) throw new Error(`${where}: 'exceptRoles' kan alleen bij 'deny'`);
-  if (input.check && (effect === 'deny' || input.table === '*')) throw new Error(`${where}: 'check' kan alleen bij 'allow' op één tabel`);
+  if (effect !== 'allow' && effect !== 'deny') throw new Error(`${where}: invalid effect '${effect}'`);
+  if (input.table !== '*' && !schema.has(input.table)) throw new Error(`${where}: unknown table '${input.table}'`);
+  if (input.table === '*' && input.when) throw new Error(`${where}: a policy for all tables cannot have a condition`);
+  if (effect === 'deny' && input.fields) throw new Error(`${where}: a 'deny' works at record level and cannot have field rules`);
+  if (effect === 'allow' && input.exceptRoles?.length) throw new Error(`${where}: 'exceptRoles' is only allowed with 'deny'`);
+  if (input.check && (effect === 'deny' || input.table === '*')) throw new Error(`${where}: 'check' is only allowed with 'allow' on one table`);
   if (input.check && !input.actions.some((a) => a === 'create' || a === 'update')) {
-    throw new Error(`${where}: 'check' heeft alleen zin bij create of update`);
+    throw new Error(`${where}: 'check' only applies to create or update`);
   }
 
   let when: Cond = { kind: 'true' };
@@ -207,7 +207,7 @@ export function normalizePolicy(input: PolicyInput, schema: SchemaRegistry, modu
     const known = new Set(schema.allFieldNames(input.table));
     for (const list of [fields.read, fields.write, fields.exclude]) {
       if (Array.isArray(list)) {
-        for (const f of list) if (!known.has(f)) throw new Error(`${where}: onbekend veld '${f}' in veldregels`);
+        for (const f of list) if (!known.has(f)) throw new Error(`${where}: unknown field '${f}' in field rules`);
       }
     }
   }

@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Verwerkt gegevens uit een extern CRM: accounts, contactpersonen en contracten worden bijgewerkt
-// op basis van (external_source, external_id). Het SLA-niveau uit het CRM wordt een contract met SLA-beleid,
-// zodat Servry de deadlines berekent terwijl het CRM de bron blijft voor wie welk niveau heeft.
+// Processes data from an external CRM: accounts, contacts and contracts are updated
+// by (external_source, external_id). The SLA level from the CRM becomes a contract with an SLA policy,
+// so Servry calculates the deadlines while the CRM stays the source for who has which level.
 
 import type { Platform, Row } from '@servry/core';
 import { SYSTEM_SUBJECT, isRetryable } from '@servry/core';
 
 export interface EntityMapping {
-  /** Pad achter base_url (alleen bij ophalen). */
+  /** Path after base_url (only when fetching). */
   path?: string;
-  /** Waar in het antwoord de lijst staat, bijv. 'results' of 'data.items'. Leeg = het antwoord zelf. */
+  /** Where the list is in the response, e.g. 'results' or 'data.items'. Empty = the response itself. */
   items?: string;
-  /** Waar in het antwoord de URL van de volgende pagina staat, bijv. 'paging.next'. */
+  /** Where the URL of the next page is in the response, e.g. 'paging.next'. */
   next?: string;
-  /** Servry-veld → pad in het CRM-record. */
+  /** Servry field → path in the CRM record. */
   fields: Record<string, string>;
 }
 
@@ -37,7 +37,7 @@ export interface SyncResult {
   errors: string[];
 }
 
-/** Leest een waarde via een pad met punten, bijv. 'properties.name'. */
+/** Reads a value through a dotted path, e.g. 'properties.name'. */
 export function getPath(obj: unknown, path: string | undefined): unknown {
   if (!path) return obj;
   let cur: any = obj;
@@ -48,7 +48,7 @@ export function getPath(obj: unknown, path: string | undefined): unknown {
   return cur;
 }
 
-/** Zet ruwe CRM-records om naar Servry-velden volgens de mapping. */
+/** Converts raw CRM records to Servry fields according to the mapping. */
 export function mapItems(items: unknown[], mapping: EntityMapping | undefined): Row[] {
   if (!mapping) return items.filter((i): i is Row => typeof i === 'object' && i !== null);
   return items.map((item) => {
@@ -142,11 +142,11 @@ export class CrmSync {
       return accountIds.get(key) ?? ((await this.byExternal('account', key))?.id as string | undefined);
     };
 
-    // 1. Accounts (eerst zonder hoofdaccount, daarna de hiërarchie)
+    // 1. Accounts (first without parent account, then the hierarchy)
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext) {
-        this.result.errors.push('account zonder external_id overgeslagen');
+        this.result.errors.push('skipped an account without external_id');
         continue;
       }
       await this.safely(`account ${ext}`, async () => {
@@ -166,11 +166,11 @@ export class CrmSync {
       });
     }
 
-    // 2. SLA-niveau van het account → contract met het bijbehorende SLA-beleid
+    // 2. SLA level of the account → contract with the matching SLA policy
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext || !accountIds.has(ext) || a.sla_tier === undefined) continue;
-      await this.safely(`SLA-niveau ${ext}`, async () => {
+      await this.safely(`SLA tier ${ext}`, async () => {
         const policy = await this.resolvePolicy(a.sla_tier);
         const contractExt = `tier:${ext}`;
         if (policy) {
@@ -187,37 +187,37 @@ export class CrmSync {
             await this.p.records.update(SYSTEM_SUBJECT, 'contract', String(existing.id), { active: false });
             this.result.deactivated++;
           }
-          if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: onbekend SLA-niveau '${a.sla_tier}'`);
+          if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: unknown SLA tier '${a.sla_tier}'`);
         }
       });
     }
 
-    // 3. Contactpersonen
+    // 3. Contacts
     for (const c of batch.contacts ?? []) {
       const ext = str(c.external_id);
       if (!ext) {
-        this.result.errors.push('contactpersoon zonder external_id overgeslagen');
+        this.result.errors.push('skipped a contact without external_id');
         continue;
       }
-      await this.safely(`contactpersoon ${ext}`, async () => {
+      await this.safely(`contact ${ext}`, async () => {
         const account = await accountRow(c.account_external_id);
-        if (!account) throw new Error(`onbekend account '${c.account_external_id}'`);
+        if (!account) throw new Error(`unknown account '${c.account_external_id}'`);
         await this.upsert('contact', ext, { ...this.pick(c, CONTACT_FIELDS), account });
       });
     }
 
-    // 4. Expliciete contracten
+    // 4. Explicit contracts
     for (const k of batch.contracts ?? []) {
       const ext = str(k.external_id);
       if (!ext) {
-        this.result.errors.push('contract zonder external_id overgeslagen');
+        this.result.errors.push('skipped a contract without external_id');
         continue;
       }
       await this.safely(`contract ${ext}`, async () => {
         const account = await accountRow(k.account_external_id);
-        if (!account) throw new Error(`onbekend account '${k.account_external_id}'`);
+        if (!account) throw new Error(`unknown account '${k.account_external_id}'`);
         const policy = await this.resolvePolicy(k.sla_tier);
-        if (!policy) throw new Error(`onbekend SLA-niveau '${k.sla_tier}'`);
+        if (!policy) throw new Error(`unknown SLA tier '${k.sla_tier}'`);
         await this.upsert('contract', ext, { ...this.pick(k, CONTRACT_FIELDS), account, sla_policy: policy });
       });
     }

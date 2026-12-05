@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// De toegangsmotor. Uitgangspunten:
-//  - standaard weigeren: zonder passende 'allow' geen toegang;
-//  - 'allow'-regels tellen bij elkaar op, één passende 'deny' wint altijd;
-//  - lijsten worden in de database gefilterd (één SQL-filter, geen nafiltering per rij);
-//  - veldrechten zijn de vereniging van de veldregels van alle regels die het record toestaan;
-//  - filteren en sorteren mag alleen op velden die in élke leesregel zichtbaar zijn (geen afleiden via filters).
+// The access engine. Principles:
+//  - deny by default: without a matching 'allow' there is no access;
+//  - 'allow' rules add up, a single matching 'deny' always wins;
+//  - lists are filtered in the database (one SQL filter, no post-filtering per row);
+//  - field permissions are the union of the field rules of all rules that allow the record;
+//  - filtering and sorting is only allowed on fields that are visible in every read rule (no inference through filters).
 
 import type { Action, Cond, Policy, PolicyInput } from './policy.ts';
 import { condFields, normalizePolicy } from './policy.ts';
@@ -33,7 +33,7 @@ export interface PolicyExplanation {
   exceptRoles: string[];
   roleMatch: boolean;
   exempt: boolean;
-  /** null als de regel niet geëvalueerd is omdat de rol niet past. */
+  /** null if the rule was not evaluated because the role does not match. */
   condition: boolean | null;
   applies: boolean;
   trace: TraceLine[];
@@ -72,14 +72,14 @@ export class AccessEngine {
   }
 
   add(input: PolicyInput, module: string): Policy {
-    if (this.policies.some((p) => p.id === input.id)) throw new Error(`Beleid '${input.id}' bestaat al`);
+    if (this.policies.some((p) => p.id === input.id)) throw new Error(`Policy '${input.id}' already exists`);
     const policy = normalizePolicy(input, this.schema, module);
     this.policies.push(policy);
     this.byKey.clear();
     return policy;
   }
 
-  /** Alle regels die over deze tabel en actie gaan, ongeacht rol. */
+  /** All rules about this table and action, regardless of role. */
   candidates(table: string, action: Action): Policy[] {
     const key = `${table}:${action}`;
     let list = this.byKey.get(key);
@@ -117,7 +117,7 @@ export class AccessEngine {
     };
   }
 
-  /** SQL-voorwaarde die precies de records oplevert waarop `s` actie `action` mag uitvoeren. */
+  /** SQL condition that yields exactly the records on which `s` may perform `action`. */
   sqlFilter(
     s: Subject,
     table: string,
@@ -155,7 +155,7 @@ export class AccessEngine {
     return undefined;
   }
 
-  /** Mag `s` actie `action` uitvoeren op dit (bestaande) record? */
+  /** May `s` perform `action` on this (existing) record? */
   async canRow(s: Subject, table: string, action: Action, row: Row, depth = 0): Promise<boolean> {
     if (s.system) return true;
     if (!(await this.matching(s, table, action, row, 'when', depth)).length) return false;
@@ -167,14 +167,14 @@ export class AccessEngine {
     return row ? this.canRow(s, table, action, row, depth) : false;
   }
 
-  /** Mag `s` dit nieuwe record aanmaken? Gebruikt `check` van de create-regels. */
+  /** May `s` create this new record? Uses `check` of the create rules. */
   async canCreate(s: Subject, table: string, row: Row): Promise<boolean> {
     if (s.system) return true;
     if (!(await this.matching(s, table, 'create', row, 'check', 0)).length) return false;
     return !(await this.denied(s, table, 'create', row, 0));
   }
 
-  /** Voldoet het record ná een wijziging nog aan een update-regel (`check`)? */
+  /** Does the record still satisfy an update rule (`check`) after a change? */
   async canUpdateTo(s: Subject, table: string, next: Row): Promise<boolean> {
     if (s.system) return true;
     return (await this.matching(s, table, 'update', next, 'check', 0)).length > 0;
@@ -210,14 +210,14 @@ export class AccessEngine {
     return out;
   }
 
-  /** Leesbare velden van een record: vereniging over alle leesregels die dit record toestaan. */
+  /** Readable fields of a record: the union over all read rules that allow this record. */
   async readableFields(s: Subject, table: string, row?: Row): Promise<Set<string>> {
     const secret = this.secretFields(table);
     if (s.system) return new Set(this.schema.allFieldNames(table).filter((f) => !secret.has(f)));
     const allows = this.applicable(s, table, 'read').allows;
     const sets = allows.map((p) => this.policyReadSet(p, table));
     if (!sets.length) return new Set();
-    // Snelle route: als alle regels dezelfde velden geven, hoeft de rij niet geëvalueerd te worden.
+    // Fast path: if all rules give the same fields, the row does not need to be evaluated.
     if (!row || sets.every((x) => sameSet(x, sets[0]))) return this.union(sets);
     const applying = await this.filter(allows, row, table, this.compileEnv(s, 0), 'when');
     return this.union(applying.map((p) => this.policyReadSet(p, table)));
@@ -230,10 +230,10 @@ export class AccessEngine {
   }
 
   /**
-   * Velden waarop gefilterd en gesorteerd mag worden: alleen velden die in élk leesbaar record zichtbaar zijn.
-   * Zo kan niemand via een filter de waarde afleiden van een veld dat hij in een deel van de records niet mag zien.
-   *  - Is er een leesregel zonder voorwaarde, dan geldt die voor elk record: de velden daarvan zijn veilig.
-   *  - Anders: de doorsnede van de velden van alle leesregels.
+   * Fields that may be filtered and sorted on: only fields that are visible in every readable record.
+   * This way nobody can infer, through a filter, the value of a field they may not see in some of the records.
+   *  - If there is a read rule without a condition, it applies to every record: its fields are safe.
+   *  - Otherwise: the intersection of the fields of all read rules.
    */
   queryableFields(s: Subject, table: string): Set<string> {
     const stored = new Set(this.schema.storedFieldNames(table));
@@ -252,7 +252,7 @@ export class AccessEngine {
     return new Set([...safe].filter((f) => stored.has(f)));
   }
 
-  /** Wat kan `s` in het algemeen met deze tabel (voor de gebruikersinterface)? */
+  /** What can `s` do with this table in general (for the user interface)? */
   async tableAccess(s: Subject, table: string): Promise<TableAccess | null> {
     const reads = s.system ? [] : this.applicable(s, table, 'read').allows;
     if (!s.system && !reads.length) return null;
@@ -267,7 +267,7 @@ export class AccessEngine {
     };
   }
 
-  /** Uitleg per regel: waarom mag (of mag niet) `s` actie `action` op dit record? */
+  /** Explanation per rule: why may (or may not) `s` perform `action` on this record? */
   async explain(
     s: Subject,
     table: string,
@@ -306,10 +306,10 @@ export class AccessEngine {
     const denying = policies.filter((p) => p.effect === 'deny' && p.applies);
     const allowed = Boolean(s.system) || (allowing.length > 0 && denying.length === 0);
     let reason: string;
-    if (s.system) reason = 'Systeemproces: beleid niet van toepassing';
-    else if (denying.length) reason = `Geweigerd door regel '${denying[0].id}'`;
-    else if (!allowing.length) reason = 'Geen enkele regel geeft toegang (standaard weigeren)';
-    else reason = `Toegestaan door ${allowing.map((p) => `'${p.id}'`).join(', ')}`;
+    if (s.system) reason = 'System process: policies do not apply';
+    else if (denying.length) reason = `Denied by rule '${denying[0].id}'`;
+    else if (!allowing.length) reason = 'No rule grants access (denied by default)';
+    else reason = `Allowed by ${allowing.map((p) => `'${p.id}'`).join(', ')}`;
     const fields = !allowed
       ? []
       : action === 'read'
@@ -329,7 +329,7 @@ export class AccessEngine {
     };
   }
 
-  /** Velden die in beleid voorkomen, per tabel: die krijgen automatisch een index. */
+  /** Fields that occur in policies, per table: they get an index automatically. */
   referencedFields(): Map<string, Set<string>> {
     const out = new Map<string, Set<string>>();
     for (const p of this.policies) {

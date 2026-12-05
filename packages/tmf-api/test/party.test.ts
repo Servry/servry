@@ -28,7 +28,7 @@ test('Organization: an account with its parent, phone, characteristics and exter
   assert.equal(o.organizationParentRelationship.organization.name, 'Bouwgroep Noord');
   assert.deepEqual(
     o.partyCharacteristic.map((c: any) => [c.name, c.value]),
-    [['industry', 'Bouw']],
+    [['industry', 'Construction']],
   );
 
   const list = await call(`${ORG}?organizationParentRelationship.organization.id=a-bouw&fields=name`, { user: 'u-sam' });
@@ -43,7 +43,7 @@ test('Organization: create and update follow the access policies', async (t) => 
     name: 'Waterschap Delta',
     organizationParentRelationship: { relationshipType: 'hierarchical', organization: { id: 'a-gemeente' } },
     contactMedium: [{ '@type': 'PhoneContactMedium', phoneNumber: '+31 20 000 0000' }],
-    partyCharacteristic: [{ name: 'industry', value: 'Overheid', valueType: 'string' }],
+    partyCharacteristic: [{ name: 'industry', value: 'Government', valueType: 'string' }],
     externalReference: [{ owner: 'example-crm', id: 'ORG-42' }],
     '@type': 'Organization',
   };
@@ -170,7 +170,7 @@ test('Agreement: contracts with period, SLA policy and the engaged party, read-o
   assert.equal(res.status, 200);
   const a = res.json;
   assert.equal(a['@type'], 'Agreement');
-  assert.equal(a.name, 'Supportcontract Bouwgroep Noord');
+  assert.equal(a.name, 'Support contract Bouwgroep Noord');
   assert.equal(a.status, 'active');
   assert.deepEqual(a.agreementPeriod, { startDateTime: '2026-01-01T00:00:00.000Z', endDateTime: '2027-12-31T23:59:59.999Z' });
   assert.deepEqual(a.engagedParty.map((p: any) => [p.id, p.role, p.href]), [['a-bouw', 'customer', `${ORG}/a-bouw`]]);

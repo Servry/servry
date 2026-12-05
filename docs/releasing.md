@@ -1,8 +1,8 @@
 # Releasing Servry
 
 This document describes how Servry is versioned, released and verified. The policy was decided on 2026-12-05
-(see the [decision log](06-risicos-en-beslissingen.md)) and is built in [T28](../taken/T28-release-pipeline.md).
-The upgrade test that every release must pass is [T29](../taken/T29-migration-registry.md); how migrations
+(see the [decision log](06-risks-and-decisions.md)) and is built in [T28](../tasks/T28-release-pipeline.md).
+The upgrade test that every release must pass is [T29](../tasks/T29-migration-registry.md); how migrations
 work and how to write one is in [docs/migrations.md](migrations.md).
 
 ## Versioning
@@ -16,7 +16,7 @@ for everything (lockstep):
   Servry version. `npm run release:prepare` bumps the chart's patch version by default.
 
 Pre-releases are numbered `1.0.0-alpha.1`, `1.0.0-beta.1` and `1.0.0-rc.1`. The milestones of a large release
-(see [09](09-doelarchitectuur-en-opleveringen.md)) ship as pre-releases.
+(see [09](09-target-architecture-and-releases.md)) ship as pre-releases.
 
 | Change | Version |
 |---|---|
@@ -81,7 +81,7 @@ prepared, the files are bundled into [`CHANGELOG.md`](../CHANGELOG.md) in
    It runs these gates on the tagged commit before it publishes anything:
    1. `release-check`: the tag matches every version, `CHANGELOG.md` has the section, no change files are left,
       and the commit is on `main`;
-   2. `npm test`, `npm run regels`, `helm lint` and kubeconform on the rendered chart;
+   2. `npm test`, `npm run rules`, `helm lint` and kubeconform on the rendered chart;
    3. the image builds and starts, and `/healthz`, `/readyz` and a smoke test through the REST API pass;
    4. a Trivy scan finds no critical vulnerability that has a fix;
    5. the chart installs in a kind cluster with that image and the smoke test passes there;

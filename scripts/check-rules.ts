@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Controleert de harde regels uit AGENTS.md op de hele repository: `npm run regels`.
-// Loopt alle bestanden na die git kent (ook nieuwe die nog niet zijn gecommit, maar niets uit .gitignore)
-// en stopt met exitcode 1 als er iets niet klopt. Draait ook in CI als de job `regels`.
+// Checks the hard rules from AGENTS.md across the whole repository: `npm run rules`.
+// Goes through every file git knows (including new files that are not committed yet, but nothing from .gitignore)
+// and exits with code 1 if anything is wrong. Also runs in CI as the job `regels`.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
 
 const violations: Violation[] = [];
 
-// Regel 1: alleen de eigen workspaces, geen pakketten van npm.
+// Rule 1: only the project's own workspaces, no packages from npm.
 const rootManifest = JSON.parse(read('package.json')) as { workspaces?: string[] };
 const workspacePatterns = rootManifest.workspaces ?? [];
 const workspacePaths = new Set<string>();
@@ -51,11 +51,11 @@ for (const file of files) {
     violations.push(...checkLockfile(file, JSON.parse(read(file)) as Record<string, unknown>, workspacePaths));
   }
   if (file.endsWith('/yarn.lock') || file === 'yarn.lock' || file.endsWith('pnpm-lock.yaml')) {
-    violations.push({ file, message: 'lockfile van een andere pakketbeheerder; Servry gebruikt npm-workspaces zonder afhankelijkheden' });
+    violations.push({ file, message: 'lockfile of another package manager; Servry uses npm workspaces without dependencies' });
   }
 }
 
-// Regels 2 en 3: per bronbestand.
+// Rules 2 and 3: per source file.
 let checked = 0;
 for (const file of files) {
   const isTs = file.endsWith('.ts');
@@ -70,9 +70,9 @@ for (const file of files) {
 }
 
 if (violations.length === 0) {
-  console.log(`Regelcontrole: geen overtredingen (${checked} bronbestanden en ${workspacePaths.size} workspaces nagelopen).`);
+  console.log(`Rules check: no violations (${checked} source files and ${workspacePaths.size} workspaces checked).`);
 } else {
-  console.error(`Regelcontrole: ${violations.length} overtreding${violations.length === 1 ? '' : 'en'} van de harde regels in AGENTS.md\n`);
+  console.error(`Rules check: ${violations.length} violation${violations.length === 1 ? '' : 's'} of the hard requirements in AGENTS.md\n`);
   for (const v of violations) {
     console.error(`  ${v.file}${v.line ? `:${v.line}` : ''}  ${v.message}`);
   }

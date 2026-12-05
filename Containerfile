@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Servry als container. Geen build-stap en geen externe pakketten: Node.js voert de TypeScript direct uit
-# en heeft SQLite ingebouwd.
+# Servry as a container. No build step and no external packages: Node.js runs the TypeScript directly
+# and has SQLite built in.
 #
-#   docker build -f Containerfile -t servry .        of        podman build -t servry .
+#   docker build -f Containerfile -t servry .        or        podman build -t servry .
 #   docker run -p 4310:4310 -p 9464:9464 -v servry-data:/data servry
 
 # Pinned to a version and digest so a release can be rebuilt and verified; Dependabot proposes updates.
@@ -24,7 +24,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages ./packages
 COPY apps ./apps
-# Alleen de onderlinge koppelingen tussen de eigen pakketten; er wordt niets van internet gehaald.
+# Only the links between the project's own packages; nothing is downloaded from the internet.
 RUN npm ci --offline --omit=dev --no-audit --no-fund \
  && npm cache clean --force \
  && mkdir -p /data \

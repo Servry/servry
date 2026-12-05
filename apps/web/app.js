@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Servry web-UI: plain JavaScript, geen build-stap. Alle data komt via de API, die ook alle rechten afdwingt;
-// de UI toont alleen wat de API teruggeeft (velden, rechten en uitleg).
+// Servry web UI: plain JavaScript, no build step. All data comes through the API, which also enforces all permissions;
+// the UI only shows what the API returns (fields, permissions and explanations).
 
 const OPEN = ['new', 'in_progress', 'awaiting_customer'];
 const NAV_ORDER = ['case', 'account', 'contact', 'contract', 'sla_policy', 'user', 'group', 'group_member', 'crm_connector'];
 const NAV_HIDDEN = ['case_note'];
-/** Klanten mogen bijv. medewerkersnamen en SLA-namen lezen (voor weergave), maar hebben er geen menu-item voor nodig. */
+/** Customers may read e.g. staff names and SLA names (for display), but do not need a menu item for them. */
 const STAFF_ONLY_NAV = ['user', 'sla_policy', 'group', 'group_member'];
 const REF_FILTERS = { 'case.assigned_to': { kind: 'staff' }, 'group.manager': { kind: 'staff' } };
 
@@ -18,7 +18,7 @@ const state = {
   me: null,
 };
 
-// ---------- hulpfuncties ----------
+// ---------- helpers ----------
 
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -112,7 +112,7 @@ function display(t, row, f) {
     const choice = fm.choices.find((c) => c.value === v);
     return choice ? choiceLabel(t, f, choice) : v;
   }
-  if (fm.type === 'boolean') return v ? uiText('Yes', 'Ja') : uiText('No', 'Nee');
+  if (fm.type === 'boolean') return v ? 'Yes' : 'No';
   if (fm.type === 'datetime') return fmtDate(v);
   if (fm.type === 'json') return JSON.stringify(v);
   return String(v);
@@ -126,22 +126,18 @@ function toast(text) {
   toast.t = setTimeout(() => (el.hidden = true), 2600);
 }
 
-function uiText(english, dutch) {
-  return document.documentElement.lang === 'en' ? english : dutch;
-}
-
 function errorBox(e) {
   const details = e.details?.fields ? Object.values(e.details.fields).filter((x) => typeof x === 'string') : [];
   return h(
     'div',
     { class: 'error' },
-    h('strong', {}, e.status === 403 ? uiText('Access denied', 'Geen toestemming') : e.status === 404 ? uiText('Not found', 'Niet gevonden') : uiText('Something went wrong', 'Er ging iets mis')),
+    h('strong', {}, e.status === 403 ? 'Access denied' : e.status === 404 ? 'Not found' : 'Something went wrong'),
     h('div', {}, e.message),
     details.length > 1 ? h('ul', {}, details.map((d) => h('li', {}, d))) : null,
   );
 }
 
-const noAccess = () => h('div', { class: 'empty' }, uiText('You do not have access to these records.', 'Je hebt geen toegang tot deze gegevens.'));
+const noAccess = () => h('div', { class: 'empty' }, 'You do not have access to these records.');
 
 const SLA_LABEL = {
   ok: 'On track',
@@ -170,7 +166,7 @@ function statusBadge(t, row) {
   return h('span', { class: `badge st-${row.status}` }, display(t, row, 'status'));
 }
 
-// ---------- start en navigatie ----------
+// ---------- start and navigation ----------
 
 async function boot() {
   try {
@@ -203,7 +199,7 @@ async function loadSession() {
 }
 
 function renderLogin() {
-  const input = h('input', { type: 'password', placeholder: 'API-token', autocomplete: 'off' });
+  const input = h('input', { type: 'password', placeholder: 'API token', autocomplete: 'off' });
   document.getElementById('app').replaceChildren(
     h(
       'form',
@@ -216,10 +212,10 @@ function renderLogin() {
           location.reload();
         },
       },
-      h('h1', {}, 'Inloggen'),
-      h('p', { class: 'muted' }, 'Vraag een beheerder om een API-token.'),
+      h('h1', {}, 'Sign in'),
+      h('p', { class: 'muted' }, 'Ask an administrator for an API token.'),
       input,
-      h('button', { class: 'primary' }, 'Inloggen'),
+      h('button', { class: 'primary' }, 'Sign in'),
     ),
   );
 }
@@ -237,7 +233,7 @@ function renderWho() {
       'select',
       {
         class: 'user-switch',
-        title: uiText('Switch user (development mode)', 'Wissel van gebruiker (ontwikkelmodus)'),
+        title: 'Switch user (development mode)',
         onchange: async (ev) => {
           state.user = ev.target.value;
           localStorage.setItem('servry.user', state.user);
@@ -245,15 +241,15 @@ function renderWho() {
           route();
         },
       },
-      h('optgroup', { label: uiText('Staff', 'Medewerkers') }, staff.map(opt)),
-      h('optgroup', { label: uiText('Customers', 'Klanten') }, customers.map(opt)),
+      h('optgroup', { label: 'Staff' }, staff.map(opt)),
+      h('optgroup', { label: 'Customers' }, customers.map(opt)),
     );
-    who.replaceChildren(h('span', { class: 'dev-flag', title: uiText('Development mode', 'Ontwikkelmodus') }, 'dev'), select, ...roleChips);
+    who.replaceChildren(h('span', { class: 'dev-flag', title: 'Development mode' }, 'dev'), select, ...roleChips);
   } else {
     who.replaceChildren(
       h('span', {}, state.me.subject.name),
       ...roleChips,
-      h('button', { class: 'link', onclick: () => (localStorage.removeItem('servry.token'), location.reload()) }, 'Uitloggen'),
+      h('button', { class: 'link', onclick: () => (localStorage.removeItem('servry.token'), location.reload()) }, 'Sign out'),
     );
   }
 }
@@ -265,8 +261,8 @@ function renderNav(parts) {
   const current = parts[0] === 'cases' ? 'case' : parts[0] === 't' ? parts[1] : parts[0];
   const link = (href, text, key) => h('a', { href, class: current === key ? 'active' : '' }, text);
   document.getElementById('nav').replaceChildren(
-    ...tables.map((t) => link(t === 'case' ? '#/cases' : `#/t/${t}`, t === 'case' ? uiText('Cases', 'Zaken') : tableMeta(t).label, t)),
-    link('#/policies', 'Rechten', 'policies'),
+    ...tables.map((t) => link(t === 'case' ? '#/cases' : `#/t/${t}`, t === 'case' ? 'Cases' : tableMeta(t).label, t)),
+    link('#/policies', 'Permissions', 'policies'),
   );
 }
 
@@ -279,10 +275,9 @@ function parseHash() {
 async function route() {
   const app = document.getElementById('app');
   const { parts, query } = parseHash();
-  document.documentElement.lang = (parts[0] === 'cases' || (parts[0] === 't' && parts[1] === 'case')) ? 'en' : 'nl';
   renderWho();
   renderNav(parts);
-  app.replaceChildren(h('div', { class: 'loading' }, uiText('Loading…', 'Laden…')));
+  app.replaceChildren(h('div', { class: 'loading' }, 'Loading…'));
   try {
     let view;
     if (parts[0] === 'cases' && parts[1] === 'new') view = await formView('case', null);
@@ -294,7 +289,7 @@ async function route() {
     } else if (parts[0] === 't' && parts[2]) view = await formView(parts[1], parts[2] === 'new' ? null : parts[2]);
     else if (parts[0] === 't' && parts[1]) view = await genericList(parts[1], query);
     else if (parts[0] === 'policies') view = await policiesView();
-    else view = h('div', { class: 'empty' }, 'Pagina niet gevonden.');
+    else view = h('div', { class: 'empty' }, 'Page not found.');
     app.replaceChildren(view);
   } catch (e) {
     app.replaceChildren(errorBox(e));
@@ -310,11 +305,11 @@ function setQuery(key, value) {
 }
 
 function searchBox(value) {
-  const input = h('input', { type: 'search', placeholder: uiText('Search…', 'Zoeken…'), value });
+  const input = h('input', { type: 'search', placeholder: 'Search…', value });
   return h('form', { class: 'search', onsubmit: (ev) => (ev.preventDefault(), setQuery('q', input.value.trim())) }, input);
 }
 
-// ---------- zaken ----------
+// ---------- cases ----------
 
 async function caseList(query) {
   const t = tableMeta('case');
@@ -391,16 +386,16 @@ async function caseDetail(id) {
   const sideFields = ['status', 'priority', 'category', 'channel', 'account', 'contact', 'contract', 'assignment_group', 'assigned_to', 'confidential', 'sla_policy'].filter(
     (f) => f in row,
   );
-  // Klanten kunnen de status alleen wijzigen om een opgeloste zaak te sluiten of te heropenen (de API dwingt dit af).
+  // Customers can only change the status to close or reopen a resolved case (the API enforces this).
   const sideWritable = !hasRole('staff') && row.status !== 'resolved' ? row._access.write.filter((f) => f !== 'status') : row._access.write;
   const form = await recordForm('case', row, sideFields, sideWritable, async (changes) => {
     await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
-    toast(uiText('Saved', 'Opgeslagen'));
+    toast('Saved');
     route();
   });
   const mainForm = await recordForm('case', row, ['subject', 'description', 'resolution_notes'].filter((f) => f in row), row._access.write, async (changes) => {
     await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
-    toast(uiText('Saved', 'Opgeslagen'));
+    toast('Saved');
     route();
   });
 
@@ -545,20 +540,20 @@ function timelineView(table, row, entries) {
   );
 }
 
-// ---------- uitleg van rechten ----------
+// ---------- access explanation ----------
 
 function explainPanel(table, id) {
-  const body = h('div', {}, h('p', { class: 'muted small' }, uiText('See which rules determine your access to this record.', 'Bekijk welke regels bepalen wat je met dit record mag.')));
+  const body = h('div', {}, h('p', { class: 'muted small' }, 'See which rules determine your access to this record.'));
   const userSel = hasRole('admin')
     ? h(
         'select',
         { class: 'small' },
-        h('option', { value: '' }, uiText('for myself', 'voor mijzelf')),
-        state.users.filter((u) => u.id !== state.me.subject.id).map((u) => h('option', { value: u.id }, `${uiText('for', 'voor')} ${u.name}`)),
+        h('option', { value: '' }, 'for myself'),
+        state.users.filter((u) => u.id !== state.me.subject.id).map((u) => h('option', { value: u.id }, `for ${u.name}`)),
       )
     : null;
   const load = async () => {
-    body.replaceChildren(h('div', { class: 'loading' }, uiText('Loading…', 'Laden…')));
+    body.replaceChildren(h('div', { class: 'loading' }, 'Loading…'));
     try {
       const qs = (action) => new URLSearchParams({ table, id, action, ...(userSel?.value ? { user: userSel.value } : {}) });
       const [read, update] = await Promise.all([api('GET', `/api/access/explain?${qs('read')}`), api('GET', `/api/access/explain?${qs('update')}`)]);
@@ -567,16 +562,16 @@ function explainPanel(table, id) {
       body.replaceChildren(errorBox(e));
     }
   };
-  return h('div', {}, h('div', { class: 'explain-controls' }, h('button', { onclick: load }, uiText('Why do I have access?', 'Waarom heb ik toegang?')), userSel), body);
+  return h('div', {}, h('div', { class: 'explain-controls' }, h('button', { onclick: load }, 'Why do I have access?'), userSel), body);
 }
 
 function renderExplain(table, e, isRead) {
-  const title = isRead ? uiText('Read', 'Lezen') : uiText('Update', 'Wijzigen');
+  const title = isRead ? 'Read' : 'Update';
   const who = e.subject.id === state.me.subject.id ? '' : ` (${e.subject.name})`;
   return h(
     'div',
     { class: 'explain' },
-    h('div', { class: `explain-head ${e.allowed ? 'ok' : 'no'}` }, `${title}${who}: ${e.allowed ? uiText('allowed', 'toegestaan') : uiText('denied', 'geweigerd')}`),
+    h('div', { class: `explain-head ${e.allowed ? 'ok' : 'no'}` }, `${title}${who}: ${e.allowed ? 'allowed' : 'denied'}`),
     h('p', { class: 'small muted' }, e.reason),
     h(
       'ul',
@@ -590,24 +585,24 @@ function renderExplain(table, e, isRead) {
             { class: 'policy-title' },
             h('span', { class: 'mark' }, p.applies ? (p.effect === 'deny' ? '⛔' : '✓') : '·'),
             h('code', {}, p.id),
-            p.effect === 'deny' ? h('span', { class: 'badge red' }, uiText('denies', 'weigert')) : null,
+            p.effect === 'deny' ? h('span', { class: 'badge red' }, 'denies') : null,
           ),
           h('div', { class: 'small muted' }, p.description),
           !p.roleMatch
-            ? h('div', { class: 'small' }, `${uiText('Applies only to roles', 'Geldt alleen voor rol')}: ${p.roles.join(', ')}`)
+            ? h('div', { class: 'small' }, `Applies only to roles: ${p.roles.join(', ')}`)
             : p.exempt
-              ? h('div', { class: 'small' }, `${uiText('Exempt roles', 'Niet van toepassing door rol')}: ${p.exceptRoles.join(', ')}`)
+              ? h('div', { class: 'small' }, `Exempt roles: ${p.exceptRoles.join(', ')}`)
               : h('ul', { class: 'trace' }, p.trace.map((l) => h('li', { class: `${l.result ? 't-ok' : 't-no'} d${Math.min(l.depth, 4)}` }, l.result ? '✓ ' : '✗ ', l.text))),
         ),
       ),
     ),
     e.allowed && e.fields.length
-      ? h('p', { class: 'small' }, h('strong', {}, isRead ? uiText('Visible fields: ', 'Zichtbare velden: ') : uiText('Editable fields: ', 'Wijzigbare velden: ')), e.fields.map((f) => label(table, f)).join(', '))
+      ? h('p', { class: 'small' }, h('strong', {}, isRead ? 'Visible fields: ' : 'Editable fields: '), e.fields.map((f) => label(table, f)).join(', '))
       : null,
   );
 }
 
-// ---------- generieke lijsten en formulieren ----------
+// ---------- generic lists and forms ----------
 
 function pickColumns(t) {
   const cand = t.fields.filter((f) => !f.system && f.type !== 'json' && f.type !== 'text' && t.readable.includes(f.name)).map((f) => f.name);
@@ -634,7 +629,7 @@ async function genericList(table, query) {
       'div',
       { class: 'page-head' },
       h('h1', {}, t.label, h('span', { class: 'count' }, data.total)),
-      t.canCreate ? h('a', { class: 'button primary', href: `#/t/${table}/new` }, 'Nieuw') : null,
+      t.canCreate ? h('a', { class: 'button primary', href: `#/t/${table}/new` }, 'New') : null,
     ),
     t.search.some((f) => t.queryable.includes(f)) ? h('div', { class: 'toolbar' }, h('div'), searchBox(q)) : null,
     data.rows.length
@@ -648,7 +643,7 @@ async function genericList(table, query) {
             data.rows.map((row) => h('tr', { class: 'clickable', onclick: () => (location.hash = `#/t/${table}/${row.id}`) }, cols.map((f) => h('td', {}, display(table, row, f))))),
           ),
         )
-      : h('div', { class: 'empty' }, 'Niets gevonden.'),
+      : h('div', { class: 'empty' }, 'Nothing found.'),
   );
 }
 
@@ -683,7 +678,7 @@ function toLocalInput(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Invoerveld voor één veld; geeft { el, get } terug. */
+/** Input for one field; returns { el, get }. */
 async function fieldInput(table, f, row) {
   const v = row[f.name];
   if (f.type === 'boolean') {
@@ -724,7 +719,7 @@ async function fieldInput(table, f, row) {
         try {
           return JSON.parse(el.value);
         } catch {
-          throw Object.assign(new Error(`'${f.label}' bevat geen geldige JSON`), { status: 400 });
+          throw Object.assign(new Error(`'${f.label}' is not valid JSON`), { status: 400 });
         }
       },
     };
@@ -745,7 +740,7 @@ async function fieldInput(table, f, row) {
   return { el, get: () => el.value };
 }
 
-/** Formulier: bewerkbare velden als invoer, de rest alleen-lezen. Verstuurt alleen gewijzigde velden. */
+/** Form: editable fields as inputs, the rest read-only. Sends only changed fields. */
 async function recordForm(table, row, fields, writable, onSave) {
   const inputs = new Map();
   const rows = [];
@@ -779,7 +774,7 @@ async function recordForm(table, row, fields, writable, onSave) {
             const old = row[name] ?? null;
             if (JSON.stringify(val ?? null) !== JSON.stringify(old) && !(val === '' && old === null)) changes[name] = val;
           }
-          if (!Object.keys(changes).length && row.id) return toast(uiText('No changes', 'Geen wijzigingen'));
+          if (!Object.keys(changes).length && row.id) return toast('No changes');
           await onSave(changes);
         } catch (e) {
           err.replaceChildren(errorBox(e));
@@ -788,7 +783,7 @@ async function recordForm(table, row, fields, writable, onSave) {
     },
     rows,
     err,
-    h('div', { class: 'form-actions' }, h('button', { class: 'primary' }, row.id ? uiText('Save', 'Opslaan') : uiText('Create', 'Aanmaken'))),
+    h('div', { class: 'form-actions' }, h('button', { class: 'primary' }, row.id ? 'Save' : 'Create')),
   );
 }
 
@@ -808,16 +803,16 @@ async function formView(table, id) {
   const form = await recordForm(table, row, fields, writable, async (changes) => {
     if (isNew) {
       const created = await api('POST', `/api/t/${table}`, changes);
-      toast(uiText('Created', 'Aangemaakt'));
+      toast('Created');
       location.hash = table === 'case' ? `#/cases/${created.id}` : `#/t/${table}/${created.id}`;
     } else {
       await api('PATCH', `/api/t/${table}/${encodeURIComponent(id)}`, changes);
-      toast(uiText('Saved', 'Opgeslagen'));
+      toast('Saved');
       route();
     }
   });
   const systemFields = isNew ? [] : stored.filter((f) => f in row && fieldMeta(table, f).system && row[f] !== null);
-  const title = isNew ? (table === 'case' ? 'New case' : `${t.label}: nieuw`) : (t.display && row[t.display]) || shortId(row.id);
+  const title = isNew ? (table === 'case' ? 'New case' : `${t.label}: new`) : (t.display && row[t.display]) || shortId(row.id);
   return h(
     'section',
     {},
@@ -836,11 +831,11 @@ async function formView(table, id) {
               ? h(
                   'div',
                   { class: 'card' },
-                  h('h2', {}, 'Systeem'),
+                  h('h2', {}, 'System'),
                   h('dl', { class: 'meta' }, systemFields.map((f) => [h('dt', {}, label(table, f)), h('dd', {}, display(table, row, f))])),
                 )
               : null,
-            h('div', { class: 'card' }, h('h2', {}, 'Toegang'), explainPanel(table, id)),
+            h('div', { class: 'card' }, h('h2', {}, 'Access'), explainPanel(table, id)),
           ),
     ),
   );
@@ -865,32 +860,32 @@ function extraActions(table, row) {
     );
   if (table === 'user' && hasRole('admin') && row.id !== 'system') {
     out.append(
-      run('API-token uitgeven', async () => {
+      run('Issue API token', async () => {
         const r = await api('POST', `/api/users/${row.id}/token`);
-        result.replaceChildren(h('div', { class: 'card notice' }, h('strong', {}, 'Nieuw token: '), h('code', {}, r.token), h('p', { class: 'small' }, r.note)));
+        result.replaceChildren(h('div', { class: 'card notice' }, h('strong', {}, 'New token: '), h('code', {}, r.token), h('p', { class: 'small' }, r.note)));
       }),
     );
   }
   if (table === 'crm_connector' && hasRole('admin')) {
     if (row.kind === 'json_rest') {
       out.append(
-        run('Nu synchroniseren', async () => {
+        run('Sync now', async () => {
           const r = await api('POST', `/api/connectors/${row.id}/sync`);
-          toast(`Klaar: ${r.created} nieuw, ${r.updated} bijgewerkt`);
+          toast(`Done: ${r.created} created, ${r.updated} updated`);
           route();
         }),
       );
     }
     out.append(
-      run('Nieuw push-token', async () => {
+      run('New push token', async () => {
         const r = await api('POST', `/api/connectors/${row.id}/push-token`);
         result.replaceChildren(
           h(
             'div',
             { class: 'card notice' },
-            h('strong', {}, 'Push-token: '),
+            h('strong', {}, 'Push token: '),
             h('code', {}, r.token),
-            h('p', { class: 'small' }, `${r.note} Het CRM post naar ${location.origin}/api/connectors/${row.id}/push met de header Authorization: Bearer <token>.`),
+            h('p', { class: 'small' }, `${r.note} The CRM posts to ${location.origin}/api/connectors/${row.id}/push with the header Authorization: Bearer <token>.`),
           ),
         );
       }),
@@ -898,10 +893,10 @@ function extraActions(table, row) {
   }
   if (row._access?.delete) {
     out.append(
-      run('Verwijderen', async () => {
-        if (!confirm('Dit record verwijderen? Dit kan niet ongedaan worden gemaakt.')) return;
+      run('Delete', async () => {
+        if (!confirm('Delete this record? This cannot be undone.')) return;
         await api('DELETE', `/api/t/${table}/${encodeURIComponent(row.id)}`);
-        toast('Verwijderd');
+        toast('Deleted');
         location.hash = table === 'case' ? '#/cases' : `#/t/${table}`;
       }),
     );
@@ -909,22 +904,22 @@ function extraActions(table, row) {
   return h('div', {}, out, result);
 }
 
-// ---------- beleid ----------
+// ---------- policies ----------
 
 async function policiesView() {
   const list = await api('GET', '/api/access/policies');
   const byTable = new Map();
   for (const p of list) byTable.set(p.table, [...(byTable.get(p.table) || []), p]);
-  const tableName = (t) => (t === '*' ? 'Alle tabellen' : tableMeta(t)?.label || t);
+  const tableName = (t) => (t === '*' ? 'All tables' : tableMeta(t)?.label || t);
   return h(
     'section',
     {},
-    h('div', { class: 'page-head' }, h('h1', {}, hasRole('admin') ? 'Alle rechtenregels' : 'Regels die voor jou gelden', h('span', { class: 'count' }, list.length))),
+    h('div', { class: 'page-head' }, h('h1', {}, hasRole('admin') ? 'All permission rules' : 'Rules that apply to you', h('span', { class: 'count' }, list.length))),
     h(
       'p',
       { class: 'muted intro' },
-      'Rechten zijn regels als data: standaard is alles geweigerd, elke regel geeft iets vrij, en een weigerregel wint altijd. ',
-      'Dezelfde regel filtert lijsten in de database en controleert losse records, dus wat je in een lijst ziet is precies wat je mag openen.',
+      'Permissions are rules stored as data: everything is denied by default, each rule allows something, and a deny rule always wins. ',
+      'The same rule filters lists in the database and checks single records, so what you see in a list is exactly what you may open.',
     ),
     [...byTable.entries()].map(([table, policies]) =>
       h(
@@ -939,10 +934,10 @@ async function policiesView() {
               'div',
               { class: 'policy-title' },
               h('code', {}, p.id),
-              h('span', { class: `badge ${p.effect === 'deny' ? 'red' : 'green'}` }, p.effect === 'deny' ? 'weigert' : 'staat toe'),
+              h('span', { class: `badge ${p.effect === 'deny' ? 'red' : 'green'}` }, p.effect === 'deny' ? 'denies' : 'allows'),
               p.actions.map((a) => h('span', { class: 'chip' }, a)),
-              h('span', { class: 'muted small' }, p.roles.length ? `rollen: ${p.roles.join(', ')}` : 'iedereen'),
-              p.exceptRoles.length ? h('span', { class: 'muted small' }, `behalve: ${p.exceptRoles.join(', ')}`) : null,
+              h('span', { class: 'muted small' }, p.roles.length ? `roles: ${p.roles.join(', ')}` : 'everyone'),
+              p.exceptRoles.length ? h('span', { class: 'muted small' }, `except: ${p.exceptRoles.join(', ')}`) : null,
             ),
             h('div', { class: 'small' }, p.description),
             p.when ? h('pre', { class: 'code' }, `when: ${JSON.stringify(p.when, null, 1)}`) : null,

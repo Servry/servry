@@ -1,11 +1,11 @@
-# Wordt ook gelezen door Podman en Buildah.
+# Also read by Podman and Buildah.
 node_modules
 data
 *.db
 *.db-wal
 *.db-shm
 docs
-projecten
+projects
 deploy
 .claude
 **/test

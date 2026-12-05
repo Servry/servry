@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Module Case Management (CSM): klantzaken met contracten, SLA's en een klantportaal-rechtenmodel.
+// Case Management module (CSM): customer cases with contracts, SLAs and a customer-portal access model.
 
 import type { ServryModule } from '@servry/core';
 import { tables } from './tables.ts';
@@ -18,7 +18,7 @@ export const caseManagementModule: ServryModule = {
   name: 'case-management',
   label: 'Case Management',
   version: '0.1.0',
-  description: 'Accounts, contactpersonen, contracten, zaken met SLA en een klantportaal',
+  description: 'Accounts, contacts, contracts, cases with SLAs and a customer portal',
   dependsOn: ['core'],
   tables,
   migrations,

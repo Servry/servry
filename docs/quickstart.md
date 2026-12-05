@@ -17,12 +17,12 @@ Open [the local demo](http://127.0.0.1:4310). The demo binds to loopback by defa
 
 ## Follow one case from both sides
 
-1. In the top-right menu select **Linda Smit**, a sample customer. Open **Nieuwe zaak** (New case).
-2. Enter a subject and description, choose **Bouwgroep Noord** as the account and select **2 - Hoog** (High) as the priority. Select **Aanmaken** (Create).
-3. Switch to **Fatima El Amrani**, a sample support agent. Set the status to **In behandeling** (In progress) and save.
-4. Under **Gesprek** (Conversation), post a customer reply and then a separate **Interne notitie** (Internal note).
-5. Switch back to Linda. Her view should show the reply but not the internal note. **Tijdlijn** (Timeline) records the case status change.
+1. In the top-right menu select **Linda Smit**, a sample customer. Open **New case**.
+2. Enter a subject and description, choose **Bouwgroep Noord** as the account and select **2 - High** as the priority. Select **Create**.
+3. Switch to **Fatima El Amrani**, a sample support agent. Open the case, set the status to **In progress** and select **Save**.
+4. Under **Conversation**, choose **Reply (visible to customer)**, write a reply and select **Post**. Then choose **Internal note**, write a note and select **Post**.
+5. Switch back to Linda. Her view should show the reply but not the internal note. **Timeline** records the case status change.
 
-The current preview still displays Dutch UI labels. This English guide does not change application behaviour, identifiers, or stored data.
+The sample people and organisations have Dutch names; the data is fictional.
 
 If a step is unclear or fails, open a [GitHub issue](https://github.com/Servry/servry/issues) with the step and the expected and actual results. Do not include personal data or secrets.

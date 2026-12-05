@@ -20,7 +20,7 @@ export class Scram {
     const match = /^r=([!-+\x2d-~]+),s=([A-Za-z0-9+/]+={0,2}),i=([1-9]\d*)$/.exec(challenge);
     if (!match || !match[1].startsWith(this.nonce) || match[1] === this.nonce) invalid();
     const rounds = Number(match[3]);
-    if (rounds < 4096 || rounds > 1000000) throw new Error('Ongeldig aantal SCRAM-iteraties');
+    if (rounds < 4096 || rounds > 1000000) throw new Error('Invalid number of SCRAM iterations');
     const salt = Buffer.from(match[2], 'base64');
     if (salt.toString('base64') !== match[2]) invalid();
     const key = await derive(password, salt, rounds, 32, 'sha256');
@@ -36,7 +36,7 @@ export class Scram {
   verify(final: string) {
     if (!this.expected || !/^v=[A-Za-z0-9+/]{43}=$/.test(final) ||
         !timingSafeEqual(Buffer.from(final.slice(2), 'base64'), this.expected)) {
-      throw new Error('SCRAM-handtekening van de server is ongeldig');
+      throw new Error('The server SCRAM signature is invalid');
     }
   }
 }

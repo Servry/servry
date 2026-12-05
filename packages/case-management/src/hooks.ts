@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Bedrijfslogica van zaken: nummering, entitlement (contract → SLA), deadlines, pauzeren en statusovergangen.
+// Business logic for cases: numbering, entitlement (contract → SLA), deadlines, pausing and state transitions.
 
 import type { HookContext, Platform, Row, Subject, SubjectEnricher, TableHooks } from '@servry/core';
 import {
@@ -15,7 +15,7 @@ import {
 const isCustomer = (s: Subject): boolean => !s.system && s.roles.includes('customer') && !s.roles.includes('staff');
 const isStaff = (s: Subject): boolean => !s.system && s.roles.includes('staff');
 
-/** Account plus bovenliggende accounts (maximaal 5 niveaus). */
+/** Account plus parent accounts (at most 5 levels). */
 export async function ancestors(p: Platform, accountId: string): Promise<string[]> {
   const out: string[] = [];
   let current = await p.records.load('account', accountId);
@@ -26,7 +26,7 @@ export async function ancestors(p: Platform, accountId: string): Promise<string[
   return out;
 }
 
-/** Zoekt het geldende contract: eerst op het account zelf, dan op bovenliggende accounts die onderliggende dekken. */
+/** Finds the applicable contract: first on the account itself, then on parent accounts that cover their children. */
 export async function findContract(p: Platform, accountId: string, today: string): Promise<Row | undefined> {
   const valid = (c: Row) => c.active && (!c.start_date || c.start_date <= today) && (!c.end_date || c.end_date >= today);
   const chain = await ancestors(p, accountId);
@@ -52,7 +52,7 @@ async function policyOf(p: Platform, row: Row): Promise<Row | undefined> {
   return row.sla_policy ? p.records.load('sla_policy', String(row.sla_policy)) : undefined;
 }
 
-/** Berekent deadlines vanaf het moment van aanmaken; pauzetijd schuift alleen de oplosdeadline op. */
+/** Calculates deadlines from the moment of creation; paused time only moves the resolution deadline. */
 export async function computeDues(p: Platform, row: Row): Promise<void> {
   const policy = await policyOf(p, row);
   if (!policy) {
@@ -74,14 +74,14 @@ async function validateRelations(p: Platform, row: Row): Promise<void> {
   if (row.contact && row.account) {
     const contact = await p.records.load('contact', String(row.contact));
     if (contact && !(await ancestors(p, String(row.account))).includes(String(contact.account))) {
-      throw new ValidationError('De contactpersoon hoort niet bij dit account', { fields: { contact: 'Hoort niet bij dit account' } });
+      throw new ValidationError('The contact does not belong to this account', { fields: { contact: 'Does not belong to this account' } });
     }
   }
   if (row.assigned_to && row.assignment_group) {
     const member = await p.records.find('group_member', { group: row.assignment_group, user: row.assigned_to });
     if (!member.length) {
-      throw new ValidationError('De behandelaar is geen lid van de gekozen groep', {
-        fields: { assigned_to: 'Geen lid van de groep' },
+      throw new ValidationError('The assignee is not a member of the chosen group', {
+        fields: { assigned_to: 'Not a member of the group' },
       });
     }
   }
@@ -105,12 +105,12 @@ const caseHooks: TableHooks = {
 
     if (row.status !== before.status) {
       if (isCustomer(s) && !(before.status === 'resolved' && (row.status === 'closed' || row.status === 'in_progress'))) {
-        throw new ValidationError('Je kunt een zaak alleen sluiten of heropenen nadat die is opgelost');
+        throw new ValidationError('You can only close or reopen a case after it has been resolved');
       }
       if (isStaff(s) && row.status === 'resolved' && !String(row.resolution_notes ?? '').trim()) {
-        throw new ValidationError('Vul eerst de oplossing in', { fields: { resolution_notes: 'Verplicht bij oplossen' } });
+        throw new ValidationError('Fill in the resolution notes first', { fields: { resolution_notes: 'Required when resolving' } });
       }
-      // Pauze beëindigen: de gepauzeerde werkminuten schuiven de oplosdeadline op.
+      // End the pause: the paused working minutes move the resolution deadline.
       if (before.sla_paused_at) {
         const cal = calendarFromPolicy(await policyOf(p, row));
         row.sla_paused_minutes =
@@ -139,7 +139,7 @@ const caseHooks: TableHooks = {
     await validateRelations(p, row);
   },
 
-  // Domeingebeurtenis naast de standaard 'updated': handig om in een broker op te filteren (bijv. een Knative Trigger).
+  // Domain event next to the standard 'updated': useful to filter on in a broker (e.g. a Knative Trigger).
   afterUpdate: async ({ platform: p, row, prev, subject: s }: HookContext) => {
     if (!prev || row.status === prev.status) return;
     await p.events.emit({
@@ -166,9 +166,9 @@ const noteHooks: TableHooks = {
 export const hooks: Record<string, TableHooks> = { case: caseHooks, case_note: noteHooks };
 
 /**
- * Leidt per verzoek de klantcontext af uit de contactpersonen van de gebruiker:
- * contact_ids, account_ids, admin_account_ids (inclusief onderliggende accounts) en de rol customer_admin.
- * Daarna is elke regel een simpele, indexeerbare IN-lijst in SQL.
+ * Derives the customer context per request from the user's contacts:
+ * contact_ids, account_ids, admin_account_ids (including child accounts) and the role customer_admin.
+ * After that every rule is a simple, indexable IN list in SQL.
  */
 export const enrichCustomer: SubjectEnricher = async (subject, p) => {
   if (!subject.roles.includes('customer')) return;

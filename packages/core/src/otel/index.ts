@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// OpenTelemetry en logging voor Servry: tracing (W3C Trace Context), OTLP-export en logregels.
+// OpenTelemetry and logging for Servry: tracing (W3C Trace Context), OTLP export and log lines.
 
 export * from './trace.ts';
 export * from './log.ts';

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// OpenTelemetry instellen met de standaard OTEL_*-omgevingsvariabelen uit de OTel-specificatie, zodat
-// Servry zonder extra configuratie past in een omgeving met een OpenTelemetry Collector of de
-// OpenTelemetry Operator (die deze variabelen in de pod zet).
+// Sets up OpenTelemetry with the standard OTEL_* environment variables from the OTel specification, so
+// Servry fits without extra configuration in an environment with an OpenTelemetry Collector or the
+// OpenTelemetry Operator (which sets these variables in the pod).
 //
-// Ondersteund: OTLP over HTTP (http/protobuf en http/json) voor traces, metrics en logs; W3C Trace Context;
-// de standaard-samplers. Niet ondersteund: OTLP over gRPC en het doorgeven van baggage.
+// Supported: OTLP over HTTP (http/protobuf and http/json) for traces, metrics and logs; W3C Trace Context;
+// the standard samplers. Not supported: OTLP over gRPC and baggage propagation.
 
 import type { MetricFamily, MetricsRegistry } from '../metrics.ts';
 import { log, type LogFormat, type LogLevel, type LogWriter } from './log.ts';
@@ -34,11 +34,11 @@ export interface SignalConfig {
 
 export interface TelemetryOptions {
   env?: Env;
-  /** Versie van Servry, voor service.version. */
+  /** Version of Servry, for service.version. */
   serviceVersion?: string;
-  /** Andere fetch (voor tests). */
+  /** Alternative fetch (for tests). */
   fetch?: typeof fetch;
-  /** Andere uitvoer voor logregels (voor tests). */
+  /** Alternative output for log lines (for tests). */
   write?: LogWriter;
 }
 
@@ -46,16 +46,16 @@ export interface Telemetry {
   readonly traces: SignalConfig | null;
   readonly metrics: SignalConfig | null;
   readonly logs: SignalConfig | null;
-  /** Waarschuwingen over de configuratie; staan ook in de log. */
+  /** Warnings about the configuration; they are also in the log. */
   readonly warnings: string[];
-  /** Stuurt de metrics van dit register periodiek via OTLP en voegt de eigen OTel-metrics toe aan /metrics. */
+  /** Sends the metrics of this registry periodically through OTLP and adds the OTel metrics of its own to /metrics. */
   attachMetrics(registry: MetricsRegistry): void;
-  /** Eigen metrics: hoeveel er is geëxporteerd, mislukt en weggegooid. */
+  /** Own metrics: how much was exported, failed and dropped. */
   collector(): MetricFamily[];
-  /** Leesbare regels over wat er aan staat, voor bij het starten. */
+  /** Readable lines about what is enabled, for startup. */
   describe(): string[];
   forceFlush(): Promise<void>;
-  /** Exporteert wat nog in de wachtrij staat en zet tracer en logger terug in de begintoestand. */
+  /** Exports what is still queued and resets tracer and logger to their initial state. */
   shutdown(): Promise<void>;
 }
 
@@ -63,7 +63,7 @@ const SIGNAL_ENV: Record<Signal, string> = { traces: 'TRACES', metrics: 'METRICS
 const KNOWN_EXPORTERS: Record<Signal, string[]> = {
   traces: ['otlp', 'none'],
   logs: ['otlp', 'none'],
-  // /metrics (Prometheus) bestaat altijd op de beheerpoort; 'prometheus' is daarom geldig maar verandert niets.
+  // /metrics (Prometheus) always exists on the operations port; 'prometheus' is therefore valid but changes nothing.
   metrics: ['otlp', 'prometheus', 'none'],
 };
 
@@ -73,7 +73,7 @@ function num(value: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
-/** URL zonder inloggegevens en querystring, voor in de log. */
+/** URL without credentials and query string, for the log. */
 function safe(url: string): string {
   try {
     const u = new URL(url);
@@ -82,11 +82,11 @@ function safe(url: string): string {
     u.search = '';
     return u.toString();
   } catch {
-    return '(ongeldige URL)';
+    return '(invalid URL)';
   }
 }
 
-/** Instellingen van één signaal, of null als het uit staat. */
+/** Settings of one signal, or null if it is off. */
 export function signalConfig(env: Env, signal: Signal, warnings: string[]): SignalConfig | null {
   const S = SIGNAL_ENV[signal];
   const exporterVar = env[`OTEL_${S}_EXPORTER`];
@@ -95,36 +95,36 @@ export function signalConfig(env: Env, signal: Signal, warnings: string[]): Sign
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   for (const e of exporters) {
-    if (!KNOWN_EXPORTERS[signal].includes(e)) warnings.push(`OTEL_${S}_EXPORTER='${e}' wordt niet ondersteund (wel: ${KNOWN_EXPORTERS[signal].join(', ')}).`);
+    if (!KNOWN_EXPORTERS[signal].includes(e)) warnings.push(`OTEL_${S}_EXPORTER='${e}' is not supported (supported: ${KNOWN_EXPORTERS[signal].join(', ')}).`);
   }
   if (!exporters.includes('otlp')) return null;
 
   const specific = env[`OTEL_EXPORTER_OTLP_${S}_ENDPOINT`];
   const generic = env.OTEL_EXPORTER_OTLP_ENDPOINT;
   let url: string;
-  if (specific) url = specific; // per signaal: precies zoals opgegeven
+  if (specific) url = specific; // per signal: exactly as given
   else if (generic) url = `${generic.replace(/\/+$/, '')}/v1/${signal}`;
-  else if (exporterVar) url = `http://localhost:4318/v1/${signal}`; // expliciet otlp zonder endpoint: standaard uit de spec
-  else return null; // niets ingesteld: uit, in plaats van eindeloos localhost proberen
+  else if (exporterVar) url = `http://localhost:4318/v1/${signal}`; // explicit otlp without an endpoint: the default from the spec
+  else return null; // nothing set: off, instead of trying localhost forever
 
   const protocol = (env[`OTEL_EXPORTER_OTLP_${S}_PROTOCOL`] || env.OTEL_EXPORTER_OTLP_PROTOCOL || 'http/protobuf').trim();
   if (protocol === 'grpc') {
-    warnings.push(`OTLP via gRPC wordt niet ondersteund; ${signal} staan uit. Gebruik http/protobuf of http/json (OTLP/HTTP, meestal poort 4318).`);
+    warnings.push(`OTLP over gRPC is not supported; ${signal} are off. Use http/protobuf or http/json (OTLP/HTTP, usually port 4318).`);
     return null;
   }
   if (protocol !== 'http/protobuf' && protocol !== 'http/json') {
-    warnings.push(`Onbekend OTLP-protocol '${protocol}'; ${signal} staan uit. Kies http/protobuf of http/json.`);
+    warnings.push(`Unknown OTLP protocol '${protocol}'; ${signal} are off. Choose http/protobuf or http/json.`);
     return null;
   }
   try {
     const u = new URL(url);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error();
   } catch {
-    warnings.push(`Ongeldig OTLP-endpoint voor ${signal} (${safe(url)}); ${signal} staan uit.`);
+    warnings.push(`Invalid OTLP endpoint for ${signal} (${safe(url)}); ${signal} are off.`);
     return null;
   }
   const compression = (env[`OTEL_EXPORTER_OTLP_${S}_COMPRESSION`] || env.OTEL_EXPORTER_OTLP_COMPRESSION || 'none').trim();
-  if (compression !== 'gzip' && compression !== 'none') warnings.push(`Onbekende OTLP-compressie '${compression}'; zonder compressie verder.`);
+  if (compression !== 'gzip' && compression !== 'none') warnings.push(`Unknown OTLP compression '${compression}'; continuing without compression.`);
   return {
     url,
     protocol,
@@ -140,7 +140,7 @@ function propagationFromEnv(env: Env, warnings: string[]): boolean {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   const unsupported = list.filter((p) => !['tracecontext', 'baggage', 'none'].includes(p));
-  if (unsupported.length) warnings.push(`OTEL_PROPAGATORS: ${unsupported.join(', ')} wordt niet ondersteund; alleen tracecontext (W3C).`);
+  if (unsupported.length) warnings.push(`OTEL_PROPAGATORS: ${unsupported.join(', ')} is not supported; only tracecontext (W3C).`);
   return list.includes('tracecontext');
 }
 
@@ -148,21 +148,21 @@ function loggerFromEnv(env: Env, warnings: string[]): { format: LogFormat; level
   const defaultFormat: LogFormat = env.NODE_ENV === 'production' ? 'json' : 'text';
   let format = (env.SERVRY_LOG_FORMAT || defaultFormat).trim().toLowerCase() as LogFormat;
   if (format !== 'text' && format !== 'json') {
-    warnings.push(`SERVRY_LOG_FORMAT='${format}' is onbekend; kies text of json.`);
+    warnings.push(`SERVRY_LOG_FORMAT='${format}' is unknown; choose text or json.`);
     format = defaultFormat;
   }
   let level = (env.SERVRY_LOG_LEVEL || 'info').trim().toLowerCase() as LogLevel;
   if (!['debug', 'info', 'warn', 'error'].includes(level)) {
-    warnings.push(`SERVRY_LOG_LEVEL='${level}' is onbekend; kies debug, info, warn of error.`);
+    warnings.push(`SERVRY_LOG_LEVEL='${level}' is unknown; choose debug, info, warn or error.`);
     level = 'info';
   }
   return { format, level };
 }
 
 /**
- * Zet logging en OpenTelemetry op volgens de omgeving. Roep dit één keer aan bij het starten, vóór de
- * eerste logregel. Zonder OTEL_EXPORTER_OTLP_ENDPOINT (of een variant per signaal) wordt er niets
- * geëxporteerd, maar logt Servry wel en geeft het de traceparent van aanroepers door aan CloudEvents.
+ * Sets up logging and OpenTelemetry from the environment. Call this once at startup, before the
+ * first log line. Without OTEL_EXPORTER_OTLP_ENDPOINT (or a per-signal variant) nothing is
+ * exported, but Servry still logs and passes the callers' traceparent on to CloudEvents.
  */
 export function setupTelemetry(opts: TelemetryOptions = {}): Telemetry {
   const env = opts.env ?? process.env;
@@ -180,20 +180,20 @@ export function setupTelemetry(opts: TelemetryOptions = {}): Telemetry {
   const scope: Scope = { name: '@servry/core', version: serviceVersion };
   const startNs = BigInt(Math.round((Date.now() / 1000 - process.uptime()) * 1000)) * 1_000_000n;
 
-  // Waarschuw hooguit eens per vijf minuten per signaal als de export mislukt (bijv. Collector onbereikbaar).
+  // Warn at most once per five minutes per signal when the export fails (e.g. Collector unreachable).
   const lastWarning: Partial<Record<Signal, number>> = {};
   const onFailure = (signal: Signal, cfg: SignalConfig) => (error: string) => {
     const now = Date.now();
     if (now - (lastWarning[signal] ?? 0) < 300_000) return;
     lastWarning[signal] = now;
-    log.warn(`OTLP-export van ${signal} naar ${safe(cfg.url)} mislukt: ${error}`);
+    log.warn(`OTLP export of ${signal} to ${safe(cfg.url)} failed: ${error}`);
   };
   const exporter = (signal: Signal, cfg: SignalConfig, timeoutMs = cfg.timeoutMs) =>
     new OtlpExporter(signal, { url: cfg.url, protocol: cfg.protocol, headers: cfg.headers, timeoutMs, compression: cfg.compression, fetch: opts.fetch });
 
   let sampler = samplerFromName(env.OTEL_TRACES_SAMPLER, env.OTEL_TRACES_SAMPLER_ARG);
   if (!sampler) {
-    warnings.push(`OTEL_TRACES_SAMPLER='${env.OTEL_TRACES_SAMPLER}' is onbekend; parentbased_always_on wordt gebruikt.`);
+    warnings.push(`OTEL_TRACES_SAMPLER='${env.OTEL_TRACES_SAMPLER}' is unknown; using parentbased_always_on.`);
     sampler = parentBased(alwaysOn);
   }
   const stats: Partial<Record<Signal, ExportStats>> = {};
@@ -267,16 +267,16 @@ export function setupTelemetry(opts: TelemetryOptions = {}): Telemetry {
         samples: entries.map(([signal, s]) => ({ labels: { signal }, value: pick(s) })),
       });
       return [
-        family('servry_otel_exported_total', 'Via OTLP geëxporteerde spans en logregels, en geslaagde metrics-exports', (s) => s.exported),
-        family('servry_otel_export_failures_total', 'Spans en logregels (of metrics-exports) waarvan de OTLP-export mislukte', (s) => s.failed),
-        family('servry_otel_dropped_total', 'Spans en logregels die wegvielen omdat de wachtrij vol was', (s) => s.dropped),
+        family('servry_otel_exported_total', 'Spans and log records exported over OTLP, and successful metrics exports', (s) => s.exported),
+        family('servry_otel_export_failures_total', 'Spans and log records (or metrics exports) whose OTLP export failed', (s) => s.failed),
+        family('servry_otel_dropped_total', 'Spans and log records dropped because the queue was full', (s) => s.dropped),
       ];
     },
     describe() {
-      if (disabled) return ['OpenTelemetry staat uit (OTEL_SDK_DISABLED=true).'];
+      if (disabled) return ['OpenTelemetry is off (OTEL_SDK_DISABLED=true).'];
       const on = (['traces', 'metrics', 'logs'] as const).filter((s) => telemetry[s]);
-      if (!on.length) return ['OpenTelemetry-export staat uit (zet OTEL_EXPORTER_OTLP_ENDPOINT om traces, metrics en logs te sturen).'];
-      return on.map((s) => `OpenTelemetry ${s} via OTLP (${telemetry[s]!.protocol}) naar ${safe(telemetry[s]!.url)}`);
+      if (!on.length) return ['OpenTelemetry export is off (set OTEL_EXPORTER_OTLP_ENDPOINT to send traces, metrics and logs).'];
+      return on.map((s) => `OpenTelemetry ${s} via OTLP (${telemetry[s]!.protocol}) to ${safe(telemetry[s]!.url)}`);
     },
     async forceFlush() {
       await Promise.all([tracer.forceFlush(), reader?.forceFlush(), log.forceFlush()]);

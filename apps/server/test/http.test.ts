@@ -42,7 +42,7 @@ async function start(t: { after: (fn: () => void) => void }, dev = true) {
   return { p, base, port, call };
 }
 
-/** Ruw verzoek zonder normalisatie van het pad door fetch. */
+/** Raw request without path normalisation by fetch. */
 function rawGet(port: number, path: string): Promise<{ status: number; body: string }> {
   return new Promise((ok, fail) => {
     const req = request({ host: '127.0.0.1', port, path, method: 'GET' }, (res) => {
@@ -55,22 +55,22 @@ function rawGet(port: number, path: string): Promise<{ status: number; body: str
   });
 }
 
-test('Zonder inlog geen toegang; health is open', async (t) => {
+test('No access without signing in; health is open', async (t) => {
   const { call } = await start(t);
   assert.equal((await call('/api/health')).status, 200);
   assert.equal((await call('/api/me')).status, 401);
   assert.equal((await call('/api/t/case')).status, 401);
-  assert.equal((await call('/api/me', { user: 'bestaat-niet' })).status, 401);
-  assert.equal((await call('/api/me', { user: 'system' })).status, 401, 'de systeemgebruiker kan niet inloggen');
+  assert.equal((await call('/api/me', { user: 'does-not-exist' })).status, 401);
+  assert.equal((await call('/api/me', { user: 'system' })).status, 401, 'the system user cannot sign in');
 });
 
-test('De gebruikerswisselaar werkt alleen in ontwikkelmodus', async (t) => {
+test('The user switcher only works in development mode', async (t) => {
   const { call } = await start(t, false);
   assert.equal((await call('/api/me', { user: 'u-anne' })).status, 401);
   assert.equal((await call('/api/dev/users')).status, 404);
 });
 
-test('API-tokens: uitgeven door beheerder, inloggen met Bearer', async (t) => {
+test('API tokens: issued by an administrator, sign in with Bearer', async (t) => {
   const { call } = await start(t);
   assert.equal((await call('/api/users/u-pieter/token', { method: 'POST', user: 'u-fatima' })).status, 403);
   const issued = await call('/api/users/u-pieter/token', { method: 'POST', user: 'u-anne' });
@@ -81,7 +81,7 @@ test('API-tokens: uitgeven door beheerder, inloggen met Bearer', async (t) => {
   assert.equal((await call('/api/me', { token: 'servry_onzin' })).status, 401);
 });
 
-test('Metadata laat alleen zien wat de gebruiker mag', async (t) => {
+test('Metadata only shows what the user may access', async (t) => {
   const { call } = await start(t);
   const pieter = (await call('/api/meta', { user: 'u-pieter' })).json;
   assert.ok(pieter.tables.case);
@@ -94,34 +94,34 @@ test('Metadata laat alleen zien wat de gebruiker mag', async (t) => {
   assert.ok(anne.modules.some((m: any) => m.name === 'case-management'));
 });
 
-test('Uitleg van rechten: eigen records, waarden afgeschermd, anderen alleen voor beheerders', async (t) => {
+test('Access explanation: own records, values masked, others only for administrators', async (t) => {
   const { call } = await start(t);
   const e = await call('/api/access/explain?table=case&id=case-1&action=read', { user: 'u-pieter' });
   assert.equal(e.status, 200);
   assert.equal(e.json.allowed, true);
-  assert.ok(e.json.policies.every((p: any) => p.roleMatch), 'klant ziet alleen regels die voor hem gelden');
+  assert.ok(e.json.policies.every((p: any) => p.roleMatch), 'a customer only sees rules that apply to them');
   assert.match(JSON.stringify(e.json), /confidential \(•••\)/);
   assert.equal((await call('/api/access/explain?table=case&id=case-3&action=read', { user: 'u-pieter' })).status, 404);
   assert.equal((await call('/api/access/explain?table=case&id=case-1&action=read&user=u-eva', { user: 'u-pieter' })).status, 403);
   const forEva = await call('/api/access/explain?table=case&id=case-1&action=read&user=u-eva', { user: 'u-anne' });
   assert.equal(forEva.json.allowed, false);
-  assert.match(forEva.json.reason, /standaard weigeren/);
+  assert.match(forEva.json.reason, /denied by default/);
 });
 
-test('Foutafhandeling: onbekende tabel, verkeerde methode, ongeldige JSON, validatie', async (t) => {
+test('Error handling: unknown table, wrong method, invalid JSON, validation', async (t) => {
   const { call } = await start(t);
-  assert.equal((await call('/api/t/bestaat_niet', { user: 'u-anne' })).status, 404);
+  assert.equal((await call('/api/t/does_not_exist', { user: 'u-anne' })).status, 404);
   assert.equal((await call('/api/t/case', { user: 'u-anne', method: 'PUT', body: {} })).status, 405);
-  assert.equal((await call('/api/t/case', { user: 'u-anne', method: 'POST', body: '{kapot' })).status, 400);
+  assert.equal((await call('/api/t/case', { user: 'u-anne', method: 'POST', body: '{broken' })).status, 400);
   const invalid = await call('/api/t/case', { user: 'u-fatima', method: 'POST', body: { subject: '' , account: 'a-zorg' } });
   assert.equal(invalid.status, 400);
   assert.ok(invalid.json.details.fields.subject);
-  const created = await call('/api/t/case', { user: 'u-fatima', method: 'POST', body: { subject: 'Via de API', account: 'a-zorg', contact: 'c-eva' } });
+  const created = await call('/api/t/case', { user: 'u-fatima', method: 'POST', body: { subject: 'Through the API', account: 'a-zorg', contact: 'c-eva' } });
   assert.equal(created.status, 201);
   assert.equal(created.json._refs.account, 'Zorggroep Oost');
 });
 
-test('Statische bestanden: UI met beveiligingsheaders, geen path traversal', async (t) => {
+test('Static files: UI with security headers, no path traversal', async (t) => {
   const { call, port } = await start(t);
   const index = await call('/');
   assert.equal(index.status, 200);
@@ -131,15 +131,15 @@ test('Statische bestanden: UI met beveiligingsheaders, geen path traversal', asy
   assert.match((await call('/cases/123')).text, /<title>Servry<\/title>/, 'SPA-fallback');
   for (const path of ['/..%2f..%2fpackage.json', '/%2e%2e/%2e%2e/package.json', '/../../package.json', '/..%5c..%5cpackage.json']) {
     const res = await rawGet(port, path);
-    assert.ok(!res.body.includes('"workspaces"'), `${path} mag de root package.json niet tonen`);
+    assert.ok(!res.body.includes('"workspaces"'), `${path} must not show the root package.json`);
   }
 });
 
-test('Klantzaak van melding tot opvolging: status en reactie zichtbaar, werknotitie intern', async (t) => {
+test('Customer case from report to follow-up: status and reply visible, work note internal', async (t) => {
   const { call } = await start(t);
   const subject = 'Glasvezelverbinding valt weg';
-  const reaction = 'De verbinding is hersteld. Kun je bevestigen dat alles weer werkt?';
-  const workNote = 'Interne controle afgerond. Houd de lijn vandaag in de gaten.';
+  const reaction = 'The connection has been restored. Can you confirm that everything works again?';
+  const workNote = 'Internal check done. Keep an eye on the line today.';
   const created = await call('/api/t/case', {
     user: 'u-linda',
     method: 'POST',
