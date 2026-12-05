@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Feature request
+description: Suggest a new capability or an improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [backlog](https://github.com/Servry/servry/blob/main/taken/README.md) and open issues first; the feature may already be planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who is this for, and what are they trying to do?
+      description: Describe the user, their goal and what gets in their way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: Describe the behaviour you would like. Mention any open standard it should follow, such as a TM Forum Open API, CloudEvents, OIDC or SCIM.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds or alternatives
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context

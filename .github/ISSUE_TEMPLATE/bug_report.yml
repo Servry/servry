@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Bug report
+description: Something in Servry does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Use fictional data only: no personal data, customer data or secrets.
+        Report security vulnerabilities privately through the security advisory link instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you try, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start the demo with `npm run demo`
+        2. Select the user ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Who is affected?
+      description: Which role or kind of user runs into this, and how much does it get in their way?
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "for example v1.0.0 or the commit on main"
+  - type: dropdown
+    id: environment
+    attributes:
+      label: How do you run Servry?
+      options:
+        - Local demo (npm run demo)
+        - Local development (npm run dev)
+        - Container image
+        - Helm chart
+        - Other
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - SQLite
+        - PostgreSQL
+        - MySQL
+        - Not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove tokens, passwords and personal data first.
+      render: text
