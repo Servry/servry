@@ -156,6 +156,7 @@ export class Platform {
       const modules = p.modules.map((m) => ({ name: m.name, migrations: m.migrations ?? [] }));
       // Check first, read-only: a database that is newer than the code is refused before anything is written to it.
       await checkRegistry(store, modules, p.version);
+      await store.prepareForWrites();
       await ensureRegistry(store);
       await store.migrate(p.schema, p.access.referencedFields());
       await runPendingMigrations(store, modules, p.version, {

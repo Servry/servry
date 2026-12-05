@@ -6,7 +6,7 @@ An upgrade within a major version works without manual steps: start the new vers
 
 At every start, before it accepts requests, Servry:
 
-1. **Checks the migration registry**, read-only, and refuses to start on a database that is newer than the code (see [Refusing to start](#refusing-to-start)). A refused database is left exactly as it was: nothing is created or changed.
+1. **Checks the migration registry**, read-only, and refuses to start on a database that is newer than the code (see [Refusing to start](#refusing-to-start)). A refused database is left exactly as it was: nothing is created or changed, and on SQLite not even the journal mode.
 2. **Runs the declarative sync** (`Store.migrate`): it creates missing tables, columns and indexes from the metadata of the loaded modules, including custom tables. It only adds; it never renames, changes or removes anything.
 3. **Runs the pending numbered migrations**, module by module in dependency order (`core` first) and per module in number order, and records each one.
 4. **Raises `schema_version`** to the running version. It never lowers it.

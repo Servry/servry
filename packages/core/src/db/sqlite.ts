@@ -27,11 +27,28 @@ export class SqliteDriver implements DbDriver<Dialect> {
   private waiters: Array<() => void> = [];
   private closed = false;
 
-  /** With readOnly, the file is opened read-only and its journal mode is left as it is. */
+  private readonly path: string;
+  private readonly readOnly: boolean;
+
+  /**
+   * Opening changes nothing in the file. The WAL journal mode, which is stored in the file, is set by
+   * prepareForWrites(). With readOnly, the file is opened read-only.
+   */
   constructor(path = ':memory:', opts: { readOnly?: boolean } = {}) {
-    this.db = new DatabaseSync(path, { readOnly: !!opts.readOnly });
-    if (path !== ':memory:' && !opts.readOnly) this.db.exec('PRAGMA journal_mode = WAL');
+    this.path = path;
+    this.readOnly = !!opts.readOnly;
+    this.db = new DatabaseSync(path, { readOnly: this.readOnly });
     this.db.exec('PRAGMA busy_timeout = 5000');
+  }
+
+  async prepareForWrites(): Promise<void> {
+    if (this.path === ':memory:' || this.readOnly) return;
+    const conn = await this.acquire();
+    try {
+      await conn.query('PRAGMA journal_mode = WAL');
+    } finally {
+      conn.release();
+    }
   }
 
   private stmt(sql: string): StatementSync {

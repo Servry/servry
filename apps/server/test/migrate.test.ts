@@ -114,3 +114,36 @@ test('migrate-status leaves an existing SQLite database unchanged, including its
   assert.equal((check.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode, 'delete');
   check.close();
 });
+
+test('A refused start leaves the SQLite file byte for byte unchanged, including its journal mode', { skip: testDbKind() !== 'sqlite' }, async (t) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createHash } = await import('node:crypto');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const target = await setup(t);
+  const db = new DatabaseSync(target.db);
+  db.exec(`UPDATE "_servry_meta" SET "value" = '99.0.0' WHERE "key" = 'schema_version'`);
+  db.exec('PRAGMA journal_mode = DELETE');
+  db.close();
+  const dir = dirname(target.db);
+  const files = () => readdirSync(dir).sort();
+  const hash = () => createHash('sha256').update(readFileSync(target.db)).digest('hex');
+  const before = { files: files(), hash: hash() };
+
+  await assert.rejects(createPlatform({ db: target.db, dbOptions: target.dbOptions }), /migrated by Servry 99\.0\.0/);
+  const server = run([], target.env);
+  assert.equal(server.code, 1, server.out);
+
+  assert.deepEqual(files(), before.files, 'no -wal or -shm file appeared');
+  assert.equal(hash(), before.hash, 'the database file is byte for byte the same');
+  const check = new DatabaseSync(target.db, { readOnly: true });
+  assert.equal((check.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode, 'delete');
+  check.close();
+});
+
+test('An accepted SQLite database is switched to WAL', { skip: testDbKind() !== 'sqlite' }, async (t) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const target = await setup(t);
+  const check = new DatabaseSync(target.db, { readOnly: true });
+  assert.equal((check.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode, 'wal');
+  check.close();
+});
