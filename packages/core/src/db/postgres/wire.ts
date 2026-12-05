@@ -3,7 +3,7 @@ import { connect, isIP } from 'node:net';
 import type { Socket } from 'node:net';
 import { connect as secure, checkServerIdentity } from 'node:tls';
 
-export function invalid(): never { throw new Error('Ongeldig databaseprotocol'); }
+export function invalid(): never { throw new Error('Invalid database protocol'); }
 
 export class Wire {
   socket: Socket;
@@ -26,7 +26,7 @@ export class Wire {
   async read(size: number): Promise<Buffer> {
     if (size === 0) return Buffer.alloc(0);
     for (;;) {
-      if (!this.alive()) throw new Error('Databaseverbinding verbroken');
+      if (!this.alive()) throw new Error('Database connection lost');
       const data = this.socket.read(size);
       if (data !== null) return data;
       await new Promise<void>(resolve => { this.wake = resolve; });
@@ -35,9 +35,9 @@ export class Wire {
   }
 
   async write(data: Buffer) {
-    if (!this.alive()) throw new Error('Databaseverbinding verbroken');
+    if (!this.alive()) throw new Error('Database connection lost');
     await new Promise<void>((resolve, reject) => this.socket.write(data, error =>
-      error ? reject(new Error('Verzenden naar database mislukt')) : resolve()));
+      error ? reject(new Error('Sending to the database failed')) : resolve()));
   }
 
   async tls(host: string, verify: boolean, ca?: string | Buffer) {
@@ -50,7 +50,7 @@ export class Wire {
     this.listen();
     const socket = this.socket;
     await new Promise<void>((resolve, reject) => {
-      const fail = () => { cleanup(); reject(new Error('TLS-verbinding geweigerd')); };
+      const fail = () => { cleanup(); reject(new Error('TLS connection refused')); };
       const ok = () => { cleanup(); resolve(); };
       const cleanup = () => { socket.off('secureConnect', ok).off('error', fail).off('close', fail); };
       socket.once('secureConnect', ok).once('error', fail).once('close', fail);
@@ -74,5 +74,5 @@ export function target(input: string, schemes: string[], defaultPort: number) {
     const port = url.port === '' ? defaultPort : Number(url.port);
     if (port < 1) invalid();
     return { host, port, user, database, options: url.searchParams };
-  } catch { throw new Error('Ongeldige database-URL; geef het wachtwoord apart op'); }
+  } catch { throw new Error('Invalid database URL; supply the password separately'); }
 }

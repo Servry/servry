@@ -232,7 +232,7 @@ export class OtlpExporter {
 
   constructor(signal: Signal, opts: ExporterOptions) {
     const u = new URL(opts.url);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error(`OTLP-endpoint moet http of https zijn: ${opts.url}`);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error(`The OTLP endpoint must be http or https: ${opts.url}`);
     this.signal = signal;
     this.url = u.toString();
     this.protocol = opts.protocol;
@@ -257,7 +257,7 @@ export class OtlpExporter {
     const timeoutMs = this.opts.timeoutMs ?? 10_000;
     const deadline = Date.now() + timeoutMs;
     const attempts = Math.max(1, this.opts.attempts ?? 3);
-    let error = 'onbekende fout';
+    let error = 'unknown error';
     for (let attempt = 0; attempt < attempts; attempt++) {
       let retryAfterMs: number | null = null;
       try {
@@ -357,7 +357,7 @@ export class BatchQueue<T> implements ExportStats {
         if (res.ok) this.exported += batch.length;
         else {
           this.failed += batch.length;
-          this.onFailure(res.error ?? 'onbekende fout');
+          this.onFailure(res.error ?? 'unknown error');
         }
       }
     };
@@ -466,7 +466,7 @@ export class PeriodicMetricReader implements ExportStats {
         if (res.ok) this.exported++;
         else {
           this.failed++;
-          this.onFailure(res.error ?? 'onbekende fout');
+          this.onFailure(res.error ?? 'unknown error');
         }
       })().finally(() => (this.running = null));
     }

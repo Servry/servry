@@ -96,7 +96,7 @@ test('Beheeropdracht maakt de eerste beheerder aan met een API-token', async (t)
     env: { ...process.env, ...target.env },
     encoding: 'utf8',
   });
-  const token = /API-token[^:]*: (servry_\S+)/.exec(out)?.[1];
+  const token = /API token[^:]*: (servry_\S+)/.exec(out)?.[1];
   assert.ok(token, 'het token staat in de uitvoer');
 
   const p = await createPlatform({ db: target.db, dbOptions: target.dbOptions });
@@ -107,7 +107,7 @@ test('Beheeropdracht maakt de eerste beheerder aan met een API-token', async (t)
 
   assert.throws(
     () => execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Nog een', '--email', 'beheer@voorbeeld.test'], { env: { ...process.env, ...target.env }, stdio: 'pipe' }),
-    /Er bestaat al een gebruiker/,
+    /already exists/,
   );
 });
 
@@ -146,7 +146,7 @@ test('The demo stays on in-memory SQLite, whatever database settings the shell p
     const timer = setTimeout(() => fail(new Error(`demo did not start:\n${output}`)), 20000);
     const read = (b: Buffer) => {
       output += b.toString();
-      if (output.includes('Voorbeelddata geladen') && /draait op/.test(output)) {
+      if (output.includes('Sample data loaded') && /is running at/.test(output)) {
         clearTimeout(timer);
         done();
       }

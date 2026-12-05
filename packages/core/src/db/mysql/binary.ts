@@ -20,7 +20,7 @@ export function parameters(id: number, values: SqlValue[]) {
     } else if (typeof v === 'bigint' || (typeof v === 'number' && Number.isSafeInteger(v))) {
       // A number beyond the safe integer range is a double in JavaScript already; it goes as DOUBLE below.
       const n = BigInt(v);
-      if (n < -(1n << 63n) || n >= (1n << 64n)) throw new Error('Geheel getal past niet in LONGLONG');
+      if (n < -(1n << 63n) || n >= (1n << 64n)) throw new Error('Integer does not fit in LONGLONG');
       const b = Buffer.alloc(8);
       if (n < (1n << 63n)) b.writeBigInt64LE(n);
       else { b.writeBigUInt64LE(n); types[2 * i + 1] = 128; }
@@ -31,7 +31,7 @@ export function parameters(id: number, values: SqlValue[]) {
       bytes.push(sized(Buffer.from(v))); type = varString;
     } else if (v instanceof Uint8Array) {
       bytes.push(sized(Buffer.from(v))); type = blob;
-    } else throw new Error('Onbekend parametertype');
+    } else throw new Error('Unknown parameter type');
     types[2 * i] = type;
   }
   return Buffer.concat([header, bitmap, Buffer.from([1]), types, ...bytes]);
@@ -89,7 +89,7 @@ function value(r: Reader, c: Column) {
       const data = r.field();
       return c.charset === 63 ? new Uint8Array(data) : data.toString();
     }
-    default: throw new Error('Onbekend MySQL-resultaattype');
+    default: throw new Error('Unknown MySQL result type');
   }
 }
 export function binaryRow(packet: Buffer, columns: Column[]) {

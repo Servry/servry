@@ -53,22 +53,22 @@ export function toDb(field: FieldDef, value: unknown): SqlValue {
       return JSON.stringify(value);
     case 'integer': {
       const n = Math.trunc(Number(value));
-      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' moet een geheel getal zijn`);
+      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' must be a whole number`);
       return n;
     }
     case 'number': {
       const n = Number(value);
-      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' moet een getal zijn`);
+      if (Number.isNaN(n)) throw new ValidationError(`'${field.name}' must be a number`);
       return n;
     }
     case 'datetime': {
       const d = value instanceof Date ? value : new Date(String(value));
-      if (Number.isNaN(d.getTime())) throw new ValidationError(`'${field.name}' is geen geldige datum/tijd`);
+      if (Number.isNaN(d.getTime())) throw new ValidationError(`'${field.name}' is not a valid date/time`);
       return d.toISOString();
     }
     case 'date': {
       const s = String(value);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new ValidationError(`'${field.name}' moet een datum zijn (JJJJ-MM-DD)`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new ValidationError(`'${field.name}' must be a date (YYYY-MM-DD)`);
       return s;
     }
     default:

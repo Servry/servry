@@ -33,7 +33,7 @@ export function needsSpdx(path: string): boolean {
 export function checkSpdx(path: string, text: string): Violation[] {
   const head = text.split('\n', SPDX_MAX_LINE);
   if (head.some((line) => line.includes(SPDX_TAG))) return [];
-  return [{ file: path, line: 1, message: `de kop "${SPDX_TAG}" ontbreekt in de eerste ${SPDX_MAX_LINE} regels` }];
+  return [{ file: path, line: 1, message: `the header "${SPDX_TAG}" is missing from the first ${SPDX_MAX_LINE} lines` }];
 }
 
 // ---- Regel 2: TypeScript zonder build-stap ----
@@ -47,7 +47,7 @@ export function checkTypeScriptSyntax(path: string, text: string): Violation[] {
   const strip = (nodeModule as { stripTypeScriptTypes?: (code: string, options: { mode: 'strip' }) => string })
     .stripTypeScriptTypes;
   if (typeof strip !== 'function') {
-    throw new Error('Deze Node-versie mist module.stripTypeScriptTypes; gebruik Node 24 of nieuwer.');
+    throw new Error('This Node version lacks module.stripTypeScriptTypes; use Node 24 or later.');
   }
   try {
     strip(text, { mode: 'strip' });
@@ -55,10 +55,10 @@ export function checkTypeScriptSyntax(path: string, text: string): Violation[] {
   } catch (err) {
     const code = (err as { code?: string }).code;
     if (code === 'ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX') {
-      return [{ file: path, message: `TypeScript die Node niet zonder build-stap uitvoert: ${(err as Error).message}` }];
+      return [{ file: path, message: `TypeScript that Node cannot run without a build step: ${(err as Error).message}` }];
     }
     if (code === 'ERR_INVALID_TYPESCRIPT_SYNTAX') {
-      return [{ file: path, message: `ongeldige TypeScript: ${(err as Error).message}` }];
+      return [{ file: path, message: `invalid TypeScript: ${(err as Error).message}` }];
     }
     throw err;
   }
@@ -75,7 +75,7 @@ export function checkRelativeImports(path: string, text: string): Violation[] {
     for (const match of line.matchAll(RELATIVE_IMPORT)) {
       const specifier = match[2];
       if (!ALLOWED_IMPORT_EXTENSION.test(specifier)) {
-        out.push({ file: path, line: index + 1, message: `relatieve import "${specifier}" zonder extensie, bijv. "${specifier}.ts"` });
+        out.push({ file: path, line: index + 1, message: `relative import "${specifier}" without an extension, for example "${specifier}.ts"` });
       }
     }
   });
@@ -94,12 +94,12 @@ export function checkManifest(path: string, manifest: Record<string, unknown>, w
     const deps = manifest[field];
     if (deps === undefined) continue;
     if (deps === null || typeof deps !== 'object' || Array.isArray(deps)) {
-      out.push({ file: path, message: `"${field}" heeft een onverwachte vorm` });
+      out.push({ file: path, message: `"${field}" has an unexpected shape` });
       continue;
     }
     for (const name of Object.keys(deps)) {
       if (!workspaceNames.has(name)) {
-        out.push({ file: path, message: `npm-afhankelijkheid "${name}" in "${field}"; Servry gebruikt alleen wat Node meelevert` });
+        out.push({ file: path, message: `npm dependency "${name}" in "${field}"; Servry only uses what Node provides` });
       }
     }
   }
@@ -126,7 +126,7 @@ interface LockEntry {
 export function checkLockfile(path: string, lock: Record<string, unknown>, workspacePaths: Set<string>): Violation[] {
   const packages = lock.packages;
   if (packages === null || typeof packages !== 'object' || Array.isArray(packages)) {
-    return [{ file: path, message: 'onbekend formaat: "packages" ontbreekt (verwacht lockfileVersion 3)' }];
+    return [{ file: path, message: 'unknown format: "packages" is missing (expected lockfileVersion 3)' }];
   }
   const out: Violation[] = [];
   for (const [key, value] of Object.entries(packages as Record<string, LockEntry>)) {
@@ -139,7 +139,7 @@ export function checkLockfile(path: string, lock: Record<string, unknown>, works
       workspacePaths.has(value.resolved);
     if (!isWorkspaceLink) {
       const name = key.includes('node_modules/') ? key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length) : key;
-      out.push({ file: path, message: `extern pakket "${name}" in de lockfile; Servry gebruikt alleen wat Node meelevert` });
+      out.push({ file: path, message: `external package "${name}" in the lockfile; Servry only uses what Node provides` });
     }
   }
   return out;

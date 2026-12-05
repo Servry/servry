@@ -53,8 +53,7 @@ npm test        # runs the project tests
 ```
 
 In the demo, pick a user in the top-right corner (an agent or a customer) to see how permissions work. That
-user switcher only exists in development mode and is not authentication; keep the demo local. The case
-screens are in English; some other screens still show Dutch labels until the interface translation is finished.
+user switcher only exists in development mode and is not authentication; keep the demo local.
 
 `npm run dev` keeps data in `data/servry.db` and restarts on changes. Outside development mode, users sign in
 with an API token issued by an administrator. Create the first administrator with:
@@ -107,7 +106,7 @@ for the pattern.
 ### Not built yet
 
 Email in and out, sign-in with OIDC, SCIM, knowledge base, notifications, attachments, reporting, an MCP server
-for AI agents, a fully translated user interface and other languages, and an admin UI for permission rules. Most of
+for AI agents, translations of the user interface into other languages, and an admin UI for permission rules. Most of
 these are planned for Servry 1.0 in [the backlog](taken/README.md).
 
 ## Contributing

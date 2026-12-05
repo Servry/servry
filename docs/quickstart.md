@@ -23,6 +23,6 @@ Open [the local demo](http://127.0.0.1:4310). The demo binds to loopback by defa
 4. Under **Conversation**, choose **Reply (visible to customer)**, write a reply and select **Post**. Then choose **Internal note**, write a note and select **Post**.
 5. Switch back to Linda. Her view should show the reply but not the internal note. **Timeline** records the case status change.
 
-The case screens are in English; some other screens, such as accounts and permission rules, still show Dutch labels until the interface translation is finished. The sample people and organisations have Dutch names; the data is fictional.
+The sample people and organisations have Dutch names; the data is fictional.
 
 If a step is unclear or fails, open a [GitHub issue](https://github.com/Servry/servry/issues) with the step and the expected and actual results. Do not include personal data or secrets.

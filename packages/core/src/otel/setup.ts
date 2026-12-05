@@ -82,7 +82,7 @@ function safe(url: string): string {
     u.search = '';
     return u.toString();
   } catch {
-    return '(ongeldige URL)';
+    return '(invalid URL)';
   }
 }
 
@@ -95,7 +95,7 @@ export function signalConfig(env: Env, signal: Signal, warnings: string[]): Sign
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   for (const e of exporters) {
-    if (!KNOWN_EXPORTERS[signal].includes(e)) warnings.push(`OTEL_${S}_EXPORTER='${e}' wordt niet ondersteund (wel: ${KNOWN_EXPORTERS[signal].join(', ')}).`);
+    if (!KNOWN_EXPORTERS[signal].includes(e)) warnings.push(`OTEL_${S}_EXPORTER='${e}' is not supported (supported: ${KNOWN_EXPORTERS[signal].join(', ')}).`);
   }
   if (!exporters.includes('otlp')) return null;
 
@@ -109,22 +109,22 @@ export function signalConfig(env: Env, signal: Signal, warnings: string[]): Sign
 
   const protocol = (env[`OTEL_EXPORTER_OTLP_${S}_PROTOCOL`] || env.OTEL_EXPORTER_OTLP_PROTOCOL || 'http/protobuf').trim();
   if (protocol === 'grpc') {
-    warnings.push(`OTLP via gRPC wordt niet ondersteund; ${signal} staan uit. Gebruik http/protobuf of http/json (OTLP/HTTP, meestal poort 4318).`);
+    warnings.push(`OTLP over gRPC is not supported; ${signal} are off. Use http/protobuf or http/json (OTLP/HTTP, usually port 4318).`);
     return null;
   }
   if (protocol !== 'http/protobuf' && protocol !== 'http/json') {
-    warnings.push(`Onbekend OTLP-protocol '${protocol}'; ${signal} staan uit. Kies http/protobuf of http/json.`);
+    warnings.push(`Unknown OTLP protocol '${protocol}'; ${signal} are off. Choose http/protobuf or http/json.`);
     return null;
   }
   try {
     const u = new URL(url);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error();
   } catch {
-    warnings.push(`Ongeldig OTLP-endpoint voor ${signal} (${safe(url)}); ${signal} staan uit.`);
+    warnings.push(`Invalid OTLP endpoint for ${signal} (${safe(url)}); ${signal} are off.`);
     return null;
   }
   const compression = (env[`OTEL_EXPORTER_OTLP_${S}_COMPRESSION`] || env.OTEL_EXPORTER_OTLP_COMPRESSION || 'none').trim();
-  if (compression !== 'gzip' && compression !== 'none') warnings.push(`Onbekende OTLP-compressie '${compression}'; zonder compressie verder.`);
+  if (compression !== 'gzip' && compression !== 'none') warnings.push(`Unknown OTLP compression '${compression}'; continuing without compression.`);
   return {
     url,
     protocol,
@@ -140,7 +140,7 @@ function propagationFromEnv(env: Env, warnings: string[]): boolean {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   const unsupported = list.filter((p) => !['tracecontext', 'baggage', 'none'].includes(p));
-  if (unsupported.length) warnings.push(`OTEL_PROPAGATORS: ${unsupported.join(', ')} wordt niet ondersteund; alleen tracecontext (W3C).`);
+  if (unsupported.length) warnings.push(`OTEL_PROPAGATORS: ${unsupported.join(', ')} is not supported; only tracecontext (W3C).`);
   return list.includes('tracecontext');
 }
 
@@ -148,12 +148,12 @@ function loggerFromEnv(env: Env, warnings: string[]): { format: LogFormat; level
   const defaultFormat: LogFormat = env.NODE_ENV === 'production' ? 'json' : 'text';
   let format = (env.SERVRY_LOG_FORMAT || defaultFormat).trim().toLowerCase() as LogFormat;
   if (format !== 'text' && format !== 'json') {
-    warnings.push(`SERVRY_LOG_FORMAT='${format}' is onbekend; kies text of json.`);
+    warnings.push(`SERVRY_LOG_FORMAT='${format}' is unknown; choose text or json.`);
     format = defaultFormat;
   }
   let level = (env.SERVRY_LOG_LEVEL || 'info').trim().toLowerCase() as LogLevel;
   if (!['debug', 'info', 'warn', 'error'].includes(level)) {
-    warnings.push(`SERVRY_LOG_LEVEL='${level}' is onbekend; kies debug, info, warn of error.`);
+    warnings.push(`SERVRY_LOG_LEVEL='${level}' is unknown; choose debug, info, warn or error.`);
     level = 'info';
   }
   return { format, level };
@@ -186,14 +186,14 @@ export function setupTelemetry(opts: TelemetryOptions = {}): Telemetry {
     const now = Date.now();
     if (now - (lastWarning[signal] ?? 0) < 300_000) return;
     lastWarning[signal] = now;
-    log.warn(`OTLP-export van ${signal} naar ${safe(cfg.url)} mislukt: ${error}`);
+    log.warn(`OTLP export of ${signal} to ${safe(cfg.url)} failed: ${error}`);
   };
   const exporter = (signal: Signal, cfg: SignalConfig, timeoutMs = cfg.timeoutMs) =>
     new OtlpExporter(signal, { url: cfg.url, protocol: cfg.protocol, headers: cfg.headers, timeoutMs, compression: cfg.compression, fetch: opts.fetch });
 
   let sampler = samplerFromName(env.OTEL_TRACES_SAMPLER, env.OTEL_TRACES_SAMPLER_ARG);
   if (!sampler) {
-    warnings.push(`OTEL_TRACES_SAMPLER='${env.OTEL_TRACES_SAMPLER}' is onbekend; parentbased_always_on wordt gebruikt.`);
+    warnings.push(`OTEL_TRACES_SAMPLER='${env.OTEL_TRACES_SAMPLER}' is unknown; using parentbased_always_on.`);
     sampler = parentBased(alwaysOn);
   }
   const stats: Partial<Record<Signal, ExportStats>> = {};
@@ -267,16 +267,16 @@ export function setupTelemetry(opts: TelemetryOptions = {}): Telemetry {
         samples: entries.map(([signal, s]) => ({ labels: { signal }, value: pick(s) })),
       });
       return [
-        family('servry_otel_exported_total', 'Via OTLP geëxporteerde spans en logregels, en geslaagde metrics-exports', (s) => s.exported),
-        family('servry_otel_export_failures_total', 'Spans en logregels (of metrics-exports) waarvan de OTLP-export mislukte', (s) => s.failed),
-        family('servry_otel_dropped_total', 'Spans en logregels die wegvielen omdat de wachtrij vol was', (s) => s.dropped),
+        family('servry_otel_exported_total', 'Spans and log records exported over OTLP, and successful metrics exports', (s) => s.exported),
+        family('servry_otel_export_failures_total', 'Spans and log records (or metrics exports) whose OTLP export failed', (s) => s.failed),
+        family('servry_otel_dropped_total', 'Spans and log records dropped because the queue was full', (s) => s.dropped),
       ];
     },
     describe() {
-      if (disabled) return ['OpenTelemetry staat uit (OTEL_SDK_DISABLED=true).'];
+      if (disabled) return ['OpenTelemetry is off (OTEL_SDK_DISABLED=true).'];
       const on = (['traces', 'metrics', 'logs'] as const).filter((s) => telemetry[s]);
-      if (!on.length) return ['OpenTelemetry-export staat uit (zet OTEL_EXPORTER_OTLP_ENDPOINT om traces, metrics en logs te sturen).'];
-      return on.map((s) => `OpenTelemetry ${s} via OTLP (${telemetry[s]!.protocol}) naar ${safe(telemetry[s]!.url)}`);
+      if (!on.length) return ['OpenTelemetry export is off (set OTEL_EXPORTER_OTLP_ENDPOINT to send traces, metrics and logs).'];
+      return on.map((s) => `OpenTelemetry ${s} via OTLP (${telemetry[s]!.protocol}) to ${safe(telemetry[s]!.url)}`);
     },
     async forceFlush() {
       await Promise.all([tracer.forceFlush(), reader?.forceFlush(), log.forceFlush()]);
