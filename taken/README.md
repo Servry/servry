@@ -33,8 +33,8 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 | Taak | Titel | Mijlpaal | Afhankelijk van | Status |
 |---|---|---|---|---|
 | [T01](T01-opslaglaag-async.md) | Opslaglaag asynchroon met dialecten | mijlpaal productieklaar | — | bezig |
-| [T02](T02-postgres-client.md) | PostgreSQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01) | open |
-| [T03](T03-mysql-client.md) | MySQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01 en T02) | open |
+| [T02](T02-postgres-client.md) | PostgreSQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01) | klaar |
+| [T03](T03-mysql-client.md) | MySQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01 en T02) | klaar |
 | [T04](T04-dialecten-en-testmatrix.md) | Dialecten PostgreSQL en MySQL, en dezelfde tests tegen elke database | mijlpaal productieklaar | T01, T02, T03 | open |
 | [T05](T05-meerdere-replicas.md) | Meerdere replica's: vergrendeling voor outbox en migraties | mijlpaal productieklaar | T04 | open |
 | [T06](T06-servry-setup.md) | `servry setup`: databasekeuze met een korte setup | mijlpaal productieklaar | T04 | open |
@@ -57,7 +57,7 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 | [T23](T23-alarm-naar-zaak.md) | Alarm naar zaak (Alertmanager en Zabbix) | mijlpaal werkplek en kanalen | T01 | open |
 | [T24](T24-mcp-server.md) | MCP-server voor AI-agents | mijlpaal werkplek en kanalen | T01 | open |
 | [T25](T25-tmf681-683-623.md) | TMF681 Communication, TMF683 Party Interaction en TMF623 SLA | mijlpaal werkplek en kanalen | T10, T18 | open |
-| [T26](T26-docs-open-source.md) | Documentatie omschrijven naar "open source voor iedereen" | Doorlopend | — (kan nu) | open |
+| [T26](T26-docs-open-source.md) | Documentatie omschrijven naar "open source voor iedereen" | Doorlopend | — (kan nu) | klaar |
 | [T27](T27-documentatie-1.0.md) | Documentatie voor Servry 1.0: installeren, beheren, upgraden | laatste stap | T05, T06, T07, T12, T16 | open |
 
 ## Een nieuwe taak toevoegen
