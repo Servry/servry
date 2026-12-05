@@ -127,7 +127,7 @@ for (const modern of [false, true]) {
       try {
         const c = await d.acquire();
         assert.deepEqual((await c.query('SELECT ?', ["a'b"])).rows, [{ val: "a'b" }]);
-        await assert.rejects(c.query('SELECT ?', ["a'b"]), { code: 1213, sqlState: '40001', retryable: true, message: 'MySQL-fout (1213)' });
+        await assert.rejects(c.query('SELECT ?', ["a'b"]), { code: 1213, sqlState: '40001', retryable: true, message: 'MySQL error (1213)' });
         assert.deepEqual(await c.query('INSERT DEFAULT'), { rows: [], affected: 1, insertId: 7 });
         c.release();
       } finally { await d.close(); }

@@ -213,7 +213,7 @@ test('Veldrechten: vereniging per record, filteren alleen op velden die overal z
   assert.equal(a.notes, 'interne notitie', 'via t.doc.team alle velden');
   assert.equal(b.notes, undefined, 'alleen via t.doc.level: beperkte velden');
   assert.deepEqual(Object.keys(b).filter((k) => !k.startsWith('_')).sort(), ['id', 'level', 'owner', 'title']);
-  await assert.rejects(async () => await p.records.list(both, 'doc', { filter: { team: 'blue' } }), /niet filteren op 'team'/);
+  await assert.rejects(async () => await p.records.list(both, 'doc', { filter: { team: 'blue' } }), /cannot filter on 'team'/);
   assert.equal((await p.records.list(both, 'doc', { filter: { level: { $gte: 3 } } })).total, 1);
 });
 
@@ -222,11 +222,11 @@ test('Aanmaken en wijzigen: create-regel, schrijfbare velden en check na wijzigi
   const r1: Subject = { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red' } };
   const doc = await p.records.create(r1, 'doc', { title: 'Nieuw', team: 'red', level: 1 });
   assert.equal(doc.title, 'Nieuw');
-  await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'blue' }), /geen recht om dit record aan te maken/);
-  await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'red', score: 3 }), /niet invullen: score/);
-  await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'red', created_by: 'u2' }), /door het systeem beheerd/);
-  await assert.rejects(async () => await p.records.update(r1, 'doc', doc.id, { level: 5 }), /niet wijzigen: level/);
-  await assert.rejects(async () => await p.records.update(r1, 'doc', doc.id, { team: 'blue' }), /buiten je bevoegdheid/);
+  await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'blue' }), /not allowed to create this record/);
+  await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'red', score: 3 }), /may not fill in these fields: score/);
+  await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'red', created_by: 'u2' }), /managed by the system/);
+  await assert.rejects(async () => await p.records.update(r1, 'doc', doc.id, { level: 5 }), /may not change these fields: level/);
+  await assert.rejects(async () => await p.records.update(r1, 'doc', doc.id, { team: 'blue' }), /outside your permissions/);
   const updated = await p.records.update(r1, 'doc', doc.id, { title: 'Aangepast', level: 1 });
   assert.equal(updated.title, 'Aangepast');
   const tl = await p.records.timeline(r1, 'doc', doc.id);
@@ -303,13 +303,13 @@ test('An integer stored earlier outside the range stays as it is when other fiel
 test('Beleid wordt bij het laden gevalideerd', async () => {
   const bad = (policy: object) => async () =>
     Platform.create({ ...(await testDb()), modules: [coreModule, { ...testModule, name: 'bad', tables: [], policies: [policy as any] }, { ...testModule, policies: [] }] });
-  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { nope: 1 } }), /Onbekend veld 'nope'/);
-  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { level: { $regex: 'a' } } }), /Onbekende operator/);
-  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { title: { $can: 'read' } } }), /alleen op referentievelden/);
+  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { nope: 1 } }), /Unknown field 'nope'/);
+  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { level: { $regex: 'a' } } }), /Unknown operator/);
+  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { title: { $can: 'read' } } }), /only works on reference fields/);
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['fly'] }), /actions/);
-  await assert.rejects(bad({ id: 'x', table: 'nope', actions: ['read'] }), /onbekende tabel/);
-  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], effect: 'deny', fields: { read: ['title'] } }), /veldregels/);
-  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], fields: { read: ['bestaat_niet'] } }), /onbekend veld/);
+  await assert.rejects(bad({ id: 'x', table: 'nope', actions: ['read'] }), /unknown table/);
+  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], effect: 'deny', fields: { read: ['title'] } }), /field rules/);
+  await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], fields: { read: ['bestaat_niet'] } }), /unknown field/);
 });
 
 test('Systeemvelden en geheime velden zijn nooit via de API te lezen of te schrijven', async () => {
@@ -318,6 +318,6 @@ test('Systeemvelden en geheime velden zijn nooit via de API te lezen of te schri
   await p.issueToken('u1');
   const u = await p.records.get(anne, 'user', 'u1');
   assert.equal(u.api_token_hash, undefined);
-  await assert.rejects(async () => await p.records.update(anne, 'user', 'u1', { api_token_hash: 'x' }), /door het systeem beheerd/);
-  await assert.rejects(async () => await p.records.list(anne, 'user', { filter: { api_token_hash: 'x' } }), /niet worden gefilterd/);
+  await assert.rejects(async () => await p.records.update(anne, 'user', 'u1', { api_token_hash: 'x' }), /managed by the system/);
+  await assert.rejects(async () => await p.records.list(anne, 'user', { filter: { api_token_hash: 'x' } }), /cannot be filtered on/);
 });

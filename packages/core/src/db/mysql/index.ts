@@ -37,7 +37,7 @@ class Connection {
   destroy() { this.packets.wire.socket.destroy(); }
 
   private statusFlags(flags: number) {
-    if (flags & 8) throw new Error('Meerdere resultaatsets worden niet ondersteund');
+    if (flags & 8) throw new Error('Multiple result sets are not supported');
     this.status = flags;
   }
   private ok(packet: Buffer): QueryResult {
@@ -103,7 +103,7 @@ class Connection {
           return this.ok(await response(this.packets));
         }
         const statement = await this.statement(sql);
-        if (statement.count !== params.length) throw new Error('Onjuist aantal parameters');
+        if (statement.count !== params.length) throw new Error('Wrong number of parameters');
         await this.packets.command(0x17, parameters(statement.id, params));
         const first = await response(this.packets);
         if (first[0] === 0) return this.ok(first);
@@ -132,7 +132,7 @@ class Connection {
 export function createMysqlDriver<Dialect>(url: string, dialect: Dialect, options: MysqlOptions = {}) {
   const { host, port, user, database, options: settings } = target(url, ['mysql:'], 3306);
   const mode = settings.get('ssl-mode') ?? 'verify-identity';
-  if (!['disabled', 'required', 'verify-identity'].includes(mode)) throw new Error('Ongeldige ssl-mode');
+  if (!['disabled', 'required', 'verify-identity'].includes(mode)) throw new Error('Invalid ssl-mode');
   const timeout = positive(options.operationTimeout ?? 30000, 'operationTimeout');
   const cacheSize = positive(options.statementCacheSize ?? 256, 'statementCacheSize');
   return new Pool(dialect, async () => {

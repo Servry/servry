@@ -25,13 +25,13 @@ export async function caseMetrics(p: Platform): Promise<MetricFamily[]> {
   return [
     {
       name: 'servry_cases_open',
-      help: 'Open zaken per prioriteit en status',
+      help: 'Open cases by priority and status',
       type: 'gauge',
       samples: byState.map((r) => ({ labels: { priority: String(r.priority ?? 'none'), status: String(r.status) }, value: Number(r.n) })),
     },
     {
       name: 'servry_cases_sla_breached',
-      help: 'Open zaken waarvan de SLA-deadline is verstreken',
+      help: 'Open cases whose SLA deadline has passed',
       type: 'gauge',
       samples: [
         { labels: { sla: 'response' }, value: Number(responseBreached?.n ?? 0) },

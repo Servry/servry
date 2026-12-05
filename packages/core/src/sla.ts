@@ -80,7 +80,7 @@ export function zonedToUtc(y: number, m: number, d: number, h: number, min: numb
 
 function parseHm(s: string): [number, number] {
   const m = /^(\d{1,2}):(\d{2})$/.exec(s);
-  if (!m) throw new Error(`Ongeldige tijd '${s}', verwacht UU:MM`);
+  if (!m) throw new Error(`Invalid time '${s}', expected HH:MM`);
   return [Number(m[1]), Number(m[2])];
 }
 
@@ -131,7 +131,7 @@ export function addBusinessMinutes(start: Date, minutes: number, cal: Calendar):
     }
     day = nextDay(day);
   }
-  throw new Error('Geen werkdagen gevonden in de SLA-kalender');
+  throw new Error('No working days found in the SLA calendar');
 }
 
 /** Aantal werkminuten tussen twee tijdstippen (0 als b vóór a ligt). */

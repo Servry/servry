@@ -94,7 +94,7 @@ test('Wijzigingen komen als CloudEvent in de outbox, in dezelfde transactie, zon
   assert.deepEqual((events[2].event.data as { from: string; to: string }).to, 'in_progress');
 
   // Een mislukte wijziging (oplossen zonder oplossing) laat geen gebeurtenis achter.
-  await assert.rejects(async () => await p.records.update(fatima, 'case', String(created.id), { status: 'resolved' }), /Vul eerst de oplossing in/);
+  await assert.rejects(async () => await p.records.update(fatima, 'case', String(created.id), { status: 'resolved' }), /Fill in the resolution notes first/);
   assert.equal((await outbox(p)).length, 3);
 
   // Geheime velden (token-hashes) gaan nooit mee.
@@ -180,7 +180,7 @@ test('HTTP-afnemer: CloudEvents in structured mode, met token, en stopt bij de e
   assert.equal(seen[0].type, 'application/cloudevents+json; charset=utf-8');
   assert.equal(seen[0].auth, 'Bearer geheim');
   assert.deepEqual(seen[0].body, event(1));
-  assert.throws(() => httpSink('ftp://elders'), /http- of https-URL/);
+  assert.throws(() => httpSink('ftp://elders'), /http or https URL/);
 });
 
 test('Strimzi Kafka Bridge-afnemer: sleutel per record, CloudEvents-header, foutcodes per bericht', async (t) => {
@@ -198,14 +198,14 @@ test('Strimzi Kafka Bridge-afnemer: sleutel per record, CloudEvents-header, fout
     { specversion: '1.0', id: 'b', source: 's', type: 'io.servry.case.updated', subject: 'case/1' },
   ];
   const sink = kafkaBridgeSink(`${url}/`, 'servry.events');
-  assert.deepEqual(await sink.send(events), { delivered: 1, error: 'Kafka-fout 40401: Topic bestaat niet' });
+  assert.deepEqual(await sink.send(events), { delivered: 1, error: 'Kafka error 40401: Topic bestaat niet' });
   assert.equal(request!.path, '/topics/servry.events');
   assert.equal(request!.type, 'application/vnd.kafka.json.v2+json');
   const record = request!.body.records[0];
   assert.equal(record.key, 'case/1', 'zelfde record → zelfde partitie → op volgorde');
   assert.deepEqual(record.value, events[0]);
   assert.equal(Buffer.from(record.headers[0].value, 'base64').toString(), 'application/cloudevents+json; charset=UTF-8');
-  assert.throws(() => kafkaBridgeSink(url, 'ongeldig topic!'), /Ongeldige Kafka-topicnaam/);
+  assert.throws(() => kafkaBridgeSink(url, 'ongeldig topic!'), /Invalid Kafka topic name/);
 });
 
 test('Afnemer uit omgevingsvariabelen', () => {
@@ -213,7 +213,7 @@ test('Afnemer uit omgevingsvariabelen', () => {
   assert.equal(sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://broker-ingress.knative-eventing.svc.cluster.local/ns/default' })!.kind, 'http');
   const kafka = sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://bridge:8080', SERVRY_EVENTS_KIND: 'kafka-bridge' })!;
   assert.equal(kafka.target, 'http://bridge:8080/topics/servry.events');
-  assert.throws(() => sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://x', SERVRY_EVENTS_KIND: 'nats' }), /kies http of kafka-bridge/);
+  assert.throws(() => sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://x', SERVRY_EVENTS_KIND: 'nats' }), /choose http or kafka-bridge/);
 });
 
 test('Ontvangen: structured en binary mode van CloudEvents, gewone JSON blijft gewone JSON', () => {
@@ -233,7 +233,7 @@ test('Ontvangen: structured en binary mode van CloudEvents, gewone JSON blijft g
   assert.deepEqual(binary.data, { accounts: [] });
 
   assert.deepEqual(readCloudEvent(req({ 'content-type': 'application/json' }), { accounts: [] }), { event: null, data: { accounts: [] } });
-  assert.throws(() => readCloudEvent(req({ 'content-type': 'application/cloudevents+json' }), { data: {} }), /Ongeldig CloudEvent/);
-  assert.throws(() => readCloudEvent(req({ 'ce-specversion': '0.3', 'ce-id': '3', 'ce-type': 'x' }), {}), /Ongeldig CloudEvent/);
-  assert.throws(() => readCloudEvent(req({ 'content-type': 'application/cloudevents-batch+json' }), []), /batch-modus/);
+  assert.throws(() => readCloudEvent(req({ 'content-type': 'application/cloudevents+json' }), { data: {} }), /Invalid CloudEvent/);
+  assert.throws(() => readCloudEvent(req({ 'ce-specversion': '0.3', 'ce-id': '3', 'ce-type': 'x' }), {}), /Invalid CloudEvent/);
+  assert.throws(() => readCloudEvent(req({ 'content-type': 'application/cloudevents-batch+json' }), []), /batched mode/);
 });

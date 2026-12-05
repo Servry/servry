@@ -234,7 +234,7 @@ const OP_TEXT: Record<string, string> = {
   eq: '=',
   ne: '≠',
   in: 'in',
-  nin: 'niet in',
+  nin: 'not in',
   gt: '>',
   gte: '≥',
   lt: '<',
@@ -268,7 +268,7 @@ export async function trace(
   const val = (field: string): string => (hidden?.has(field) ? '•••' : fmt(row[field]));
   switch (c.kind) {
     case 'true':
-      out.push({ depth, text: 'geen voorwaarde', result: true });
+      out.push({ depth, text: 'no condition', result: true });
       return true;
     case 'false':
       out.push({ depth, text: 'nooit', result: false });
@@ -276,7 +276,7 @@ export async function trace(
     case 'and':
     case 'or': {
       const idx = out.length;
-      out.push({ depth, text: c.kind === 'and' ? 'alle van:' : 'een van:', result: false });
+      out.push({ depth, text: c.kind === 'and' ? 'all of:' : 'any of:', result: false });
       const results: boolean[] = [];
       for (const i of c.items) results.push(await trace(i, row, table, env, depth + 1, out, hidden));
       const result = c.kind === 'and' ? results.every(Boolean) : results.some(Boolean);
@@ -292,7 +292,7 @@ export async function trace(
     }
     case 'can': {
       const result = await evaluate(c, row, table, env);
-      out.push({ depth, text: `${c.field} (${val(c.field)}): je mag het gekoppelde record '${c.action}'`, result });
+      out.push({ depth, text: `${c.field} (${val(c.field)}): you may '${c.action}' the linked record`, result });
       return result;
     }
     case 'cmp': {
@@ -301,7 +301,7 @@ export async function trace(
       const right = isUserRef(c.value) ? `$user.${c.value.$user} (${fmt(resolved)})` : fmt(resolved);
       const text =
         c.op === 'null'
-          ? `${c.field} (${val(c.field)}) is ${c.value ? 'leeg' : 'gevuld'}`
+          ? `${c.field} (${val(c.field)}) is ${c.value ? 'empty' : 'filled'}`
           : `${c.field} (${val(c.field)}) ${OP_TEXT[c.op]} ${right}`;
       out.push({ depth, text, result });
       return result;

@@ -146,7 +146,7 @@ export class CrmSync {
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext) {
-        this.result.errors.push('account zonder external_id overgeslagen');
+        this.result.errors.push('skipped an account without external_id');
         continue;
       }
       await this.safely(`account ${ext}`, async () => {
@@ -170,7 +170,7 @@ export class CrmSync {
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext || !accountIds.has(ext) || a.sla_tier === undefined) continue;
-      await this.safely(`SLA-niveau ${ext}`, async () => {
+      await this.safely(`SLA tier ${ext}`, async () => {
         const policy = await this.resolvePolicy(a.sla_tier);
         const contractExt = `tier:${ext}`;
         if (policy) {
@@ -187,7 +187,7 @@ export class CrmSync {
             await this.p.records.update(SYSTEM_SUBJECT, 'contract', String(existing.id), { active: false });
             this.result.deactivated++;
           }
-          if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: onbekend SLA-niveau '${a.sla_tier}'`);
+          if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: unknown SLA tier '${a.sla_tier}'`);
         }
       });
     }
@@ -196,12 +196,12 @@ export class CrmSync {
     for (const c of batch.contacts ?? []) {
       const ext = str(c.external_id);
       if (!ext) {
-        this.result.errors.push('contactpersoon zonder external_id overgeslagen');
+        this.result.errors.push('skipped a contact without external_id');
         continue;
       }
       await this.safely(`contactpersoon ${ext}`, async () => {
         const account = await accountRow(c.account_external_id);
-        if (!account) throw new Error(`onbekend account '${c.account_external_id}'`);
+        if (!account) throw new Error(`unknown account '${c.account_external_id}'`);
         await this.upsert('contact', ext, { ...this.pick(c, CONTACT_FIELDS), account });
       });
     }
@@ -210,14 +210,14 @@ export class CrmSync {
     for (const k of batch.contracts ?? []) {
       const ext = str(k.external_id);
       if (!ext) {
-        this.result.errors.push('contract zonder external_id overgeslagen');
+        this.result.errors.push('skipped a contract without external_id');
         continue;
       }
       await this.safely(`contract ${ext}`, async () => {
         const account = await accountRow(k.account_external_id);
-        if (!account) throw new Error(`onbekend account '${k.account_external_id}'`);
+        if (!account) throw new Error(`unknown account '${k.account_external_id}'`);
         const policy = await this.resolvePolicy(k.sla_tier);
-        if (!policy) throw new Error(`onbekend SLA-niveau '${k.sla_tier}'`);
+        if (!policy) throw new Error(`unknown SLA tier '${k.sla_tier}'`);
         await this.upsert('contract', ext, { ...this.pick(k, CONTRACT_FIELDS), account, sla_policy: policy });
       });
     }

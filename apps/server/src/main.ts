@@ -69,13 +69,13 @@ const platform = await createPlatform({
 telemetry.attachMetrics(platform.metrics);
 if ((await platform.isEmpty()) && (dev || process.env.SERVRY_SEED === '1')) {
   await platform.seed();
-  log.info('Voorbeelddata geladen.');
+  log.info('Sample data loaded.');
 }
 
 const port = Number(process.env.PORT ?? 4310);
 const host = process.env.HOST ?? '127.0.0.1';
 if (dev && !['127.0.0.1', 'localhost', '::1'].includes(host)) {
-  log.warn('Let op: ontwikkelmodus staat aan op een niet-lokaal adres. Iedereen kan zich dan als elke gebruiker voordoen.');
+  log.warn('Warning: development mode is on at a non-local address. Anyone can then act as any user.');
 }
 const show = (h: string, p: number) => `http://${h.includes(':') ? `[${h}]` : h}:${p}`;
 
@@ -93,9 +93,9 @@ dispatcher?.start();
 
 let ready = true;
 const server = createServer(platform, { dev, webRoot: resolve(here, '../../web') }).listen(port, host, () => {
-  log.info(`Servry ${version} draait op ${show(host, port)}${dev ? ' (ontwikkelmodus)' : ''}`);
+  log.info(`Servry ${version} is running at ${show(host, port)}${dev ? ' (development mode)' : ''}`);
   log.info(`Modules: ${platform.modules.map((m) => `${m.label} ${m.version}`).join(', ')}`);
-  if (sink) log.info(`Gebeurtenissen (CloudEvents) via ${sink.kind} naar ${safeUrl(sink.target)}`);
+  if (sink) log.info(`Events (CloudEvents) via ${sink.kind} to ${safeUrl(sink.target)}`);
   for (const line of telemetry.describe()) log.info(line);
 });
 
@@ -104,11 +104,11 @@ const ops = opsPort === 'off' ? null : createOpsServer(platform, { ready: () => 
 if (ops) {
   // In productie stoppen (Kubernetes start de pod opnieuw); lokaal gewoon doordraaien zonder beheerpoort.
   ops.on('error', (err: Error & { code?: string }) => {
-    log.error(`Beheerpoort ${opsPort} is niet beschikbaar (${err.code ?? err.message}).${dev ? ' Servry draait door zonder beheerpoort.' : ''}`);
+    log.error(`Management port ${opsPort} is not available (${err.code ?? err.message}).${dev ? ' Servry keeps running without a management port.' : ''}`);
     if (!dev) process.exit(1);
   });
   const opsHost = process.env.SERVRY_OPS_HOST ?? host;
-  ops.listen(Number(opsPort), opsHost, () => log.info(`Beheerpoort (/healthz, /readyz, /metrics) op ${show(opsHost, Number(opsPort))}`));
+  ops.listen(Number(opsPort), opsHost, () => log.info(`Management port (/healthz, /readyz, /metrics) at ${show(opsHost, Number(opsPort))}`));
 }
 
 // Netjes afsluiten (Kubernetes stuurt SIGTERM): eerst niet meer 'ready', dan lopende verzoeken afmaken,
@@ -119,7 +119,7 @@ async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   ready = false;
-  log.info(`${signal} ontvangen, Servry sluit af...`);
+  log.info(`${signal} received, Servry is shutting down...`);
   setTimeout(() => process.exit(1), 25_000).unref();
   await new Promise<void>((done) => server.close(() => done()));
   if (dispatcher) {
@@ -127,7 +127,7 @@ async function shutdown(signal: string): Promise<void> {
     await Promise.race([dispatcher.flush(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);
   }
   // Telemetrie vóór de database: de laatste metrics-export leest nog uit de database (bijv. open zaken).
-  log.info('Servry is gestopt.');
+  log.info('Servry has stopped.');
   await Promise.race([telemetry.shutdown(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);
   ops?.close();
   await platform.close();

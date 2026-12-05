@@ -58,7 +58,7 @@ test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contrac
   assert.equal((await p.records.load('contract', contract.id))!.active, false);
 
   const unknown = await new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: 'platinum' }] });
-  assert.match(unknown.errors.join(), /onbekend SLA-niveau 'platinum'/);
+  assert.match(unknown.errors.join(), /unknown SLA tier 'platinum'/);
 });
 
 test('JSON/REST-connector volgt paginering, stuurt het token mee en weigert andere domeinen', async (t) => {
@@ -92,7 +92,7 @@ test('JSON/REST-connector volgt paginering, stuurt het token mee en weigert ande
 
   await assert.rejects(
     fetchBatch({ base_url: `${base}/v1`, mapping: { accounts: { path: 'evil', items: 'results', next: 'paging.next', fields: {} } } }),
-    /ander domein/,
+    /another domain/,
   );
   await assert.rejects(fetchBatch({ base_url: `${base}/v1`, secret_env: 'HOME', mapping }), /SERVRY_CRM_/);
   await assert.rejects(fetchBatch({ base_url: 'file:///etc/passwd', mapping }), /http/);

@@ -20,7 +20,7 @@ export class ValidationError extends ServryError {
 }
 
 export class UnauthorizedError extends ServryError {
-  constructor(message = 'Niet ingelogd') {
+  constructor(message = 'Not signed in') {
     super(401, message);
     this.name = 'UnauthorizedError';
   }
@@ -35,7 +35,7 @@ export class ForbiddenError extends ServryError {
 
 /** Ook gebruikt als een record bestaat maar niet leesbaar is, zodat het bestaan niet uitlekt. */
 export class NotFoundError extends ServryError {
-  constructor(message = 'Niet gevonden') {
+  constructor(message = 'Not found') {
     super(404, message);
     this.name = 'NotFoundError';
   }
