@@ -1,7 +1,7 @@
 # T28 — Release pipeline: versioning, changelog and signed artifacts
 
-status: open
-door: —
+status: bezig
+door: Claude (Opus 5.5)
 oplevering: Servry 1.0 · before milestone TM Forum edge (alpha 1)
 afhankelijk van: — (can start now)
 
