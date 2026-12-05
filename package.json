@@ -19,6 +19,7 @@
     "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"scripts/*.test.ts\"",
     "test:postgres": "scripts/test-db/postgres.sh",
     "test:mysql": "scripts/test-db/mysql.sh",
-    "regels": "node --disable-warning=ExperimentalWarning scripts/check-rules.ts"
+    "regels": "node --disable-warning=ExperimentalWarning scripts/check-rules.ts",
+    "release:prepare": "node scripts/release-prepare.ts"
   }
 }

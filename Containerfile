@@ -5,11 +5,13 @@
 #   docker build -f Containerfile -t servry .        of        podman build -t servry .
 #   docker run -p 4310:4310 -p 9464:9464 -v servry-data:/data servry
 
-FROM node:24-alpine
+# Pinned to a version and digest so a release can be rebuilt and verified; Dependabot proposes updates.
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
 
 LABEL org.opencontainers.image.title="Servry" \
       org.opencontainers.image.description="Servry — service you own. Open-source service management." \
-      org.opencontainers.image.licenses="AGPL-3.0-or-later"
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.source="https://github.com/Servry/servry"
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
