@@ -6,7 +6,7 @@ release: Servry 1.0 · milestone production-ready
 depends on: T04
 
 ## Goal
-The connector variant from [docs/09](../docs/09-target-architecture-and-releases.md#setup-met-connector): choose an existing database and configure Servry with a few questions.
+The connector variant from [docs/09](../docs/09-target-architecture-and-releases.md#setup-with-a-connector): choose an existing database and configure Servry with a few questions.
 
 ## Scope
 - CLI command `servry setup` (`apps/server/src/setup.ts`, with `node:readline`). Questions:

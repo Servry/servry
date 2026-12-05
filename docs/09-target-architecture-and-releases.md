@@ -1,197 +1,197 @@
-# 09 – Doelarchitectuur en opleveringen
+# 09 – Target architecture and releases
 
-*Vastgesteld op 3 december 2026. Dit document beschrijft waar Servry naartoe groeit en in welke versies. [03 – Architectuur](03-architecture.md) beschrijft de principes en keuzes.*
+*Adopted on 3 December 2026. This document describes where Servry is growing and in which versions. [03 – Architecture](03-architecture.md) describes the principles and choices.*
 
-Servry is een **open source product dat iedereen vrij kan gebruiken**: downloaden, installeren, aanpassen en in productie draaien, zonder betaalde editie en zonder functies achter slot (AGPLv3). Elke oplevering is daarom een complete, zelfstandig bruikbare versie, met documentatie om hem zelf te installeren en te beheren.
+Servry is an **open-source product that anyone can use freely**: download, install, change and run in production, without a paid edition and without features behind a lock (AGPLv3). Every release is therefore a complete version that can be used on its own, with documentation to install and run it yourself.
 
-## Uitgangspunt: TM Forum aan de rand, eigen kern
+## Starting point: TM Forum at the edge, own core
 
-Servry werkt **herkenbaar voor telecomorganisaties** zonder de kern om te bouwen naar TM Forum-modellen. Zie [beslissing 9](06-risks-and-decisions.md#9-tm-forum--besloten-aan-de-rand).
+Servry works in a way **telecom organisations recognise**, without rebuilding the core around TM Forum models. See [decision 9](06-risks-and-decisions.md#9-tm-forum--decided-at-the-edge).
 
-| Wel | Niet |
+| Yes | No |
 |---|---|
-| **TM Forum Open API's** (Apache 2.0) als API-rand: elke TMF-resource is een vertaling van een Servry-tabel | SID als intern datamodel: te groot en te generiek voor een kern die snel en begrijpelijk moet blijven |
-| **Dezelfde rechten** voor elke TMF-aanroep: de vertaallaag gaat door het rechtenmodel, net als de eigen REST-API | Een tweede, eigen rechtenmodel voor de TMF-rand |
-| **TMF688-meldingen** naast CloudEvents: dezelfde outbox, twee formaten | Een aparte gebeurtenisstroom |
-| Servry verpakt als **ODA-component** voor de ODA Canvas (Kubernetes) | De Canvas als vereiste: de gewone Helm-chart blijft de standaard |
-| Een **kaart naar eTOM en SID** in de documentatie, zodat architecten Servry kunnen plaatsen | eTOM-processen in het product inbouwen |
-| Conformiteit en certificering **later**, als gebruikers erom vragen | Nu lid worden of certificeren |
+| **TM Forum Open APIs** (Apache 2.0) as the API edge: every TMF resource is a translation of a Servry table | SID as the internal data model: too big and too generic for a core that must stay fast and understandable |
+| **The same permissions** for every TMF call: the translation layer goes through the access-control model, just like Servry's own REST API | A second, separate access-control model for the TMF edge |
+| **TMF688 notifications** next to CloudEvents: the same outbox, two formats | A separate event stream |
+| Servry packaged as an **ODA component** for the ODA Canvas (Kubernetes) | The Canvas as a requirement: the ordinary Helm chart stays the default |
+| A **map to eTOM and SID** in the documentation, so architects can place Servry | Building eTOM processes into the product |
+| Conformance and certification **later**, when users ask for it | Joining or certifying now |
 
-## Doelarchitectuur
+## Target architecture
 
 ```mermaid
 flowchart TB
-  subgraph Kanalen
+  subgraph Channels
     direction LR
-    Werkplek[Werkplek] --- Portaal[Portaal voor aanvragers] --- Mail[E-mail en chat] --- MCP[MCP voor AI-agents] --- Mob[Mobiel]
+    Workspace[Workspace] --- Portal[Requester portal] --- Mail[Email and chat] --- MCP[MCP for AI agents] --- Mob[Mobile]
   end
 
-  subgraph Rand["API-rand"]
+  subgraph Edge["API edge"]
     direction LR
-    REST[Servry REST-API] --- TMF[TM Forum Open API's] --- IAM[OIDC / SCIM]
+    REST[Servry REST API] --- TMF[TM Forum Open APIs] --- IAM[OIDC / SCIM]
   end
 
   subgraph Apps["Modules"]
     direction LR
-    CM[Case Management] --- SA[Service assurance] --- ITSM --- Overig[Field, Assets, HR, SecOps, GRC]
+    CM[Case Management] --- SA[Service assurance] --- ITSM --- Other[Field, Assets, HR, SecOps, GRC]
   end
 
   subgraph Core["Servry Core"]
     direction LR
-    Data[Tabellen als data] --- Rechten[Rechtenmodel] --- Tijdlijn[Tijdlijn en audit] --- SLA[SLA-motor] --- Taak[Taakindex en wachtrijen] --- Flow[Flows] --- CMDB[CMDB en dienstenmodel] --- AI[AI-laag] --- Inzicht
+    Data[Tables as data] --- Access[Access-control model] --- Timeline[Timeline and audit] --- SLA[SLA engine] --- Tasks[Task index and queues] --- Flow[Flows] --- CMDB[CMDB and service model] --- AI[AI layer] --- Insight
   end
 
-  subgraph Integratie
+  subgraph Integration
     direction LR
-    CRM[CRM-koppelingen] --- CE[CloudEvents in en uit] --- Alarm[Alarminname] --- Conn[Connectorframework] --- Bridge[Bridge-agent]
+    CRM[CRM connectors] --- CE[CloudEvents in and out] --- Alarm[Alarm intake] --- Conn[Connector framework] --- Bridge[Bridge agent]
   end
 
-  subgraph Opslag
+  subgraph Storage
     direction LR
-    DB[(PostgreSQL of connector)] --- Obj[(Objectopslag)] --- Zoek[(Zoek- en vectorindex)]
+    DB[(PostgreSQL or connector)] --- Obj[(Object storage)] --- Search[(Search and vector index)]
   end
 
-  Run["Draaien (dwars): Helm, Kubernetes, ODA-component, Prometheus, OpenTelemetry, back-up"]
+  Run["Running (cross-cutting): Helm, Kubernetes, ODA component, Prometheus, OpenTelemetry, backup"]
 
-  Kanalen --> Rand --> Apps --> Core --> Opslag
-  Integratie <--> Core
+  Channels --> Edge --> Apps --> Core --> Storage
+  Integration <--> Core
   Run -.- Core
 ```
 
-Elke laag heeft één taak:
+Each layer has one job:
 
-- **Kanalen** zijn de plekken waar mensen en agents binnenkomen. Ze gebruiken alleen de API-rand.
-- **API-rand** vertaalt naar buiten: de eigen REST-API, de TM Forum Open API's en identiteit. Geen bedrijfslogica; alles gaat door Core en het rechtenmodel.
-- **Modules** zijn losse pakketten (`@servry/*`) met tabellen, regels en hooks als data. Je installeert alleen wat je gebruikt.
-- **Core** is het gedeelde platform. Een module mag Core niet forken.
-- **Integratie** haalt gegevens binnen en stuurt gebeurtenissen weg, met vaste contracten.
-- **Opslag** is eenvoudig PostgreSQL, of via een connector een andere SQL-database (zie [Database](#database-eenvoudig-of-met-connector)), plus objectopslag en een zoekindex.
-- **Draaien** is de cloud native basis: zie [08 – Cloud native koppelingen](08-cloud-native-integrations.md).
+- **Channels** are where people and agents come in. They use only the API edge.
+- **API edge** translates outward: Servry's own REST API, the TM Forum Open APIs and identity. No business logic; everything goes through Core and the access-control model.
+- **Modules** are separate packages (`@servry/*`) with tables, rules and hooks as data. You install only what you use.
+- **Core** is the shared platform. A module must not fork Core.
+- **Integration** brings data in and sends events out, with fixed contracts.
+- **Storage** is simply PostgreSQL, or through a connector another SQL database (see [Database](#database-simple-or-with-a-connector)), plus object storage and a search index.
+- **Running** is the cloud-native foundation: see [08 – Cloud-native integrations](08-cloud-native-integrations.md).
 
-## Opleveringen
+## Releases
 
-Drie grote versies in plaats van veel kleine stappen. Binnen een versie zijn er mijlpalen; na elke mijlpaal verschijnt een **pre-release** (bijv. `1.0.0-alpha.1`) die iedereen kan proberen. Feedback loopt via issues en discussies in de repository.
+Three large versions instead of many small steps. Within a version there are milestones; after each milestone a **pre-release** (e.g. `1.0.0-alpha.1`) appears that anyone can try. Feedback goes through issues and discussions in the repository.
 
-De huidige code (versie 0.1) is het **fundament**: tabellen als data, het [rechtenmodel](07-access-control-model.md), tijdlijn, SLA-motor, REST-API, werkplek, Case Management, CRM-koppelingen, CloudEvents-outbox, Prometheus, OpenTelemetry en een Helm-chart.
+The current code (version 0.1) is the **foundation**: tables as data, the [access-control model](07-access-control-model.md), timeline, SLA engine, REST API, workspace, Case Management, CRM connectors, CloudEvents outbox, Prometheus, OpenTelemetry and a Helm chart.
 
-### Servry 1.0 — servicedesk
+### Servry 1.0 — service desk
 
-Een complete servicedesk die je zelf in productie draait.
+A complete service desk that you run in production yourself.
 
-| Onderdeel | Inhoud |
+| Part | Content |
 |---|---|
-| **Installeren** | Compose op één machine of Helm in Kubernetes, ook als ODA-component. Database: [eenvoudig of met connector](#database-eenvoudig-of-met-connector) |
-| **Productie** | Inloggen via OIDC (Keycloak, Dex, Entra), SCIM, meerdere replica's, back-up en herstel, configuratie als code |
-| **Werken** | Zaken, taakindex, wachtrijen en "mijn werk", e-mail in en uit, portaal voor aanvragers, notificaties, kennisbank, bijlagen, SLA's |
-| **Koppelen** | REST-API; TM Forum Open API's; CloudEvents; CRM-koppelingen; alarmen uit Alertmanager en Zabbix maken direct een zaak aan; MCP-server voor AI-agents onder dezelfde rechten en audit |
-| **Beheren** | Prometheus, OpenTelemetry, rechtenuitleg per record |
+| **Install** | Compose on one machine or Helm in Kubernetes, also as an ODA component. Database: [simple or with a connector](#database-simple-or-with-a-connector) |
+| **Production** | Sign-in through OIDC (Keycloak, Dex, Entra), SCIM, multiple replicas, backup and restore, configuration as code |
+| **Work** | Cases, task index, queues and "my work", email in and out, requester portal, notifications, knowledge base, attachments, SLAs |
+| **Connect** | REST API; TM Forum Open APIs; CloudEvents; CRM connectors; alarms from Alertmanager and Zabbix create a case directly; MCP server for AI agents under the same permissions and audit |
+| **Operate** | Prometheus, OpenTelemetry, access explanation per record |
 | **TM Forum** | TMF621 Trouble Ticket, TMF632 Party, TMF629 Customer, TMF651 Agreement, TMF688 Event, TMF669 Party Role, TMF672 User Roles and Permissions, TMF681 Communication, TMF683 Party Interaction, TMF623 SLA |
 
-Mijlpalen: **TM Forum-rand** (alpha 1) → **productieklaar**: opslaglaag met PostgreSQL- en MySQL-connector, `servry setup`, SSO, back-up (alpha 2) → **werkplek en kanalen** (beta) → 1.0.
+Milestones: **TM Forum edge** (alpha 1) → **production-ready**: storage layer with PostgreSQL and MySQL connectors, `servry setup`, SSO, backup (alpha 2) → **workspace and channels** (beta) → 1.0.
 
-**Klaar als:**
-- iemand die Servry niet kent, het met alleen de documentatie zelf kan installeren en in productie kan draaien;
-- een TMF621-client zaken kan aanmaken, zoeken en volgen, onder dezelfde rechten als in Servry;
-- API's en configuratieformaat stabiel zijn: binnen 1.x geen brekende wijzigingen (semver), en een upgrade binnen 1.x werkt zonder handwerk.
+**Done when:**
+- someone who does not know Servry can install it and run it in production with only the documentation;
+- a TMF621 client can create, search and follow cases, under the same permissions as in Servry;
+- APIs and the configuration format are stable: no breaking changes within 1.x (semver), and an upgrade within 1.x works without manual steps.
 
-### Servry 2.0 — assurance en automatisering
+### Servry 2.0 — assurance and automation
 
-Van storing naar impact, en zelf automatiseren zonder code.
+From outage to impact, and automating yourself without code.
 
-- **Service assurance:** CMDB en dienstenmodel, correlatie van alarmen, serviceproblemen met de geraakte accounts en diensten, proactieve zaken. TMF642 Alarm, TMF656 Service Problem, TMF638 Service Inventory, TMF639 Resource Inventory.
-- **Flow en Connect:** workflowmotor (statussen, goedkeuringen, regels; BPMN later), connectorframework met vast contract, Bridge-agent voor systemen op locatie (alleen uitgaande verbindingen). Optioneel TMF701 Process Flow.
-- **AI-laag:** AI-gateway (EU-providers of lokaal), RAG op kennis en opgeloste zaken, suggesties met evaluatie, zoek- en vectorindex.
+- **Service assurance:** CMDB and service model, alarm correlation, service problems with the affected accounts and services, proactive cases. TMF642 Alarm, TMF656 Service Problem, TMF638 Service Inventory, TMF639 Resource Inventory.
+- **Flow and Connect:** workflow engine (states, approvals, rules; BPMN later), connector framework with a fixed contract, Bridge agent for on-site systems (outbound connections only). Optionally TMF701 Process Flow.
+- **AI layer:** AI gateway (EU providers or local), RAG on knowledge and resolved cases, suggestions with evaluation, search and vector index.
 
-**Klaar als:** een storing in een dienst automatisch een serviceprobleem en zaken voor de geraakte accounts oplevert, en een beheerder een goedkeuringsflow kan bouwen zonder code.
+**Done when:** an outage in a service automatically produces a service problem and cases for the affected accounts, and an administrator can build an approval flow without code.
 
 ### Servry 3.0 — ITSM
 
-Ook IT-servicemanagement op hetzelfde platform: incident, probleem, change, verzoek, catalogus en Cbw-melding. TMF641 Service Ordering, TMF633 Service Catalog.
+IT service management on the same platform too: incident, problem, change, request, catalogue and Cbw reporting. TMF641 Service Ordering, TMF633 Service Catalog.
 
-**Klaar als:** een IT-afdeling haar ITSM-tool kan vervangen door Servry.
+**Done when:** an IT department can replace its ITSM tool with Servry.
 
-### Daarna: verdere modules
+### After that: further modules
 
-Field (TMF646 Appointment, TMF697 Work Order), Assets, HR, SecOps, GRC, Portfolio en Inzicht. Elke module is een los pakket met een eigen versie en kan ook door de community worden gebouwd en onderhouden.
+Field (TMF646 Appointment, TMF697 Work Order), Assets, HR, SecOps, GRC, Portfolio and Insight. Each module is a separate package with its own version and can also be built and maintained by the community.
 
 ```mermaid
 flowchart LR
-  F[0.1 Fundament] --> V1[1.0 Servicedesk] --> V2[2.0 Assurance en automatisering] --> V3[3.0 ITSM] --> M[Verdere modules]
+  F[0.1 Foundation] --> V1[1.0 Service desk] --> V2[2.0 Assurance and automation] --> V3[3.0 ITSM] --> M[Further modules]
 ```
 
-## Database: eenvoudig of met connector
+## Database: simple or with a connector
 
-Servry biedt twee manieren om de database op te zetten. Beide zijn volledig en vrij te gebruiken.
+Servry offers two ways to set up the database. Both are complete and free to use.
 
-| | **Eenvoudig** | **Met connector** |
+| | **Simple** | **With a connector** |
 |---|---|---|
-| Voor wie | Wie Servry gewoon wil draaien | Wie al een database heeft of een andere wil gebruiken |
-| Database | PostgreSQL, die Servry zelf meelevert | Een bestaande database naar keuze uit een ondersteunde familie |
-| Opzetten | Geen databasekeuzes: Compose start een PostgreSQL-container; Helm maakt een cluster via CloudNativePG als die operator er is, anders één eenvoudige PostgreSQL-pod | Een korte setup (`servry setup`) met een paar keuzes, zie hieronder |
-| Beheer | Back-up en herstel volgens de Servry-documentatie | Back-up en beheer van de database zelf blijven bij de eigenaar van die database |
+| For whom | Anyone who just wants to run Servry | Anyone who already has a database or wants to use another one |
+| Database | PostgreSQL, shipped with Servry | An existing database of your choice from a supported family |
+| Setup | No database choices: Compose starts a PostgreSQL container; Helm creates a cluster through CloudNativePG if that operator is present, otherwise one simple PostgreSQL pod | A short setup (`servry setup`) with a few choices, see below |
+| Operations | Backup and restore according to the Servry documentation | Backup and operation of the database itself stay with the owner of that database |
 
-SQLite blijft ingebouwd om Servry **op één machine te proberen** en voor de tests, maar is geen productievariant.
+SQLite stays built in to **try Servry on one machine** and for the tests, but it is not a production variant.
 
-### Setup met connector
+### Setup with a connector
 
-`servry setup` stelt een paar vragen. Dezelfde keuzes kun je ook als opties meegeven, zodat het zonder vragen werkt (bijv. in CI):
+`servry setup` asks a few questions. You can also pass the same choices as options, so it works without questions (e.g. in CI):
 
-1. **Waar draai je Servry?** Op één machine (Compose) of in Kubernetes (Helm).
-2. **Welke database?** Een van de ondersteunde families, zie de tabel hieronder.
-3. **Verbinding:** adres, poort, databasenaam en gebruiker. Het wachtwoord komt uit een Kubernetes-Secret of een bestand, nooit uit de configuratie zelf.
-4. **TLS:** verplicht, met controle van het certificaat; alleen lokaal uit te zetten.
-5. **Controle:** de setup test de verbinding, de versie en de rechten (tabellen mogen aanmaken) en zet de tabellen klaar.
+1. **Where do you run Servry?** On one machine (Compose) or in Kubernetes (Helm).
+2. **Which database?** One of the supported families, see the table below.
+3. **Connection:** address, port, database name and user. The password comes from a Kubernetes Secret or a file, never from the configuration itself.
+4. **TLS:** required, with certificate verification; can only be turned off locally.
+5. **Check:** the setup tests the connection, the version and the permissions (may create tables) and prepares the tables.
 
-Het resultaat is een configuratiebestand: Helm-values of een `.env` voor Compose. Zo valt ook de databasekeuze onder configuratie als code.
+The result is a configuration file: Helm values or an `.env` for Compose. This way the database choice also falls under configuration as code.
 
-### Ondersteunde databasefamilies
+### Supported database families
 
-De connectors gaan per **familie** (hetzelfde protocol en SQL-dialect), niet per product. Zo dekken drie connectors bijna het hele SQL-deel van het [CNCF-landschap](https://landscape.cncf.io/).
+The connectors go per **family** (the same protocol and SQL dialect), not per product. This way three connectors cover almost the whole SQL part of the [CNCF landscape](https://landscape.cncf.io/).
 
-| Familie | Doel: getest met | Opmerking |
+| Family | Target: tested with | Note |
 |---|---|---|
-| **PostgreSQL** | PostgreSQL 14 en nieuwer (ook via CloudNativePG en beheerde diensten), YugabyteDB | De eenvoudige variant gebruikt deze familie |
-| **MySQL** | MySQL 8 en nieuwer, MariaDB, Vitess, TiDB | Vitess is een CNCF-project voor MySQL op grote schaal |
-| **SQLite** | Ingebouwd in Node | Alleen proberen en tests |
+| **PostgreSQL** | PostgreSQL 14 and newer (also through CloudNativePG and managed services), YugabyteDB | The simple variant uses this family |
+| **MySQL** | MySQL 8 and newer, MariaDB, Vitess, TiDB | Vitess is a CNCF project for MySQL at large scale |
+| **SQLite** | Built into Node | Trying out and tests only |
 
-**Niet ondersteund:**
-- **Key-value- en documentdatabases** (zoals TiKV, etcd en MongoDB). Het [rechtenmodel](07-access-control-model.md) vertaalt elke regel naar een SQL-filter, zodat lijsten in de database zelf worden gefilterd. Zonder SQL zou dat speerpunt verdwijnen.
-- **CockroachDB** valt sinds eind 2024 niet meer onder een open source licentie en staat daarom niet in de testlijst.
+**Not supported:**
+- **Key-value and document databases** (such as TiKV, etcd and MongoDB). The [access-control model](07-access-control-model.md) translates every rule into a SQL filter, so lists are filtered in the database itself. Without SQL that key feature would disappear.
+- **CockroachDB** has not been under an open-source licence since late 2024 and is therefore not on the test list.
 
-**Een connector is pas ondersteund als de volledige testsuite van Servry ertegen slaagt.** Dezelfde tests draaien tegen elke familie.
+**A connector is only supported when the full Servry test suite passes against it.** The same tests run against every family.
 
 **Tested versions (T04).** CI runs the full test suite against PostgreSQL 14 and 17 and against MySQL 8.0 and 8.4 (MySQL 8.0.17 is the minimum, for the `utf8mb4_0900_bin` collation), next to SQLite; locally it was also run against PostgreSQL 16 and MySQL 8.0 with TLS and a private CA. The other products in the table (YugabyteDB, MariaDB, Vitess, TiDB) are not tested yet and therefore not supported yet. Run the suite yourself with `npm run test:postgres` or `npm run test:mysql` (see `scripts/test-db/`). Servry picks the database from `SERVRY_DB_URL` (`postgres://…`, `mysql://…` or `sqlite:path`); the password comes from `SERVRY_DB_PASSWORD` or `SERVRY_DB_PASSWORD_FILE`, an own CA from `SERVRY_DB_CA_FILE`, never from the URL.
 
-**NoSQL als aanvulling.** Zoeken (bijv. OpenSearch), rapportages (bijv. ClickHouse) en cache (bijv. Valkey) kunnen naast de SQL-database draaien. Ze krijgen een kopie via de CloudEvents en zijn altijd opnieuw op te bouwen; wat eruit komt, gaat bij het openen opnieuw door het rechtenmodel. Zie [beslissing 11](06-risks-and-decisions.md#11-nosql--besloten-alleen-als-aanvulling).
+**NoSQL as a supplement.** Search (e.g. OpenSearch), reporting (e.g. ClickHouse) and cache (e.g. Valkey) can run next to the SQL database. They get a copy through the CloudEvents and can always be rebuilt; whatever comes out of them goes through the access-control model again when it is opened. See [decision 11](06-risks-and-decisions.md#11-nosql--decided-only-as-a-supplement).
 
-### Wat dit vraagt van de kern
+### What this asks of the core
 
 - **One asynchronous storage interface (done in T01).** All SQL goes through `Store` in `packages/core/src/db.ts`, which is asynchronous and runs on a driver (`packages/core/src/db/types.ts`). Records, hooks, the HTTP layer, CRM sync and events are `async`. Transactions follow the call chain through `AsyncLocalStorage`; nested transactions are savepoints. SQLite runs on one connection behind a mutex.
 - **One dialect per family (done in T04)** in `packages/core/src/db/dialects.ts` for the differences: parameters (`?` or `$1`), identifiers, automatic numbering, upsert, booleans, case-insensitive search, NULL order and introspection. Text compares byte by byte in every database (`COLLATE "C"` in PostgreSQL, `utf8mb4_0900_bin` in MySQL, which unlike `utf8mb4_bin` does not ignore trailing spaces), so the SQL filter of the access-control model gives the same answer as its JavaScript evaluation. Integer fields accept whole numbers between −(2^53 − 1) and 2^53 − 1, the range JavaScript represents exactly; a value stored earlier outside that range stays as it is until the field is written again.
-- **Tabellen uit de metadata.** Omdat tabellen als data zijn gedefinieerd, maakt elke connector zijn eigen `CREATE TABLE` en migraties.
-- **Meerdere replica's.** De outbox en volgnummers krijgen vergrendeling in de database (`FOR UPDATE SKIP LOCKED` in PostgreSQL en MySQL 8), zodat meerdere Servry-pods tegelijk kunnen draaien.
+- **Tables from the metadata.** Because tables are defined as data, each connector creates its own `CREATE TABLE` and migrations.
+- **Multiple replicas.** The outbox and sequence numbers get locking in the database (`FOR UPDATE SKIP LOCKED` in PostgreSQL and MySQL 8), so several Servry pods can run at the same time.
 
-## Kaart: TM Forum ↔ Servry
+## Map: TM Forum ↔ Servry
 
-| TM Forum Open API | Servry | Versie |
+| TM Forum Open API | Servry | Version |
 |---|---|---|
-| TMF621 Trouble Ticket **v5** (`/tmf-api/troubleTicket/v5`, see [`packages/tmf-api`](../packages/tmf-api/README.md)) | `case` (+ `case_note` als notities, tijdlijn als statusgeschiedenis) | 1.0 |
-| TMF632 Party Management **v5** (`/tmf-api/partyManagement/v5`: `organization`, `individual`) | `account` (organisatie) en `contact` (persoon) | 1.0 |
-| TMF629 Customer Management **v5** (`/tmf-api/customer/v5`, read-only) | `account` in de rol klant | 1.0 |
+| TMF621 Trouble Ticket **v5** (`/tmf-api/troubleTicket/v5`, see [`packages/tmf-api`](../packages/tmf-api/README.md)) | `case` (+ `case_note` as notes, timeline as status history) | 1.0 |
+| TMF632 Party Management **v5** (`/tmf-api/partyManagement/v5`: `organization`, `individual`) | `account` (organisation) and `contact` (person) | 1.0 |
+| TMF629 Customer Management **v5** (`/tmf-api/customer/v5`, read-only) | `account` in the customer role | 1.0 |
 | TMF651 Agreement Management **v4** (`/tmf-api/agreementManagement/v4`, read-only; v4 is the stable release) | `contract` | 1.0 |
-| TMF688 Event Management (TMF event format) and `/hub` on TMF621 v5 (`/tmf-api/troubleTicket/v5/hub`) | Meldingen per abonnee in TMF-formaat, transactioneel vastgelegd zoals de CloudEvents-outbox, met rechtencontrole bij aflevering | 1.0 |
-| TMF669 Party Role, TMF672 User Roles and Permissions | `user`, `group`, rollen en de [toegangsregels](07-access-control-model.md) | 1.0 |
-| TMF681 Communication, TMF683 Party Interaction | E-mail en berichten op de tijdlijn | 1.0 |
-| TMF623 SLA Management | `sla_policy` en SLA-stand | 1.0 |
-| TMF642 Alarm, TMF656 Service Problem | Alarminname en serviceproblemen | 2.0 |
-| TMF638 Service Inventory, TMF639 Resource Inventory | CMDB en dienstenmodel (afnemen of aanbieden) | 2.0 |
-| TMF641 Service Ordering, TMF633 Service Catalog | Verzoeken en catalogus (ITSM) | 3.0 |
+| TMF688 Event Management (TMF event format) and `/hub` on TMF621 v5 (`/tmf-api/troubleTicket/v5/hub`) | Notifications per subscriber in TMF format, recorded transactionally like the CloudEvents outbox, with a permission check on delivery | 1.0 |
+| TMF669 Party Role, TMF672 User Roles and Permissions | `user`, `group`, roles and the [access rules](07-access-control-model.md) | 1.0 |
+| TMF681 Communication, TMF683 Party Interaction | Email and messages on the timeline | 1.0 |
+| TMF623 SLA Management | `sla_policy` and SLA status | 1.0 |
+| TMF642 Alarm, TMF656 Service Problem | Alarm intake and service problems | 2.0 |
+| TMF638 Service Inventory, TMF639 Resource Inventory | CMDB and service model (consume or provide) | 2.0 |
+| TMF641 Service Ordering, TMF633 Service Catalog | Requests and catalogue (ITSM) | 3.0 |
 | TMF646 Appointment, TMF697 Work Order | Field | Module |
 
-## Open punten
+## Open points
 
-- **Databasedrivers.** Node heeft geen ingebouwde client voor PostgreSQL of MySQL. Kiezen tussen een eigen implementatie van de protocollen (geen npm-pakketten) of per connector één bewezen driver (`pg` en `mysql2`, beide MIT) in een los pakket; de kern blijft dan zonder afhankelijkheden.
-- **API-versie.** Per API kiezen tussen versie 4 (breed in gebruik) en versie 5 (nieuwste). Voorstel: versie 5 waar die er is; bij de eerste mijlpaal per API controleren. Chosen so far: TMF621 v5 (OpenAPI v5.0.1, T08); TMF632 v5 (v5.0.0), TMF629 v5 (v5.0.1) and TMF651 v4 (v4.0.0, the release TM Forum marks as stable; v5 is not yet stable) in T09.
-- **Conformiteitstests.** Nagaan of de Conformance Test Kits van TM Forum zonder lidmaatschap te gebruiken zijn. Zo niet: eigen contracttests op basis van de OpenAPI-specificaties.
+- **Database drivers.** Node has no built-in client for PostgreSQL or MySQL. Choose between an own implementation of the protocols (no npm packages) or one proven driver per connector (`pg` and `mysql2`, both MIT) in a separate package; the core then stays free of dependencies.
+- **API version.** Choose per API between version 4 (widely used) and version 5 (newest). Proposal: version 5 where it exists; check per API at the first milestone. Chosen so far: TMF621 v5 (OpenAPI v5.0.1, T08); TMF632 v5 (v5.0.0), TMF629 v5 (v5.0.1) and TMF651 v4 (v4.0.0, the release TM Forum marks as stable; v5 is not yet stable) in T09.
+- **Conformance tests.** Find out whether the TM Forum Conformance Test Kits can be used without membership. If not: own contract tests based on the OpenAPI specifications.
 - **ODA Canvas.** Settled in T11: the Canvas reference implementation is Apache-2.0. Servry copies nothing from it; the Helm chart's `Component` manifest is written from the v1 component specification. See [Installing Servry on the ODA Canvas](oda-canvas.md).
-- **eTOM/SID-kaart.** Een korte kaart van Servry naar eTOM-processen en SID-entiteiten, voor architecten bij telecomorganisaties. Kan met de `oda-review`-skill worden getoetst.
+- **eTOM/SID map.** A short map from Servry to eTOM processes and SID entities, for architects at telecom organisations. Can be checked with the `oda-review` skill.
