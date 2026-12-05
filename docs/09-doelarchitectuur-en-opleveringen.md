@@ -175,7 +175,7 @@ De connectors gaan per **familie** (hetzelfde protocol en SQL-dialect), niet per
 
 | TM Forum Open API | Servry | Versie |
 |---|---|---|
-| TMF621 Trouble Ticket | `case` (+ `case_note` als notities, tijdlijn als statusgeschiedenis) | 1.0 |
+| TMF621 Trouble Ticket **v5** (`/tmf-api/troubleTicket/v5`, see [`packages/tmf-api`](../packages/tmf-api/README.md)) | `case` (+ `case_note` als notities, tijdlijn als statusgeschiedenis) | 1.0 |
 | TMF632 Party Management | `account` (organisatie) en `contact` (persoon) | 1.0 |
 | TMF629 Customer Management | `account` in de rol klant | 1.0 |
 | TMF651 Agreement Management | `contract` | 1.0 |
@@ -191,7 +191,7 @@ De connectors gaan per **familie** (hetzelfde protocol en SQL-dialect), niet per
 ## Open punten
 
 - **Databasedrivers.** Node heeft geen ingebouwde client voor PostgreSQL of MySQL. Kiezen tussen een eigen implementatie van de protocollen (geen npm-pakketten) of per connector één bewezen driver (`pg` en `mysql2`, beide MIT) in een los pakket; de kern blijft dan zonder afhankelijkheden.
-- **API-versie.** Per API kiezen tussen versie 4 (breed in gebruik) en versie 5 (nieuwste). Voorstel: versie 5 waar die er is; bij de eerste mijlpaal per API controleren.
+- **API-versie.** Per API kiezen tussen versie 4 (breed in gebruik) en versie 5 (nieuwste). Voorstel: versie 5 waar die er is; bij de eerste mijlpaal per API controleren. Chosen so far: TMF621 v5 (OpenAPI v5.0.1, T08).
 - **Conformiteitstests.** Nagaan of de Conformance Test Kits van TM Forum zonder lidmaatschap te gebruiken zijn. Zo niet: eigen contracttests op basis van de OpenAPI-specificaties.
 - **ODA Canvas.** De licentie van de Canvas-referentie-implementatie controleren voordat we er code of manifesten uit overnemen.
 - **eTOM/SID-kaart.** Een korte kaart van Servry naar eTOM-processen en SID-entiteiten, voor architecten bij telecomorganisaties. Kan met de `oda-review`-skill worden getoetst.

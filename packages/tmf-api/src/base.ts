@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Shared basis for every TM Forum Open API in Servry: routes under /tmf-api/<api>/v<version>/..., the TMF Error
+// resource, fields= selection, offset/limit paging with X-Total-Count and X-Result-Count, and attribute filters.
+// Every API here is a translation of Servry records; all access goes through RecordService with the signed-in user.
+
+import { STATUS_CODES } from 'node:http';
+import type { Route, RouteContext, Subject } from '@servry/core';
+import { ServryError, UnauthorizedError, ValidationError, sendJson } from '@servry/core';
+
+export const TMF_ROOT = '/tmf-api';
+
+/** Base path of one API, for example apiBase('troubleTicket', 5) = '/tmf-api/troubleTicket/v5'. */
+export function apiBase(api: string, version: number): string {
+  return `${TMF_ROOT}/${api}/v${version}`;
+}
+
+/** The TM Forum Error resource. `message` is the Servry message; internal details are never included. */
+export interface TmfError {
+  code: string;
+  reason: string;
+  message: string;
+  status: string;
+  '@type': 'Error';
+}
+
+export function tmfError(status: number, message: string): TmfError {
+  const reason = STATUS_CODES[status] ?? 'Error';
+  return { code: String(status), reason, message: status >= 500 ? reason : message, status: String(status), '@type': 'Error' };
+}
+
+export type TmfContext = RouteContext & { subject: Subject };
+
+/**
+ * A route of a TM Forum API. A signed-in user is required, as for the REST API (same tokens, same permissions),
+ * but the 401 and every other error use the TMF Error format.
+ */
+export function tmfRoute(method: Route['method'], path: string, handler: (ctx: TmfContext) => unknown): Route {
+  return {
+    method,
+    path,
+    // The check happens below, so that a missing or invalid login also gets a TMF Error body.
+    auth: 'none',
+    formatError: (status, message) => tmfError(status, message),
+    handler: (ctx) => {
+      if (!ctx.subject) throw new UnauthorizedError();
+      return handler(ctx as TmfContext);
+    },
+  };
+}
+
+/** Query parameters with a fixed meaning in every TMF API; everything else is an attribute filter. */
+export const RESERVED_PARAMS = new Set(['fields', 'offset', 'limit', 'sort']);
+
+export interface Paging {
+  offset: number;
+  limit: number;
+}
+
+const MAX_LIMIT = 200;
+
+function nonNegativeInt(query: URLSearchParams, name: string): number | undefined {
+  const raw = query.get(name);
+  if (raw === null) return undefined;
+  if (!/^\d{1,9}$/.test(raw)) throw new ValidationError(`'${name}' must be a non-negative integer`);
+  return Number(raw);
+}
+
+/** offset and limit; limit defaults to 50 and is capped at 200, as in the REST API. */
+export function parsePaging(query: URLSearchParams): Paging {
+  const offset = nonNegativeInt(query, 'offset') ?? 0;
+  const limit = nonNegativeInt(query, 'limit') ?? 50;
+  if (limit < 1) throw new ValidationError(`'limit' must be at least 1`);
+  return { offset, limit: Math.min(limit, MAX_LIMIT) };
+}
+
+/** Attributes that are always returned, whatever fields= asks for. */
+const ALWAYS = ['id', 'href', '@type', '@baseType', '@schemaLocation'];
+
+/**
+ * The attribute names asked for with fields= (first-level names; 'a.b' selects 'a'), or null for all attributes.
+ * fields=none returns only the identifying attributes.
+ */
+export function parseFields(query: URLSearchParams): Set<string> | null {
+  const raw = query.get('fields');
+  if (raw === null || raw.trim() === '') return null;
+  const names = new Set<string>();
+  for (const part of raw.split(',')) {
+    const name = part.trim().split('.')[0];
+    if (name && name !== 'none') names.add(name);
+  }
+  return names;
+}
+
+export function selectFields<T extends Record<string, unknown>>(resource: T, fields: Set<string> | null): Partial<T> {
+  if (!fields) return resource;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(resource)) if (ALWAYS.includes(k) || fields.has(k)) out[k] = v;
+  return out as Partial<T>;
+}
+
+/** Whether a (possibly expensive) attribute is part of the response. */
+export function wants(fields: Set<string> | null, name: string): boolean {
+  return !fields || fields.has(name);
+}
+
+/** Sends a list with the TMF paging headers: X-Total-Count (all matches) and X-Result-Count (this page). */
+export function sendList(ctx: RouteContext, items: unknown[], total: number): void {
+  sendJson(ctx.res, 200, items, { 'x-total-count': String(total), 'x-result-count': String(items.length) });
+}
+
+/** One filterable TMF attribute and how it maps to a Servry field. */
+export interface FilterSpec {
+  field: string;
+  /** Translates one TMF value to the stored Servry value; throw a ValidationError for an unknown value. */
+  value?: (v: string) => unknown;
+  /** Allows the comparison operators .gt, .gte, .lt and .lte (for dates). */
+  ordered?: boolean;
+}
+
+const OPERATORS: Record<string, string> = { gt: '$gt', gte: '$gte', lt: '$lt', lte: '$lte' };
+
+/**
+ * Builds a Servry filter condition (the policy syntax that RecordService.list accepts) from TMF attribute filters:
+ * `attr=value`, `attr=a,b` (any of), and `attr.gt=`, `.gte=`, `.lt=`, `.lte=` for ordered attributes.
+ * RecordService still checks that the user may filter on each field.
+ */
+export function parseFilters(query: URLSearchParams, specs: Record<string, FilterSpec>): Record<string, unknown> | undefined {
+  const parts: Record<string, unknown>[] = [];
+  for (const [key, raw] of query) {
+    if (RESERVED_PARAMS.has(key)) continue;
+    let name = key;
+    let op: string | undefined;
+    const dot = key.lastIndexOf('.');
+    if (dot > 0 && OPERATORS[key.slice(dot + 1)]) {
+      name = key.slice(0, dot);
+      op = OPERATORS[key.slice(dot + 1)];
+    }
+    const spec = specs[name];
+    if (!spec) throw new ValidationError(`Filtering on '${name}' is not supported`);
+    const convert = (v: string) => (spec.value ? spec.value(v) : v);
+    if (op) {
+      if (!spec.ordered) throw new ValidationError(`'${name}' does not support '${key.slice(dot + 1)}'`);
+      parts.push({ [spec.field]: { [op]: convert(raw) } });
+    } else {
+      const values = raw.split(',').map((v) => convert(v.trim()));
+      parts.push({ [spec.field]: values.length === 1 ? values[0] : { $in: values } });
+    }
+  }
+  if (!parts.length) return undefined;
+  return parts.length === 1 ? parts[0] : { $and: parts };
+}
+
+/** sort=attr or sort=-attr (descending), limited to the given attributes. */
+export function parseSort(query: URLSearchParams, sortable: Record<string, string>): { sort?: string; order?: 'asc' | 'desc' } {
+  const raw = query.get('sort');
+  if (raw === null || raw === '') return {};
+  const desc = raw.startsWith('-');
+  const name = raw.replace(/^[-+]/, '');
+  const field = sortable[name];
+  if (!field) throw new ValidationError(`Sorting on '${name}' is not supported`);
+  return { sort: field, order: desc ? 'desc' : 'asc' };
+}
+
+/** The request body of a POST or PATCH must be a JSON object. */
+export function bodyObject(body: unknown): Record<string, unknown> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ValidationError('Expected a JSON object');
+  return body as Record<string, unknown>;
+}
+
+/**
+ * PATCH uses JSON Merge Patch (RFC 7396). application/json is accepted as well; JSON Patch is not supported.
+ */
+export function requireMergePatch(ctx: RouteContext): void {
+  const type = String(ctx.req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+  if (type && type !== 'application/merge-patch+json' && type !== 'application/json') {
+    throw new ServryError(415, 'Use application/merge-patch+json (JSON Merge Patch)');
+  }
+}

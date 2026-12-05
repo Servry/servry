@@ -8,6 +8,7 @@
   "dependencies": {
     "@servry/core": "0.1.0",
     "@servry/case-management": "0.1.0",
-    "@servry/crm-connectors": "0.1.0"
+    "@servry/crm-connectors": "0.1.0",
+    "@servry/tmf-api": "0.1.0"
   }
 }
