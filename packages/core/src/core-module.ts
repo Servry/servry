@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// De kernmodule: gebruikers, groepen en SLA-beleid. Elke andere module bouwt hierop voort.
+// The core module: users, groups and SLA policies. Every other module builds on it.
 
 import type { ServryModule } from './platform.ts';
 import { SYSTEM_SUBJECT } from './access/engine.ts';
@@ -140,16 +140,16 @@ export const coreModule: ServryModule = {
   seed: async (p) => {
     const r = p.records;
     const S = SYSTEM_SUBJECT;
-    await r.create(S, 'user', { id: 'u-anne', name: 'Anne de Vries', email: 'anne@voorbeeld.test', kind: 'staff', roles: ['admin'] });
+    await r.create(S, 'user', { id: 'u-anne', name: 'Anne de Vries', email: 'anne@example.test', kind: 'staff', roles: ['admin'] });
     await r.create(S, 'user', {
       id: 'u-sam',
       name: 'Sam Jansen',
-      email: 'sam@voorbeeld.test',
+      email: 'sam@example.test',
       kind: 'staff',
       roles: ['case_manager', 'agent'],
     });
-    await r.create(S, 'user', { id: 'u-fatima', name: 'Fatima El Amrani', email: 'fatima@voorbeeld.test', kind: 'staff', roles: ['agent'] });
-    await r.create(S, 'user', { id: 'u-joris', name: 'Joris Bakker', email: 'joris@voorbeeld.test', kind: 'staff', roles: ['agent'] });
+    await r.create(S, 'user', { id: 'u-fatima', name: 'Fatima El Amrani', email: 'fatima@example.test', kind: 'staff', roles: ['agent'] });
+    await r.create(S, 'user', { id: 'u-joris', name: 'Joris Bakker', email: 'joris@example.test', kind: 'staff', roles: ['agent'] });
     await r.create(S, 'group', { id: 'g-support', name: 'Support NL', description: 'First-line support', manager: 'u-sam' });
     await r.create(S, 'group', { id: 'g-enterprise', name: 'Enterprise Support', description: 'Support for large customers', manager: 'u-sam' });
     await r.create(S, 'group_member', { group: 'g-support', user: 'u-fatima' });

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Het complete rechtenmodel van Case Management, als leesbare data.
-// Rollen: agent, case_manager (opgeslagen), staff/customer (soort gebruiker), customer_admin (afgeleid uit contactpersoon).
+// The complete access model of Case Management, as readable data.
+// Roles: agent, case_manager (stored), staff/customer (user kind), customer_admin (derived from the contact).
 
 import type { PolicyInput } from '@servry/core';
 
 const STAFF = ['agent', 'case_manager'];
 
-/** Velden van een zaak die klanten mogen zien: geen groep, vertrouwelijkheid of interne SLA-velden. */
+/** Case fields that customers may see: no group, confidentiality or internal SLA fields. */
 const CUSTOMER_CASE_FIELDS = [
   'id',
   'number',
@@ -58,7 +58,7 @@ export const policies: PolicyInput[] = [
     fields: { read: ['id', 'name', 'parent', 'website', 'phone'] },
   },
 
-  // Contactpersonen
+  // Contacts
   {
     id: 'cm.contact.staff.read',
     description: 'Agents and case managers see all contacts.',
@@ -93,7 +93,7 @@ export const policies: PolicyInput[] = [
     fields: { write: ['name', 'email', 'phone', 'account'] },
   },
 
-  // Contracten (bepalen het SLA-beleid)
+  // Contracts (determine the SLA policy)
   {
     id: 'cm.contract.staff.read',
     description: 'Agents and case managers see all contracts.',
@@ -134,7 +134,7 @@ export const policies: PolicyInput[] = [
     fields: { read: ['id', 'name', 'email', 'kind', 'active'] },
   },
 
-  // Zaken
+  // Cases
   {
     id: 'cm.case.agent.read',
     description:
@@ -233,7 +233,7 @@ export const policies: PolicyInput[] = [
     exceptRoles: ['case_manager'],
   },
 
-  // Notities: rechten erven van de zaak via $can
+  // Notes: permissions are inherited from the case through $can
   {
     id: 'cm.note.staff.read',
     description: 'Staff see all notes on cases they may see.',

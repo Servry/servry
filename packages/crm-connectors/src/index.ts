@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Module CRM-koppelingen: haal accounts, contactpersonen en SLA-niveaus op uit een extern CRM (pull),
-// of laat het CRM ze aanleveren via een webhook (push). Gratis en open: geen betaalde connectoren.
+// CRM connectors module: fetch accounts, contacts and SLA levels from an external CRM (pull),
+// or let the CRM deliver them through a webhook (push). Free and open: no paid connectors.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ServryModule, Platform, Row, Subject } from '@servry/core';
@@ -37,7 +37,7 @@ export async function applyBatch(p: Platform, connector: Row, batch: Batch, kind
   });
 }
 
-/** Zet een push-bericht om: per entiteit de ruwe CRM-records, omgezet via de mapping van de connector. */
+/** Converts a push message: per entity the raw CRM records, mapped through the connector's mapping. */
 function batchFromPush(body: unknown, mapping: ConnectorMapping): Batch {
   if (!body || typeof body !== 'object') throw new ValidationError('Expected a JSON object with accounts, contacts and/or contracts');
   const b = body as Record<string, unknown>;
@@ -90,7 +90,7 @@ export const crmConnectorsModule: ServryModule = {
       ],
     },
   ],
-  // Geen extra beleid: alleen beheerders (core.admin.all) zien en beheren koppelingen.
+  // No extra policy: only administrators (core.admin.all) see and manage connectors.
   routes: [
     {
       method: 'POST',
@@ -130,11 +130,11 @@ export const crmConnectorsModule: ServryModule = {
         const c = await p.records.load('crm_connector', params.id);
         const expected = Buffer.from(String(c?.push_token_hash ?? ''), 'utf8');
         const given = Buffer.from(token ? sha256(token) : '', 'utf8');
-        // Altijd dezelfde vergelijking uitvoeren, ook als de connector niet bestaat (geen timing-verschil).
+        // Always run the same comparison, even when the connector does not exist (no timing difference).
         const ok = expected.length === given.length && expected.length > 0 && timingSafeEqual(expected, given);
         if (!c || !ok) throw new UnauthorizedError('Invalid push token');
         if (!c.active) throw new ValidationError('This connector is turned off');
-        // Gewone JSON of een CloudEvent (structured of binary mode), bijv. afgeleverd door Knative, Argo Events of Dapr.
+        // Plain JSON or a CloudEvent (structured or binary mode), e.g. delivered by Knative, Argo Events or Dapr.
         const { data } = readCloudEvent(req, body);
         return applyBatch(p, c, batchFromPush(data, (c.mapping ?? {}) as ConnectorMapping), 'push');
       },

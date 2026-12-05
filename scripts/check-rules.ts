@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Controleert de harde regels uit AGENTS.md op de hele repository: `npm run regels`.
-// Loopt alle bestanden na die git kent (ook nieuwe die nog niet zijn gecommit, maar niets uit .gitignore)
-// en stopt met exitcode 1 als er iets niet klopt. Draait ook in CI als de job `regels`.
+// Checks the hard rules from AGENTS.md across the whole repository: `npm run regels`.
+// Goes through every file git knows (including new files that are not committed yet, but nothing from .gitignore)
+// and exits with code 1 if anything is wrong. Also runs in CI as the job `regels`.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -30,7 +30,7 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
 
 const violations: Violation[] = [];
 
-// Regel 1: alleen de eigen workspaces, geen pakketten van npm.
+// Rule 1: only the project's own workspaces, no packages from npm.
 const rootManifest = JSON.parse(read('package.json')) as { workspaces?: string[] };
 const workspacePatterns = rootManifest.workspaces ?? [];
 const workspacePaths = new Set<string>();
@@ -55,7 +55,7 @@ for (const file of files) {
   }
 }
 
-// Regels 2 en 3: per bronbestand.
+// Rules 2 and 3: per source file.
 let checked = 0;
 for (const file of files) {
   const isTs = file.endsWith('.ts');

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Beheeropdrachten voor een installatie zonder ontwikkelmodus. Gebruikt dezelfde database als de server (SERVRY_DB_URL of SERVRY_DB).
+// Administration commands for an installation without development mode. Uses the same database as the server (SERVRY_DB_URL or SERVRY_DB).
 //
-//   node apps/server/src/cli.ts create-admin --name "Naam" --email adres@voorbeeld.nl
+//   node apps/server/src/cli.ts create-admin --name "Name" --email name@example.org
 //
-// In Kubernetes: kubectl exec deploy/<naam> -- node apps/server/src/cli.ts create-admin --name ... --email ...
+// In Kubernetes: kubectl exec deploy/<name> -- node apps/server/src/cli.ts create-admin --name ... --email ...
 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

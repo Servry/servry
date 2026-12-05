@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// OTLP-export (OpenTelemetry Protocol) over HTTP: http/protobuf (standaard in de OTel-specificatie) of
-// http/json. Werkt met de OpenTelemetry Collector en met elke backend die OTLP/HTTP ontvangt, zoals
-// Jaeger, Grafana Tempo, Loki, Mimir, Prometheus (OTLP-receiver) en de meeste commerciële platforms.
+// OTLP export (OpenTelemetry Protocol) over HTTP: http/protobuf (the default in the OTel specification) or
+// http/json. Works with the OpenTelemetry Collector and with any backend that receives OTLP/HTTP, such as
+// Jaeger, Grafana Tempo, Loki, Mimir, Prometheus (OTLP receiver) and most commercial platforms.
 
 import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -19,8 +19,8 @@ type Model = Record<string, unknown>;
 // Resource
 
 /**
- * Leest een lijst 'sleutel=waarde,sleutel2=waarde2' zoals in OTEL_RESOURCE_ATTRIBUTES en
- * OTEL_EXPORTER_OTLP_HEADERS. Waarden zijn percent-gecodeerd (W3C Baggage-notatie); ongeldige paren vervallen.
+ * Reads a list 'key=value,key2=value2' as in OTEL_RESOURCE_ATTRIBUTES and
+ * OTEL_EXPORTER_OTLP_HEADERS. Values are percent-encoded (W3C Baggage notation); invalid pairs are dropped.
  */
 export function parseKeyValueList(input: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -39,7 +39,7 @@ export function parseKeyValueList(input: string | undefined): Record<string, str
   return out;
 }
 
-/** De resource van dit proces: wie de telemetrie stuurt (service.name, versie, instantie, runtime). */
+/** The resource of this process: who sends the telemetry (service.name, version, instance, runtime). */
 export function buildResource(env: Record<string, string | undefined>, serviceVersion: string): Attributes {
   const fromEnv = parseKeyValueList(env.OTEL_RESOURCE_ATTRIBUTES);
   return {
@@ -57,9 +57,9 @@ export function buildResource(env: Record<string, string | undefined>, serviceVe
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Model (OTLP/JSON-vorm; zie proto.ts)
+// Model (OTLP/JSON shape; see proto.ts)
 
-/** Doubles die JSON niet kent (NaN, oneindig) als string, zoals de protobuf-JSON-mapping voorschrijft. */
+/** Doubles that JSON does not know (NaN, infinity) as strings, as the protobuf JSON mapping prescribes. */
 const dbl = (v: number): number | string => (Number.isFinite(v) ? v : Number.isNaN(v) ? 'NaN' : v > 0 ? 'Infinity' : '-Infinity');
 
 export function anyValue(v: AttributeValue): Model {
@@ -129,7 +129,7 @@ export function logsRequest(resource: Attributes, scope: Scope, records: LogReco
   return { resourceLogs: [{ resource: { attributes: keyValues(resource) }, scopeLogs: [{ scope, logRecords: records.map(logModel) }] }] };
 }
 
-/** OTLP-naam en -eenheid bij een Prometheus-naam: zonder '_total' (de Collector voegt dat bij Prometheus weer toe). */
+/** OTLP name and unit for a Prometheus name: without '_total' (the Collector adds it back for Prometheus). */
 export function otlpMetricName(f: Pick<MetricFamily, 'name' | 'type'>): { name: string; unit: string } {
   const name = f.type === 'counter' ? f.name.replace(/_total$/, '') : f.name;
   const unit = /_seconds$/.test(name) ? 's' : /_bytes$/.test(name) ? 'By' : '';
@@ -156,7 +156,7 @@ function histogramPoints(f: MetricFamily, start: string, time: string): Model[] 
   }
   return [...groups.values()].map((g) => {
     const bounds = [...g.buckets.keys()].sort((a, b) => a - b);
-    // Prometheus telt cumulatief (alles ≤ grens); OTLP telt per bucket, met een laatste bucket tot +Inf.
+    // Prometheus counts cumulatively (everything ≤ bound); OTLP counts per bucket, with a last bucket up to +Inf.
     const counts: number[] = [];
     let prev = 0;
     for (const b of bounds) {
@@ -193,7 +193,7 @@ function metricModel(f: MetricFamily, start: string, time: string): Model | null
   return null;
 }
 
-/** Zet Prometheus-families om naar OTLP-metrics met cumulatieve temporaliteit (zoals Prometheus zelf telt). */
+/** Converts Prometheus families to OTLP metrics with cumulative temporality (as Prometheus itself counts). */
 export function metricsRequest(resource: Attributes, scope: Scope, families: MetricFamily[], startNs: bigint, timeNs: bigint): Model {
   const start = startNs.toString();
   const time = timeNs.toString();
@@ -216,11 +216,11 @@ export interface ExporterOptions {
   timeoutMs?: number;
   compression?: 'gzip' | 'none';
   fetch?: typeof fetch;
-  /** Totaal aantal pogingen bij een tijdelijke fout (standaard 3). */
+  /** Total number of attempts on a temporary error (default 3). */
   attempts?: number;
 }
 
-/** Statuscodes waarbij OTLP opnieuw proberen voorschrijft. */
+/** Status codes for which OTLP prescribes a retry. */
 const RETRYABLE = new Set([429, 502, 503, 504]);
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms).unref());
 
@@ -301,9 +301,9 @@ export interface ExportStats {
 }
 
 /**
- * Wachtrij die items in batches exporteert, volgens de BatchSpanProcessor uit de OTel-specificatie:
- * export na de ingestelde vertraging of zodra een batch vol is. Bij een volle wachtrij vallen nieuwe items weg
- * (geteld in 'dropped'), zodat een trage Collector het geheugen van Servry niet laat vollopen.
+ * Queue that exports items in batches, following the BatchSpanProcessor from the OTel specification:
+ * export after the configured delay or as soon as a batch is full. When the queue is full, new items are dropped
+ * (counted in 'dropped'), so a slow Collector cannot fill up Servry's memory.
  */
 export class BatchQueue<T> implements ExportStats {
   exported = 0;
@@ -348,7 +348,7 @@ export class BatchQueue<T> implements ExportStats {
     }
   }
 
-  /** Exporteert alles wat in de wachtrij staat. Gelijktijdige aanroepen lopen na elkaar. */
+  /** Exports everything in the queue. Concurrent calls run one after another. */
   flush(): Promise<void> {
     const run = async () => {
       while (this.queue.length) {
@@ -413,7 +413,7 @@ export class BatchLogProcessor implements LogProcessor {
   }
 }
 
-/** Stuurt periodiek alle metrics als OTLP (push), naast /metrics voor Prometheus (pull). */
+/** Periodically sends all metrics as OTLP (push), next to /metrics for Prometheus (pull). */
 export class PeriodicMetricReader implements ExportStats {
   exported = 0;
   failed = 0;

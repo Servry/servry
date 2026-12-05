@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// End-to-end: Servry met OpenTelemetry tegen een lokale OTLP-ontvanger (in plaats van een Collector).
+// End to end: Servry with OpenTelemetry against a local OTLP receiver (instead of a Collector).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +27,7 @@ async function listen(t: { after: (fn: () => void) => void }, server: Server): P
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-/** Neemt alles aan wat binnenkomt: OTLP-exports en CloudEvents. */
+/** Accepts everything that comes in: OTLP exports and CloudEvents. */
 async function receiver(t: { after: (fn: () => void) => void }) {
   const got: Received[] = [];
   const server = createHttp(async (req, res) => {
@@ -61,7 +61,7 @@ type JsonSpan = {
 };
 const attr = (s: JsonSpan, key: string) => s.attributes.find((a) => a.key === key)?.value;
 
-test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (t) => {
+test('One trace from request through CloudEvent to delivery (OTLP/JSON)', async (t) => {
   const otlp = await receiver(t);
   const telemetry = setupTelemetry({
     env: {
@@ -83,7 +83,7 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
   const res = await fetch(`${base}/api/t/case`, {
     method: 'POST',
     headers: { 'x-servry-user': 'u-fatima', 'content-type': 'application/json', traceparent: `00-${TID}-${SID}-01` },
-    body: JSON.stringify({ subject: 'Via een trace', account: 'a-zorg', contact: 'c-eva' }),
+    body: JSON.stringify({ subject: 'Through a trace', account: 'a-zorg', contact: 'c-eva' }),
   });
   assert.equal(res.status, 201);
 
@@ -94,7 +94,7 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
       .flatMap((r) => JSON.parse(r.body.toString()).resourceSpans.flatMap((rs: any) => rs.scopeSpans.flatMap((ss: any) => ss.spans)));
   };
 
-  // 1. De SERVER-span zet de trace van de aanroeper voort.
+  // 1. The SERVER span continues the caller's trace.
   const server = await until(async () => (await exported()).find((s) => s.name === 'POST /api/t/:table'));
   assert.equal(server.traceId, TID);
   assert.equal(server.parentSpanId, SID);
@@ -108,12 +108,12 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
   assert.deepEqual(resource.find((a: any) => a.key === 'service.name').value, { stringValue: 'servry-test' });
   assert.deepEqual(resource.find((a: any) => a.key === 'service.version').value, { stringValue: '9.9.9' });
 
-  // 2. Het CloudEvent draagt de tracingextensie met de context van die span.
+  // 2. The CloudEvent carries the tracing extension with the context of that span.
   const payloads = (await p.store.all(`SELECT "payload" FROM "_outbox" ORDER BY "seq"`)).map((r) => JSON.parse(String(r.payload)) as CloudEvent);
   const created = payloads.find((e) => e.type === 'io.servry.case.created')!;
   assert.equal(created.traceparent, `00-${TID}-${server.spanId}-01`);
 
-  // 3. Afleveren: een PRODUCER-span met links naar de veroorzakende trace; de afnemer krijgt een traceparent-header.
+  // 3. Delivery: a PRODUCER span with links to the causing trace; the receiver gets a traceparent header.
   const d = new EventDispatcher(p, httpSink(`${otlp.base}/sink`));
   const flushed = await d.flush();
   assert.equal(flushed.delivered, payloads.length);
@@ -126,7 +126,7 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
   });
   const producer = spans.find((s) => s.kind === 4)!;
   assert.match(producer.name, /^send 127\.0\.0\.1:\d+$/);
-  assert.equal(producer.parentSpanId, undefined, 'aflevering begint een eigen trace');
+  assert.equal(producer.parentSpanId, undefined, 'delivery starts its own trace');
   assert.ok(producer.links.some((l) => l.traceId === TID && l.spanId === server.spanId));
   assert.deepEqual(attr(producer, 'messaging.operation.type'), { stringValue: 'send' });
   const clients = spans.filter((s) => s.kind === 3 && s.parentSpanId === producer.spanId);
@@ -138,12 +138,12 @@ test('Eén trace van verzoek via CloudEvent tot aflevering (OTLP/JSON)', async (
   }
   assert.deepEqual(attr(clients[0], 'http.response.status_code'), { intValue: '200' });
 
-  // Eigen metrics op /metrics.
+  // Own metrics on /metrics.
   assert.match((await p.metrics.render()), /servry_otel_exported_total\{signal="traces"\} [1-9]/);
   await telemetry.shutdown();
 });
 
-test('OTLP/protobuf met gzip: traces, logs en metrics zijn correct te decoderen', async (t) => {
+test('OTLP/protobuf with gzip: traces, logs and metrics decode correctly', async (t) => {
   const otlp = await receiver(t);
   const telemetry = setupTelemetry({
     env: {
@@ -203,8 +203,8 @@ test('OTLP/protobuf met gzip: traces, logs en metrics zijn correct te decoderen'
       .find((m) => str(m, 1) === 'servry_http_requests'),
   );
   const sum = sub(metric, 7);
-  assert.equal(int(sum, 2), 2n); // cumulatief
-  assert.equal(int(sum, 3), 1n); // monotoon
+  assert.equal(int(sum, 2), 2n); // cumulative
+  assert.equal(int(sum, 3), 1n); // monotonic
   const dp = sub(sum, 1);
   const value = Buffer.alloc(8);
   value.writeBigUInt64LE(int(dp, 4)!);

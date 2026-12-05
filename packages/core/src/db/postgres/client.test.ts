@@ -53,7 +53,7 @@ async function startup(socket: Socket) {
   return read;
 }
 
-test('SCRAM-SHA-256 uit RFC 7677, inclusief controle van de server', async () => {
+test('SCRAM-SHA-256 from RFC 7677, including verification of the server', async () => {
   const nonce = 'rOprNGfwEbeRWgbNEkqO';
   const combined = nonce + '%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0';
   const client = new Scram('user', nonce);
@@ -64,7 +64,7 @@ test('SCRAM-SHA-256 uit RFC 7677, inclusief controle van de server', async () =>
   assert.throws(() => client.verify('v=' + Buffer.alloc(32).toString('base64')));
 });
 
-test('trust, berichtvolgorde, typen en veilige fout, gevolgd door hergebruik', async () => {
+test('trust, message order, types and a safe error, followed by reuse', async () => {
   const value = "tekst met ' en $1";
   const values = ['t', '12', '-42', '9007199254740993', '3', '4.5', '-1.5', '12.30', '{"a":1}', 'tekst', '\\xff', null];
   const types = [16,21,23,20,20,700,701,1700,114,25,17,25];
@@ -106,7 +106,7 @@ test('trust, berichtvolgorde, typen en veilige fout, gevolgd door hergebruik', a
   });
 });
 
-test('weigert MD5, cleartext zonder TLS en onvolledige aanmelding', async () => {
+test('refuses MD5, cleartext without TLS and incomplete authentication', async () => {
   for (const [packet, reason] of [[frame('R', int32(5)), /MD5/], [frame('R', int32(3)), /TLS/], [ready, /protocol/]] as const) {
     await fake(async s => { await startup(s); s.write(packet); }, async url => {
       const d = createPostgresDriver(url, 'postgres');
@@ -115,11 +115,11 @@ test('weigert MD5, cleartext zonder TLS en onvolledige aanmelding', async () => 
   }
 });
 
-test('fuzz: beschadigde, afgebroken en stilvallende berichten wijzen de aanvraag af', async () => {
+test('fuzz: corrupt, truncated and stalled messages reject the request', async () => {
   for (let i = 0; i < 24; i++) {
     await fake(async s => {
       await startup(s);
-      // Herhaalbare invoer met gevarieerde typen, lengtes en afbreekpunten.
+      // Repeatable input with varied types, lengths and break points.
       const bytes = createHash('sha256').update(String(i)).digest();
       if (i % 3 === 0) bytes.writeUInt32BE(4 + i, 1);
       if (i === 0) s.write(bytes.subarray(0, 3));
@@ -131,7 +131,7 @@ test('fuzz: beschadigde, afgebroken en stilvallende berichten wijzen de aanvraag
   }
 });
 
-test('PostgreSQL met TLS, SCRAM, parameters, savepoint en pool', { skip: !process.env.SERVRY_TEST_POSTGRES_URL }, async () => {
+test('PostgreSQL with TLS, SCRAM, parameters, savepoint and pool', { skip: !process.env.SERVRY_TEST_POSTGRES_URL }, async () => {
   const ca = process.env.SERVRY_TEST_POSTGRES_CA;
   const driver = createPostgresDriver(process.env.SERVRY_TEST_POSTGRES_URL!, 'postgres',
     { ca: ca && readFileSync(ca), max: 1, acquireTimeout: 500 });
@@ -152,7 +152,7 @@ test('PostgreSQL met TLS, SCRAM, parameters, savepoint en pool', { skip: !proces
     c.release();
     const again = await next;
     assert.equal((await again.query('SELECT pg_backend_pid() AS id')).rows[0].id, id);
-    // De server sluit alleen de eigen testsessie; de volgende aanvraag opent een nieuwe.
+    // The server closes only the test's own session; the next request opens a new one.
     await assert.rejects(again.query('SELECT pg_terminate_backend(pg_backend_pid())'));
     again.release();
     const replacement = await driver.acquire();

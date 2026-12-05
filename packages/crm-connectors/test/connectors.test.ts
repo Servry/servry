@@ -23,7 +23,7 @@ async function listen(server: Server): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contracten aan, en is idempotent', async () => {
+test('Synchronisation creates accounts, hierarchy, contacts and SLA contracts, and is idempotent', async () => {
   const p = await setup();
   const batch = {
     accounts: [
@@ -34,7 +34,7 @@ test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contrac
   };
   const first = await new CrmSync(p, 'test-crm', tiers).apply(batch);
   assert.deepEqual(first.errors, []);
-  assert.equal(first.created, 4, '2 accounts, 1 SLA-contract, 1 contactpersoon');
+  assert.equal(first.created, 4, '2 accounts, 1 SLA contract, 1 contact');
   const parent = (await p.records.find('account', { external_source: 'test-crm', external_id: '100' }))[0];
   const child = (await p.records.find('account', { external_source: 'test-crm', external_id: '101' }))[0];
   assert.equal(child.parent, parent.id);
@@ -46,11 +46,11 @@ test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contrac
   assert.equal(again.created, 0);
   assert.equal(again.updated, 0);
 
-  // Een zaak voor het dochteraccount krijgt het SLA-niveau uit het CRM
-  const c = await p.records.create(SYSTEM_SUBJECT, 'case', { subject: 'Track & trace werkt niet', account: child.id, priority: '1' });
+  // A case for the child account gets the SLA level from the CRM
+  const c = await p.records.create(SYSTEM_SUBJECT, 'case', { subject: 'Track & trace does not work', account: child.id, priority: '1' });
   assert.equal((await p.records.load('case', c.id))!.sla_policy, 'sla-goud');
 
-  // Niveau verandert in het CRM → contract wordt bijgewerkt; niveau weg → contract gedeactiveerd
+  // Level changes in the CRM → contract is updated; level removed → contract deactivated
   await new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: 'silver' }] });
   assert.equal((await p.records.load('contract', contract.id))!.sla_policy, 'sla-zilver');
   const removed = await new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: null }] });
@@ -61,7 +61,7 @@ test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contrac
   assert.match(unknown.errors.join(), /unknown SLA tier 'platinum'/);
 });
 
-test('JSON/REST-connector volgt paginering, stuurt het token mee en weigert andere domeinen', async (t) => {
+test('JSON/REST connector follows pagination, sends the token and refuses other domains', async (t) => {
   const seen: string[] = [];
   const crm = createHttp((req, res) => {
     seen.push(String(req.headers.authorization));
@@ -98,7 +98,7 @@ test('JSON/REST-connector volgt paginering, stuurt het token mee en weigert ande
   await assert.rejects(fetchBatch({ base_url: 'file:///etc/passwd', mapping }), /http/);
 });
 
-test('Webhook: alleen met geldig push-token, gegevens via de mapping van de connector', async (t) => {
+test('Webhook: only with a valid push token, data through the connector mapping', async (t) => {
   const p = await setup();
   const server = createServer(p, { dev: true });
   const base = await listen(server);
@@ -120,7 +120,7 @@ test('Webhook: alleen met geldig push-token, gegevens via de mapping van de conn
     body: JSON.stringify(payload),
   });
   assert.equal(bad.status, 401);
-  const none = await fetch(`${base}/api/connectors/bestaat-niet/push`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: '{}' });
+  const none = await fetch(`${base}/api/connectors/does-not-exist/push`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: '{}' });
   assert.equal(none.status, 401);
 
   const ok = await fetch(`${base}/api/connectors/crm-demo/push`, {
@@ -137,12 +137,12 @@ test('Webhook: alleen met geldig push-token, gegevens via de mapping van de conn
   const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
   assert.equal(connector.last_result.created, 3);
 
-  // Een agent ziet de connector niet (alleen beheerders)
+  // An agent does not see the connector (administrators only)
   const asAgent = await fetch(`${base}/api/t/crm_connector`, { headers: { 'x-servry-user': 'u-fatima' } });
   assert.equal((await asAgent.json()).total, 0);
 });
 
-test('Webhook accepteert CloudEvents: structured en binary mode (zoals Knative, Argo Events en Dapr afleveren)', async (t) => {
+test('Webhook accepts CloudEvents: structured and binary mode (as Knative, Argo Events and Dapr deliver them)', async (t) => {
   const p = await setup();
   const server = createServer(p, { dev: true });
   const base = await listen(server);
@@ -155,13 +155,13 @@ test('Webhook accepteert CloudEvents: structured en binary mode (zoals Knative, 
 
   const structured = await push(
     { 'content-type': 'application/cloudevents+json' },
-    { specversion: '1.0', id: 'ev-1', source: 'urn:crm:demo', type: 'com.voorbeeld.crm.accounts', data: { accounts: [{ id: 'CE1', company: 'Bakkerij Structured' }] } },
+    { specversion: '1.0', id: 'ev-1', source: 'urn:crm:demo', type: 'com.example.crm.accounts', data: { accounts: [{ id: 'CE1', company: 'Bakkerij Structured' }] } },
   );
   assert.equal(structured.status, 200);
   assert.equal((await p.records.find('account', { external_source: 'demo-crm', external_id: 'CE1' }))[0].name, 'Bakkerij Structured');
 
   const binary = await push(
-    { 'content-type': 'application/json', 'ce-specversion': '1.0', 'ce-id': 'ev-2', 'ce-source': 'urn:crm:demo', 'ce-type': 'com.voorbeeld.crm.accounts' },
+    { 'content-type': 'application/json', 'ce-specversion': '1.0', 'ce-id': 'ev-2', 'ce-source': 'urn:crm:demo', 'ce-type': 'com.example.crm.accounts' },
     { accounts: [{ id: 'CE2', company: 'Bakkerij Binary' }] },
   );
   assert.equal(binary.status, 200);

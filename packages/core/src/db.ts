@@ -41,7 +41,7 @@ export function checkIntegerRange(fields: FieldDef[], row: Row): void {
   if (keys.length) throw new ValidationError(errors[keys[0]], { fields: errors });
 }
 
-/** Zet een waarde om naar het opslagformaat van een veldtype. */
+/** Converts a value to the storage format of a field type. */
 export function toDb(field: FieldDef, value: unknown): SqlValue {
   if (value === undefined || value === null || value === '') {
     return field.type === 'string' || field.type === 'text' ? (value === '' ? '' : null) : null;
@@ -76,7 +76,7 @@ export function toDb(field: FieldDef, value: unknown): SqlValue {
   }
 }
 
-/** Zet een opgeslagen waarde terug naar de JavaScript-waarde. */
+/** Converts a stored value back to the JavaScript value. */
 export function fromDb(field: FieldDef, value: unknown): unknown {
   if (value === null || value === undefined) return null;
   switch (field.type) {

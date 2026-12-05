@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Beheerpoort voor Kubernetes en Prometheus, los van de publieke API (standaard poort 9464):
-//   /healthz  liveness: het proces leeft
-//   /readyz   readiness: de database antwoordt en de server stopt niet
-//   /metrics  Prometheus-metrics (tekstformaat 0.0.4)
-// Zo komen metrics en probes niet via de ingress naar buiten.
+// Operations port for Kubernetes and Prometheus, separate from the public API (default port 9464):
+//   /healthz  liveness: the process is alive
+//   /readyz   readiness: the database answers and the server is not stopping
+//   /metrics  Prometheus metrics (text format 0.0.4)
+// This keeps metrics and probes from being exposed through the ingress.
 
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Platform } from './platform.ts';
 import { log } from './otel/log.ts';
 
 export interface OpsOptions {
-  /** Geeft false terug zodra de server afsluit; dan meldt /readyz 503 en stuurt Kubernetes geen verkeer meer. */
+  /** Returns false once the server shuts down; /readyz then reports 503 and Kubernetes stops sending traffic. */
   ready?: () => boolean;
 }
 

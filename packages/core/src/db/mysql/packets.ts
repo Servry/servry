@@ -99,7 +99,7 @@ export class MysqlError extends Error {
     const reader = new Reader(packet);
     if (reader.uint(1) !== 255) invalid();
     const code = reader.uint(2);
-    // De server kan al vóór de handshake een fout sturen, zonder SQLSTATE.
+    // The server can send an error before the handshake, without SQLSTATE.
     let state = 'HY000';
     if (packet[3] === 35) {
       reader.bytes(1); state = reader.bytes(5).toString('latin1');

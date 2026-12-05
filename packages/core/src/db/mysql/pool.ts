@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Row } from '../../schema.ts';
 
-// Contract uit T01. T04 levert het concrete dialect bij het samenstellen van de driver.
+// Contract from T01. T04 supplies the concrete dialect when the driver is assembled.
 export type SqlValue = string | number | bigint | null | Uint8Array;
 export interface QueryResult { rows: Row[]; affected: number; insertId?: number }
 export interface DbConnection { query(sql: string, params?: SqlValue[]): Promise<QueryResult>; }

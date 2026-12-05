@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tests van het rechtenmodel. De belangrijkste: het SQL-filter (lijsten) en de JS-controle (losse records)
-// moeten voor willekeurige voorwaarden en willekeurige data precies hetzelfde antwoord geven.
+// Tests of the access model. The most important: the SQL filter (lists) and the JS check (single records)
+// must give exactly the same answer for arbitrary conditions and arbitrary data.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -73,7 +73,7 @@ const testModule: ServryModule = {
   ],
 };
 
-/** Deterministische random generator, zodat een mislukte test reproduceerbaar is. */
+/** Deterministic random generator, so a failing test is reproducible. */
 function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -147,7 +147,7 @@ const subjects: Subject[] = [
   { id: 'u9', roles: [], groups: [], attrs: {} },
 ];
 
-test('SQL-filter en JS-evaluatie geven voor willekeurige voorwaarden hetzelfde resultaat', async () => {
+test('The SQL filter and JS evaluation give the same result for arbitrary conditions', async () => {
   const p = await setup();
   const rand = rng(42);
   await seedDocs(p, rand, 80);
@@ -167,7 +167,7 @@ test('SQL-filter en JS-evaluatie geven voor willekeurige voorwaarden hetzelfde r
       assert.deepEqual(
         [...viaSql].sort(),
         [...viaJs].sort(),
-        `Verschil voor ${JSON.stringify(input)} en subject ${JSON.stringify(s)}\nSQL: ${sql}\nparams: ${JSON.stringify(params)}`,
+        `Difference for ${JSON.stringify(input)} and subject ${JSON.stringify(s)}\nSQL: ${sql}\nparams: ${JSON.stringify(params)}`,
       );
       checked++;
     }
@@ -175,7 +175,7 @@ test('SQL-filter en JS-evaluatie geven voor willekeurige voorwaarden hetzelfde r
   assert.ok(checked > 10000);
 });
 
-test('Lijsten bevatten precies de records die per stuk leesbaar zijn (inclusief deny en $can)', async () => {
+test('Lists contain exactly the records that are readable one by one (including deny and $can)', async () => {
   const p = await setup();
   await seedDocs(p, rng(7), 60);
   for (let i = 0; i < 40; i++) await p.records.create(SYSTEM_SUBJECT, 'comment', { doc: `d${i}`, body: `reactie ${i}` });
@@ -186,14 +186,14 @@ test('Lijsten bevatten precies de records die per stuk leesbaar zijn (inclusief 
       const readable: string[] = [];
       for (const id of all) if (await p.access.canId(s, table, 'read', id)) readable.push(id);
       readable.sort();
-      assert.deepEqual(listed, readable, `tabel ${table}, subject ${JSON.stringify(s.roles)}`);
+      assert.deepEqual(listed, readable, `table ${table}, subject ${JSON.stringify(s.roles)}`);
     }
   }
 });
 
-test('Een deny-regel wint van allow, behalve voor uitgezonderde rollen', async () => {
+test('A deny rule wins over allow, except for exempt roles', async () => {
   const p = await setup();
-  await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 's1', title: 'geheim', team: 'red', secret: true });
+  await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 's1', title: 'secret', team: 'red', secret: true });
   const r1: Subject = { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red' } };
   const boss: Subject = { id: 'u2', roles: ['boss'], groups: [], attrs: {} };
   assert.equal(await p.access.canId(r1, 'doc', 'read', 's1'), false);
@@ -203,48 +203,48 @@ test('Een deny-regel wint van allow, behalve voor uitgezonderde rollen', async (
   assert.match(e.reason, /t\.doc\.secret/);
 });
 
-test('Veldrechten: vereniging per record, filteren alleen op velden die overal zichtbaar zijn', async () => {
+test('Field permissions: union per record, filtering only on fields that are visible everywhere', async () => {
   const p = await setup();
-  await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'a', title: 'A', team: 'red', level: 0, notes: 'interne notitie' });
-  await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'b', title: 'B', team: 'blue', level: 3, notes: 'andere notitie' });
+  await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'a', title: 'A', team: 'red', level: 0, notes: 'internal note' });
+  await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'b', title: 'B', team: 'blue', level: 3, notes: 'other note' });
   const both: Subject = { id: 'u1', roles: ['r1', 'r2'], groups: [], attrs: { team: 'red' } };
   const a = await p.records.get(both, 'doc', 'a');
   const b = await p.records.get(both, 'doc', 'b');
-  assert.equal(a.notes, 'interne notitie', 'via t.doc.team alle velden');
-  assert.equal(b.notes, undefined, 'alleen via t.doc.level: beperkte velden');
+  assert.equal(a.notes, 'internal note', 'all fields through t.doc.team');
+  assert.equal(b.notes, undefined, 'only through t.doc.level: limited fields');
   assert.deepEqual(Object.keys(b).filter((k) => !k.startsWith('_')).sort(), ['id', 'level', 'owner', 'title']);
   await assert.rejects(async () => await p.records.list(both, 'doc', { filter: { team: 'blue' } }), /cannot filter on 'team'/);
   assert.equal((await p.records.list(both, 'doc', { filter: { level: { $gte: 3 } } })).total, 1);
 });
 
-test('Aanmaken en wijzigen: create-regel, schrijfbare velden en check na wijziging', async () => {
+test('Create and update: create rule, writable fields and check after the change', async () => {
   const p = await setup();
   const r1: Subject = { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red' } };
-  const doc = await p.records.create(r1, 'doc', { title: 'Nieuw', team: 'red', level: 1 });
-  assert.equal(doc.title, 'Nieuw');
+  const doc = await p.records.create(r1, 'doc', { title: 'New', team: 'red', level: 1 });
+  assert.equal(doc.title, 'New');
   await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'blue' }), /not allowed to create this record/);
   await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'red', score: 3 }), /may not fill in these fields: score/);
   await assert.rejects(async () => await p.records.create(r1, 'doc', { title: 'X', team: 'red', created_by: 'u2' }), /managed by the system/);
   await assert.rejects(async () => await p.records.update(r1, 'doc', doc.id, { level: 5 }), /may not change these fields: level/);
   await assert.rejects(async () => await p.records.update(r1, 'doc', doc.id, { team: 'blue' }), /outside your permissions/);
-  const updated = await p.records.update(r1, 'doc', doc.id, { title: 'Aangepast', level: 1 });
-  assert.equal(updated.title, 'Aangepast');
+  const updated = await p.records.update(r1, 'doc', doc.id, { title: 'Changed', level: 1 });
+  assert.equal(updated.title, 'Changed');
   const tl = await p.records.timeline(r1, 'doc', doc.id);
   assert.deepEqual(tl.map((e) => e.kind), ['created', 'updated']);
   assert.deepEqual(Object.keys(tl[1].data.changes as object), ['title']);
 });
 
-test('Niet-leesbare records bestaan niet voor de gebruiker (404), ook niet via verwijzingen', async () => {
+test('Unreadable records do not exist for the user (404), not even through references', async () => {
   const p = await setup();
   await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'blue1', title: 'Blauw', team: 'blue' });
   const r1: Subject = { id: 'u1', roles: ['r1'], groups: [], attrs: { team: 'red' } };
   await assert.rejects(async () => await p.records.get(r1, 'doc', 'blue1'), (e: any) => e.status === 404);
   await assert.rejects(async () => await p.records.update(r1, 'doc', 'blue1', { title: 'x' }), (e: any) => e.status === 404);
   await assert.rejects(async () => await p.records.timeline(r1, 'doc', 'blue1'), (e: any) => e.status === 404);
-  await assert.rejects(async () => await p.records.get(r1, 'doc', 'bestaat-niet'), (e: any) => e.status === 404);
+  await assert.rejects(async () => await p.records.get(r1, 'doc', 'does-not-exist'), (e: any) => e.status === 404);
 });
 
-test('Uitleg schermt waarden af van velden die de vrager niet mag zien', async () => {
+test('The explanation masks values of fields that the requester may not see', async () => {
   const p = await setup();
   await p.records.create(SYSTEM_SUBJECT, 'doc', { id: 'c', title: 'C', team: 'blue', level: 3 });
   const r2: Subject = { id: 'u2', roles: ['r2'], groups: [], attrs: {} };
@@ -253,7 +253,7 @@ test('Uitleg schermt waarden af van velden die de vrager niet mag zien', async (
   assert.equal(e.allowed, true);
   assert.ok(e.policies.every((x) => x.roleMatch || x.roles.length === 0));
   const text = JSON.stringify(e.policies.flatMap((x) => x.trace));
-  assert.ok(!text.includes('"blue"'), 'waarde van team mag niet in de uitleg staan');
+  assert.ok(!text.includes('"blue"'), 'the value of team must not be in the explanation');
   assert.ok(text.includes('level (3)'));
 });
 
@@ -300,7 +300,7 @@ test('An integer stored earlier outside the range stays as it is when other fiel
   assert.ok(await p.store.get(`SELECT 1 AS x FROM "doc" WHERE "id" = 'old' AND "level" = ?`, [big]), 'the stored value is unchanged');
 });
 
-test('Beleid wordt bij het laden gevalideerd', async () => {
+test('Policies are validated on load', async () => {
   const bad = (policy: object) => async () =>
     Platform.create({ ...(await testDb()), modules: [coreModule, { ...testModule, name: 'bad', tables: [], policies: [policy as any] }, { ...testModule, policies: [] }] });
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], when: { nope: 1 } }), /Unknown field 'nope'/);
@@ -312,7 +312,7 @@ test('Beleid wordt bij het laden gevalideerd', async () => {
   await assert.rejects(bad({ id: 'x', table: 'doc', actions: ['read'], fields: { read: ['bestaat_niet'] } }), /unknown field/);
 });
 
-test('Systeemvelden en geheime velden zijn nooit via de API te lezen of te schrijven', async () => {
+test('System fields and secret fields can never be read or written through the API', async () => {
   const p = await setup();
   const anne = { id: 'admin', roles: ['admin'], groups: [], attrs: {} } as Subject;
   await p.issueToken('u1');

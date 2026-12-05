@@ -1,18 +1,18 @@
 {{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
 {{- if ne (int .Values.replicaCount) 1 }}
-{{- fail "Servry draait nu op SQLite en ondersteunt precies één replica (replicaCount: 1). Meer replica's komen met PostgreSQL (CloudNativePG)." }}
+{{- fail "Servry currently runs on SQLite and supports exactly one replica (replicaCount: 1). More replicas come with PostgreSQL (CloudNativePG)." }}
 {{- end }}
 {{- if and .Values.events.enabled (not .Values.events.sink) }}
-{{- fail "events.enabled vraagt om events.sink (de URL van de broker of de Strimzi Kafka Bridge)." }}
+{{- fail "events.enabled requires events.sink (the URL of the broker or the Strimzi Kafka Bridge)." }}
 {{- end }}
 {{- if not (has .Values.events.kind (list "http" "kafka-bridge")) }}
-{{- fail "events.kind moet 'http' of 'kafka-bridge' zijn." }}
+{{- fail "events.kind must be 'http' or 'kafka-bridge'." }}
 {{- end }}
 {{- if not (has .Values.otel.protocol (list "http/protobuf" "http/json")) }}
-{{- fail "otel.protocol moet 'http/protobuf' of 'http/json' zijn (OTLP via gRPC wordt niet ondersteund; gebruik poort 4318 van de Collector)." }}
+{{- fail "otel.protocol must be 'http/protobuf' or 'http/json' (OTLP over gRPC is not supported; use port 4318 of the Collector)." }}
 {{- end }}
 {{- if not (has .Values.logs.format (list "json" "text")) }}
-{{- fail "logs.format moet 'json' of 'text' zijn." }}
+{{- fail "logs.format must be 'json' or 'text'." }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -22,7 +22,7 @@ metadata:
     {{- include "servry.labels" . | nindent 4 }}
 spec:
   replicas: 1
-  # Eén schrijver op het SQLite-volume: eerst de oude pod stoppen, dan de nieuwe starten.
+  # One writer on the SQLite volume: stop the old pod first, then start the new one.
   strategy:
     type: Recreate
   selector:
@@ -51,7 +51,7 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      # Servry praat niet met de Kubernetes-API: geen token in de pod, geen service-omgevingsvariabelen.
+      # Servry does not talk to the Kubernetes API: no token in the pod, no service environment variables.
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 30
@@ -85,7 +85,7 @@ spec:
               value: {{ .Values.logs.format | quote }}
             - name: SERVRY_LOG_LEVEL
               value: {{ .Values.logs.level | quote }}
-            # Kubernetes-resource-attributen voor OpenTelemetry (semantische conventies k8s.*).
+            # Kubernetes resource attributes for OpenTelemetry (semantic conventions k8s.*).
             - name: K8S_POD_NAME
               valueFrom:
                 fieldRef:
@@ -177,7 +177,7 @@ spec:
               port: ops
             periodSeconds: 5
           lifecycle:
-            # Geef de load balancer tijd om de pod uit de endpoints te halen voordat de server stopt.
+            # Give the load balancer time to remove the pod from the endpoints before the server stops.
             preStop:
               exec:
                 command: ["sleep", "5"]

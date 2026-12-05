@@ -1,7 +1,7 @@
 {
   "name": "@servry/core",
   "version": "0.1.0",
-  "description": "Servry Core: datamodel, rechtenmodel, SLA-motor, tijdlijn en API. De gedeelde basis voor alle Servry-modules.",
+  "description": "Servry Core: data model, access model, SLA engine, timeline and API. The shared foundation for all Servry modules.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "exports": {

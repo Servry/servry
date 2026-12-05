@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// HTTP-API zonder framework: een kleine router, JSON in en uit, en statische bestanden voor de web-UI.
+// HTTP API without a framework: a small router, JSON in and out, and static files for the web UI.
 
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -13,11 +13,11 @@ import { tracer, type Span } from './otel/trace.ts';
 import { log } from './otel/log.ts';
 
 export interface ServerOptions {
-  /** Ontwikkelmodus: inloggen met de header x-servry-user (alleen lokaal gebruiken!). */
+  /** Development mode: sign in with the x-servry-user header (use locally only!). */
   dev?: boolean;
-  /** Map met de statische web-UI. */
+  /** Folder with the static web UI. */
   webRoot?: string;
-  /** Maximale grootte van een request body in bytes. */
+  /** Maximum size of a request body in bytes. */
   maxBody?: number;
 }
 
@@ -102,7 +102,7 @@ async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
 const isAdmin = (s: Subject): boolean => s.roles.includes('admin');
 
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-/** Bekende methoden volgens de HTTP-semantiek van OpenTelemetry; andere worden '_OTHER'. */
+/** Known methods according to the OpenTelemetry HTTP semantics; others become '_OTHER'. */
 const SEMCONV_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'CONNECT', 'TRACE']);
 
 function coreRoutes(opts: ServerOptions): Route[] {
@@ -279,7 +279,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
   const routes = [...coreRoutes(opts), ...platform.modules.flatMap((m) => m.routes ?? [])].map(compile);
   const webRoot = opts.webRoot ? resolve(opts.webRoot) : null;
   const maxBody = opts.maxBody ?? 1_000_000;
-  // Het label 'route' is het routepatroon (bijv. /api/t/:table/:id), niet het pad: zo blijft het aantal reeksen klein.
+  // The 'route' label is the route pattern (e.g. /api/t/:table/:id), not the path: this keeps the number of series small.
   const requests = platform.metrics.counter('servry_http_requests_total', 'HTTP requests by method, route and status', ['method', 'route', 'status']);
   const duration = platform.metrics.histogram('servry_http_request_duration_seconds', 'Duration of HTTP requests in seconds', ['method', 'route']);
 
@@ -332,7 +332,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const started = process.hrtime.bigint();
     const state = { route: 'unmatched' };
-    // Eén SERVER-span per verzoek (OTel HTTP-semantiek). Een traceparent van de aanroeper zet diens trace voort.
+    // One SERVER span per request (OTel HTTP semantics). A traceparent from the caller continues its trace.
     const rawMethod = req.method ?? '';
     const spanMethod = SEMCONV_METHODS.has(rawMethod) ? rawMethod : '_OTHER';
     const span = tracer.startSpan(spanMethod === '_OTHER' ? 'HTTP' : spanMethod, {
@@ -392,7 +392,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
         route.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
         let subject: Subject | null;
         if (route.auth === 'none') {
-          // Open routes (bijv. een webhook met een eigen token) controleren zelf; een onbekend token is hier geen fout.
+          // Open routes (e.g. a webhook with its own token) check for themselves; an unknown token is not an error here.
           try {
             subject = await authenticate(req);
           } catch {

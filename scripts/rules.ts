@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Controles op de harde regels uit AGENTS.md die een machine kan nagaan:
-// - regel 1: geen npm-afhankelijkheden (alleen de eigen workspaces mogen naar elkaar verwijzen);
-// - regel 2: TypeScript die Node zonder build-stap uitvoert (geen enum, namespace of parameter properties,
-//   relatieve imports met extensie);
-// - regel 3: de SPDX-kop in elk bronbestand.
-// Hier staan alleen pure functies; scripts/check-rules.ts leest de bestanden en meldt de uitkomst.
+// Checks for the hard rules from AGENTS.md that a machine can verify:
+// - rule 1: no npm dependencies (only the project's own workspaces may refer to each other);
+// - rule 2: TypeScript that Node runs without a build step (no enum, namespace or parameter properties,
+//   relative imports with an extension);
+// - rule 3: the SPDX header in every source file.
+// Only pure functions live here; scripts/check-rules.ts reads the files and reports the result.
 
 import * as nodeModule from 'node:module';
 
@@ -14,15 +14,15 @@ export interface Violation {
   line?: number;
 }
 
-// ---- Regel 3: SPDX-kop ----
+// ---- Rule 3: SPDX header ----
 
 const SPDX_TAG = 'SPDX-License-Identifier: AGPL-3.0-or-later';
-/** De kop moet in de eerste regels staan; ruimte voor bijv. een shebang of `<!DOCTYPE html>`. */
+/** The header must be in the first lines; room for e.g. a shebang or `<!DOCTYPE html>`. */
 const SPDX_MAX_LINE = 3;
 const SPDX_EXTENSIONS = new Set(['.ts', '.js', '.mjs', '.cjs', '.yml', '.yaml', '.tpl', '.css', '.html', '.sh']);
 const SPDX_FILENAMES = new Set(['Containerfile', 'Dockerfile']);
 
-/** Of een bestand (pad met `/`) een SPDX-kop moet hebben. */
+/** Whether a file (path with `/`) must have an SPDX header. */
 export function needsSpdx(path: string): boolean {
   const name = path.slice(path.lastIndexOf('/') + 1);
   if (SPDX_FILENAMES.has(name)) return true;
@@ -36,12 +36,12 @@ export function checkSpdx(path: string, text: string): Violation[] {
   return [{ file: path, line: 1, message: `the header "${SPDX_TAG}" is missing from the first ${SPDX_MAX_LINE} lines` }];
 }
 
-// ---- Regel 2: TypeScript zonder build-stap ----
+// ---- Rule 2: TypeScript without a build step ----
 
 /**
- * Laat Node zelf beoordelen of het bestand met native type stripping uitvoerbaar is. Dat vangt enum,
- * namespace, parameter properties en andere syntaxis die een build-stap nodig heeft, ook in bestanden
- * die geen test laadt.
+ * Lets Node itself judge whether the file can run with native type stripping. That catches enum,
+ * namespace, parameter properties and other syntax that needs a build step, also in files
+ * that no test loads.
  */
 export function checkTypeScriptSyntax(path: string, text: string): Violation[] {
   const strip = (nodeModule as { stripTypeScriptTypes?: (code: string, options: { mode: 'strip' }) => string })
@@ -64,11 +64,11 @@ export function checkTypeScriptSyntax(path: string, text: string): Violation[] {
   }
 }
 
-/** `from '…'`, `import '…'` en `import('…')` met een relatief pad. */
+/** `from '…'`, `import '…'` and `import('…')` with a relative path. */
 const RELATIVE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]*)\1/g;
 const ALLOWED_IMPORT_EXTENSION = /\.(ts|js|mjs|cjs|json)$/;
 
-/** Relatieve imports moeten de volledige bestandsnaam hebben, want Node vult geen extensie aan. */
+/** Relative imports must have the full file name, because Node does not add an extension. */
 export function checkRelativeImports(path: string, text: string): Violation[] {
   const out: Violation[] = [];
   text.split('\n').forEach((line, index) => {
@@ -82,12 +82,12 @@ export function checkRelativeImports(path: string, text: string): Violation[] {
   return out;
 }
 
-// ---- Regel 1: geen npm-afhankelijkheden ----
+// ---- Rule 1: no npm dependencies ----
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 const BUNDLE_FIELDS = ['bundleDependencies', 'bundledDependencies'];
 
-/** In een package.json mogen alleen de eigen workspaces als afhankelijkheid staan. */
+/** A package.json may only list the project's own workspaces as dependencies. */
 export function checkManifest(path: string, manifest: Record<string, unknown>, workspaceNames: Set<string>): Violation[] {
   const out: Violation[] = [];
   for (const field of DEPENDENCY_FIELDS) {
@@ -120,8 +120,8 @@ interface LockEntry {
 }
 
 /**
- * package-lock.json mag alleen de root, de workspaces en koppelingen naar workspaces bevatten.
- * Elk ander item is een extern pakket dat via `npm install` is binnengekomen.
+ * package-lock.json may only contain the root, the workspaces and links to workspaces.
+ * Any other entry is an external package that came in through `npm install`.
  */
 export function checkLockfile(path: string, lock: Record<string, unknown>, workspacePaths: Set<string>): Violation[] {
   const packages = lock.packages;
@@ -145,7 +145,7 @@ export function checkLockfile(path: string, lock: Record<string, unknown>, works
   return out;
 }
 
-/** Of een map (bijv. `packages/core`) onder een workspace-patroon (bijv. `packages/*`) valt. */
+/** Whether a folder (e.g. `packages/core`) falls under a workspace pattern (e.g. `packages/*`). */
 export function matchesWorkspace(dir: string, pattern: string): boolean {
   const dirParts = dir.split('/');
   const patternParts = pattern.replace(/\/+$/, '').split('/');

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Eén beleidsregel, twee vertalingen: naar een SQL-filter (voor lijsten) en naar een JS-predicaat
-// (voor één record of een nog niet opgeslagen record). Beide volgen exact dezelfde NULL-semantiek;
-// de tests controleren dat ze altijd hetzelfde antwoord geven.
+// One policy rule, two translations: to a SQL filter (for lists) and to a JS predicate
+// (for one record or a record not yet stored). Both follow exactly the same NULL semantics;
+// the tests check that they always give the same answer.
 
 import type { Action, Cond, CmpOp, Operand } from './policy.ts';
 import { isUserRef } from './policy.ts';
@@ -13,9 +13,9 @@ export interface Subject {
   name?: string;
   roles: string[];
   groups: string[];
-  /** Extra eigenschappen, aangevuld door modules (bijv. account_ids voor klanten). */
+  /** Extra properties, added by modules (e.g. account_ids for customers). */
   attrs: Record<string, unknown>;
-  /** Systeemprocessen (hooks, connectoren) omzeilen het beleid, maar worden wel gelogd. */
+  /** System processes (hooks, connectors) bypass the policies, but are logged. */
   system?: boolean;
 }
 
@@ -26,9 +26,9 @@ export interface CompileEnv {
   schema: SchemaRegistry;
   depth: number;
   aliases: { n: number };
-  /** SQL-filter voor een andere tabel (voor $can). */
+  /** SQL filter for another table (for $can). */
   refFilter: (table: string, action: Action, alias: string, params: SqlValue[], depth: number) => string;
-  /** Recordcontrole voor een andere tabel (voor $can). */
+  /** Record check for another table (for $can). */
   refCan: (table: string, action: Action, id: string, depth: number) => Promise<boolean>;
 }
 
@@ -43,7 +43,7 @@ export function resolveOperand(v: Operand, subject: Subject): unknown {
   return isUserRef(v) ? subjectValue(subject, v.$user) : v;
 }
 
-/** Zet een waarde om naar het vergelijkingstype van het veld, zodat SQL en JS hetzelfde vergelijken. */
+/** Converts a value to the field's comparison type, so SQL and JS compare the same way. */
 export function coerce(field: FieldDef, v: unknown): string | number | null {
   if (v === null || v === undefined) return null;
   switch (field.type) {
@@ -253,8 +253,8 @@ export interface TraceLine {
 }
 
 /**
- * Leesbare uitleg van een voorwaarde voor een record: per onderdeel waar of niet waar, en waarom.
- * Waarden van velden in `hidden` worden afgeschermd, zodat de uitleg zelf geen gegevens lekt.
+ * Readable explanation of a condition for a record: per part true or false, and why.
+ * Values of fields in `hidden` are masked, so the explanation itself does not leak data.
  */
 export async function trace(
   c: Cond,
@@ -285,7 +285,7 @@ export async function trace(
     }
     case 'not': {
       const idx = out.length;
-      out.push({ depth, text: 'niet:', result: false });
+      out.push({ depth, text: 'not:', result: false });
       const result = !(await trace(c.item, row, table, env, depth + 1, out, hidden));
       out[idx].result = result;
       return result;

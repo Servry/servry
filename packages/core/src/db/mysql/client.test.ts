@@ -83,7 +83,7 @@ async function setup(socket: Socket, read: ReturnType<typeof peer>) {
 }
 
 for (const modern of [false, true]) {
-  test('handshake, auth-switch, statements, LRU en foutcode met DEPRECATE_EOF=' + modern, async () => {
+  test('handshake, auth-switch, statements, LRU and error code with DEPRECATE_EOF=' + modern, async () => {
     const password = randomBytes(12).toString('hex');
     await fake(async s => {
       const read = peer(s);
@@ -135,7 +135,7 @@ for (const modern of [false, true]) {
   });
 }
 
-test('volledige aanmelding zonder TLS vraagt expliciete RSA-toestemming', async () => {
+test('full authentication without TLS requires explicit RSA permission', async () => {
   const password = randomBytes(12).toString('hex');
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   for (const allow of [false, true]) {
@@ -160,7 +160,7 @@ test('volledige aanmelding zonder TLS vraagt expliciete RSA-toestemming', async 
   }
 });
 
-test('fuzz: ongeldige lengtes, volgnummers, binaire rijen en afgebroken handshakes', async () => {
+test('fuzz: invalid lengths, sequence numbers, binary rows and aborted handshakes', async () => {
   for (let i = 0; i < 32; i++) {
     const bytes = createHash('sha256').update(String(i)).digest();
     await fake(async s => {
@@ -185,7 +185,7 @@ test('A number beyond the safe integer range is sent as DOUBLE, a safe integer a
   assert.equal(parameters(1, [1e20]).subarray(13).readDoubleLE(), 1e20);
 });
 
-test('MySQL met TLS, parameters, transacties, FOUND_ROWS en grote pakketten', { skip: !process.env.SERVRY_TEST_MYSQL_URL }, async () => {
+test('MySQL with TLS, parameters, transactions, FOUND_ROWS and large packets', { skip: !process.env.SERVRY_TEST_MYSQL_URL }, async () => {
   const ca = process.env.SERVRY_TEST_MYSQL_CA;
   const d = createMysqlDriver(process.env.SERVRY_TEST_MYSQL_URL!, 'mysql', { ca: ca && readFileSync(ca), max: 1 });
   try {

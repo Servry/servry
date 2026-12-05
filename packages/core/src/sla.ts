@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// SLA-rekenwerk: kantooruren met tijdzone (inclusief zomer-/wintertijd), feestdagen en pauzeren.
-// Bewust losse, pure functies: herbruikbaar door elke module (Case Management, later ITSM) en goed te testen.
+// SLA calculations: business hours with a time zone (including daylight saving time), holidays and pausing.
+// Deliberately separate, pure functions: reusable by every module (Case Management, later ITSM) and easy to test.
 
 import type { Row } from './schema.ts';
 
 export interface Calendar {
   mode: '24x7' | 'business';
-  /** Begin en einde van de werkdag in lokale tijd, 'UU:MM'. */
+  /** Start and end of the working day in local time, 'HH:MM'. */
   start: string;
   end: string;
-  /** ISO-weekdagen: 1 = maandag … 7 = zondag. */
+  /** ISO weekdays: 1 = Monday … 7 = Sunday. */
   days: number[];
   timezone: string;
-  /** Lokale datums 'JJJJ-MM-DD' waarop niet gewerkt wordt. */
+  /** Local dates 'YYYY-MM-DD' that are not working days. */
   holidays: string[];
 }
 
@@ -62,14 +62,14 @@ function localParts(t: number, tz: string): LocalParts {
   return { y: p.year, m: p.month, d: p.day, h: p.hour === 24 ? 0 : p.hour, min: p.minute };
 }
 
-/** Verschil tussen lokale tijd en UTC op tijdstip t, in milliseconden. */
+/** Difference between local time and UTC at time t, in milliseconds. */
 function offsetAt(t: number, tz: string): number {
   const p = localParts(t, tz);
   const asUtc = Date.UTC(p.y, p.m - 1, p.d, p.h, p.min);
   return asUtc - Math.floor(t / MIN) * MIN;
 }
 
-/** Zet een lokale kloktijd in een tijdzone om naar een UTC-tijdstip. */
+/** Converts a local clock time in a time zone to a UTC instant. */
 export function zonedToUtc(y: number, m: number, d: number, h: number, min: number, tz: string): number {
   const guess = Date.UTC(y, m - 1, d, h, min);
   let t = guess - offsetAt(guess, tz);
@@ -97,7 +97,7 @@ function nextDay(day: Day): Day {
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
 }
 
-/** Werkvenster van een lokale dag als UTC-tijdstippen, of null als het geen werkdag is. */
+/** Working window of a local day as UTC instants, or null if it is not a working day. */
 function windowFor(day: Day, cal: Calendar): [number, number] | null {
   const dow = new Date(Date.UTC(day.y, day.m - 1, day.d)).getUTCDay();
   const iso = dow === 0 ? 7 : dow;
@@ -112,7 +112,7 @@ function windowFor(day: Day, cal: Calendar): [number, number] | null {
 
 const MAX_DAYS = 3700;
 
-/** Tijdstip dat `minutes` werkminuten na `start` ligt. */
+/** The instant that lies `minutes` working minutes after `start`. */
 export function addBusinessMinutes(start: Date, minutes: number, cal: Calendar): Date {
   if (cal.mode === '24x7') return new Date(start.getTime() + minutes * MIN);
   let remaining = minutes * MIN;
@@ -134,7 +134,7 @@ export function addBusinessMinutes(start: Date, minutes: number, cal: Calendar):
   throw new Error('No working days found in the SLA calendar');
 }
 
-/** Aantal werkminuten tussen twee tijdstippen (0 als b vóór a ligt). */
+/** Number of working minutes between two instants (0 if b is before a). */
 export function businessMinutesBetween(a: Date, b: Date, cal: Calendar): number {
   const s = a.getTime();
   const e = b.getTime();
@@ -151,7 +151,7 @@ export function businessMinutesBetween(a: Date, b: Date, cal: Calendar): number 
       const to = Math.min(w[1], e);
       if (to > from) total += to - from;
     } else {
-      // Ook op niet-werkdagen stoppen zodra we voorbij het einde zijn.
+      // Also stop on non-working days as soon as we are past the end.
       if (zonedToUtc(day.y, day.m, day.d, 0, 0, cal.timezone) >= e) break;
     }
     day = nextDay(day);
@@ -163,10 +163,10 @@ export type SlaStatus = 'none' | 'ok' | 'warning' | 'breached' | 'met' | 'missed
 
 export interface SlaState {
   status: SlaStatus;
-  /** Verbruikt percentage van de doeltijd. */
+  /** Percentage of the target time used. */
   percent: number | null;
   due: string | null;
-  /** Resterende werkminuten (negatief als de deadline voorbij is). */
+  /** Remaining working minutes (negative if the deadline has passed). */
   remaining_minutes: number | null;
   target_minutes: number | null;
 }
@@ -205,7 +205,7 @@ export interface SlaTargets {
   [priority: string]: { response?: number; resolution?: number };
 }
 
-/** Leest de kalender uit een sla_policy-record. */
+/** Reads the calendar from an sla_policy record. */
 export function calendarFromPolicy(p: Row | undefined): Calendar {
   if (!p) return DEFAULT_CALENDAR;
   return {

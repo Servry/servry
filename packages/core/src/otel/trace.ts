@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tracing volgens OpenTelemetry en W3C Trace Context, zonder afhankelijkheden.
+// Tracing according to OpenTelemetry and W3C Trace Context, without dependencies.
 //
-// De tracer houdt de actieve span bij met AsyncLocalStorage, zodat alles wat tijdens een verzoek gebeurt
-// (records, hooks, CloudEvents, uitgaande HTTP-aanroepen) bij dezelfde trace hoort. Zonder exporter
-// maakt de tracer niets op, maar geeft hij de context van de aanroeper wel door (zoals de OTel-API dat
-// doet zonder SDK): een CloudEvent krijgt dan nog steeds de traceparent van het verzoek dat het veroorzaakte.
+// The tracer keeps track of the active span with AsyncLocalStorage, so everything that happens during a request
+// (records, hooks, CloudEvents, outgoing HTTP calls) belongs to the same trace. Without an exporter
+// the tracer records nothing, but it does pass on the caller's context (as the OTel API does
+// without an SDK): a CloudEvent then still gets the traceparent of the request that caused it.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
@@ -14,13 +14,13 @@ export type AttributeValue = string | number | boolean | string[] | number[] | b
 export type Attributes = Record<string, AttributeValue | null | undefined>;
 
 export interface SpanContext {
-  /** 32 hex-tekens. Leeg bij een ongeldige context. */
+  /** 32 hex characters. Empty for an invalid context. */
   traceId: string;
-  /** 16 hex-tekens. */
+  /** 16 hex characters. */
   spanId: string;
   sampled: boolean;
   traceState?: string;
-  /** De context komt van een andere dienst (uit een traceparent-header). */
+  /** The context comes from another service (from a traceparent header). */
   remote?: boolean;
 }
 
@@ -52,8 +52,8 @@ export const newTraceId = (): string => randomBytes(16).toString('hex');
 export const newSpanId = (): string => randomBytes(8).toString('hex');
 
 /**
- * Leest een W3C traceparent-header (https://www.w3.org/TR/trace-context/). Versie 00 moet precies 55 tekens
- * zijn; een latere versie mag extra velden hebben. Versie ff, hoofdletters en id's met alleen nullen zijn ongeldig.
+ * Reads a W3C traceparent header (https://www.w3.org/TR/trace-context/). Version 00 must be exactly 55 characters;
+ * a later version may have extra fields. Version ff, upper case and all-zero ids are invalid.
  */
 export function parseTraceparent(header: string | undefined | null, tracestate?: string | null): SpanContext | null {
   if (!header) return null;
@@ -75,7 +75,7 @@ export function formatTraceparent(ctx: SpanContext | undefined | null): string |
   return `00-${ctx.traceId}-${ctx.spanId}-${ctx.sampled ? '01' : '00'}`;
 }
 
-// Tijd in nanoseconden sinds 1970, met de precisie van hrtime en zonder afrondingsfouten van een Number.
+// Time in nanoseconds since 1970, with the precision of hrtime and without the rounding errors of a Number.
 const BASE_NS = BigInt(Date.now()) * 1_000_000n;
 const BASE_HR = process.hrtime.bigint();
 export const nowNs = (): bigint => BASE_NS + (process.hrtime.bigint() - BASE_HR);
@@ -83,13 +83,13 @@ export const nowNs = (): bigint => BASE_NS + (process.hrtime.bigint() - BASE_HR)
 // ---------------------------------------------------------------------------------------------------------
 // Samplers
 
-/** Beslist of een nieuwe span wordt opgenomen. parent is de context van de ouder (lokaal of van een andere dienst). */
+/** Decides whether a new span is recorded. parent is the parent's context (local or from another service). */
 export type Sampler = (traceId: string, parent: SpanContext | undefined) => boolean;
 
 export const alwaysOn: Sampler = () => true;
 export const alwaysOff: Sampler = () => false;
 
-/** Neemt een vast deel van de traces op, deterministisch op de laatste 56 bits van de trace-id. */
+/** Records a fixed share of traces, deterministically on the last 56 bits of the trace id. */
 export function traceIdRatio(ratio: number): Sampler {
   const r = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : 1;
   if (r >= 1) return alwaysOn;
@@ -98,12 +98,12 @@ export function traceIdRatio(ratio: number): Sampler {
   return (traceId) => BigInt(`0x${traceId.slice(-14)}`) < bound;
 }
 
-/** Volgt de beslissing van de ouder; alleen een nieuwe trace (zonder ouder) gaat naar de root-sampler. */
+/** Follows the parent's decision; only a new trace (without a parent) goes to the root sampler. */
 export function parentBased(root: Sampler): Sampler {
   return (traceId, parent) => (isValidContext(parent) ? parent.sampled : root(traceId, parent));
 }
 
-/** Sampler volgens OTEL_TRACES_SAMPLER en OTEL_TRACES_SAMPLER_ARG. Geeft null bij een onbekende naam. */
+/** Sampler according to OTEL_TRACES_SAMPLER and OTEL_TRACES_SAMPLER_ARG. Returns null for an unknown name. */
 export function samplerFromName(name: string | undefined, arg: string | undefined): Sampler | null {
   const ratio = arg === undefined || arg === '' ? 1 : Number(arg);
   switch ((name || 'parentbased_always_on').trim()) {
@@ -136,7 +136,7 @@ export class Span {
   readonly kind: SpanKind;
   readonly parentSpanId: string | undefined;
   readonly startNs: bigint;
-  /** Alleen een opgenomen span wordt geëxporteerd; een niet-opgenomen span draagt alleen de context. */
+  /** Only a recorded span is exported; a span that is not recorded only carries the context. */
   readonly recording: boolean;
   name: string;
   endNs: bigint | undefined;
@@ -189,7 +189,7 @@ export class Span {
     return this;
   }
 
-  /** Legt een fout vast als event 'exception' (OTel-semantiek) en zet de status op error. */
+  /** Records an error as an 'exception' event (OTel semantics) and sets the status to error. */
   recordException(err: unknown): this {
     const e = err instanceof Error ? err : new Error(String(err));
     this.addEvent('exception', { 'exception.type': e.name, 'exception.message': e.message, 'exception.stacktrace': e.stack });
@@ -198,7 +198,7 @@ export class Span {
 
   setStatus(code: StatusCode, message?: string): this {
     if (!this.recording || this.ended) return this;
-    // OK is definitief; daarna verandert de status niet meer.
+    // OK is final; after that the status no longer changes.
     if (this.status.code === 'ok') return this;
     this.status = code === 'error' && message ? { code, message: message.slice(0, 500) } : { code };
     return this;
@@ -230,7 +230,7 @@ export interface SpanProcessor {
 export interface StartSpanOptions {
   kind?: SpanKind;
   attributes?: Attributes;
-  /** Ouder van de span. Weggelaten: de actieve span. null: een nieuwe trace. */
+  /** Parent of the span. Omitted: the active span. null: a new trace. */
   parent?: SpanContext | null;
   links?: SpanLink[];
   startNs?: bigint;
@@ -240,10 +240,10 @@ export class Tracer {
   private als = new AsyncLocalStorage<SpanContext>();
   private processors: SpanProcessor[] = [];
   private sampler: Sampler = parentBased(alwaysOn);
-  /** traceparent lezen uit en meesturen met HTTP-verzoeken (OTEL_PROPAGATORS=tracecontext). */
+  /** Read traceparent from and send it with HTTP requests (OTEL_PROPAGATORS=tracecontext). */
   propagate = true;
 
-  /** Er is minstens één exporter: spans worden opgenomen. */
+  /** There is at least one exporter: spans are recorded. */
   get enabled(): boolean {
     return this.processors.length > 0;
   }
@@ -254,14 +254,14 @@ export class Tracer {
     if (opts.propagate !== undefined) this.propagate = opts.propagate;
   }
 
-  /** Terug naar de begintoestand: geen exporters, standaard-sampler, wel doorgeven. */
+  /** Back to the initial state: no exporters, default sampler, propagation on. */
   reset(): void {
     this.processors = [];
     this.sampler = parentBased(alwaysOn);
     this.propagate = true;
   }
 
-  /** Context van de actieve span, of undefined buiten een span. */
+  /** Context of the active span, or undefined outside a span. */
   active(): SpanContext | undefined {
     const c = this.als.getStore();
     return isValidContext(c) ? c : undefined;
@@ -272,7 +272,7 @@ export class Tracer {
     const kind = opts.kind ?? 'internal';
     const validParent = isValidContext(parent) ? parent : undefined;
     if (!this.enabled) {
-      // Geen exporter: niets opnemen, wel de context van de ouder doorgeven.
+      // No exporter: record nothing, but pass on the parent's context.
       return new Span({ name, kind, context: validParent ? { ...validParent, remote: false } : INVALID_CONTEXT, recording: false });
     }
     const traceId = validParent?.traceId ?? newTraceId();
@@ -292,19 +292,19 @@ export class Tracer {
           try {
             p.onEnd(s);
           } catch {
-            // Een kapotte exporter mag het verzoek niet breken.
+            // A broken exporter must not break the request.
           }
         }
       },
     });
   }
 
-  /** Voert fn uit met span als actieve span. */
+  /** Runs fn with span as the active span. */
   withSpan<T>(span: Span, fn: () => T): T {
     return this.als.run(span.context, fn);
   }
 
-  /** Start een span, voert fn ermee uit als actieve span en sluit hem af, ook bij een fout. */
+  /** Starts a span, runs fn with it as the active span and ends it, also on an error. */
   async inSpan<T>(name: string, opts: StartSpanOptions, fn: (span: Span) => Promise<T> | T): Promise<T> {
     const span = this.startSpan(name, opts);
     try {
@@ -317,7 +317,7 @@ export class Tracer {
     }
   }
 
-  /** Huidige context als traceparent (en tracestate), voor bijv. de CloudEvents-tracingextensie. */
+  /** Current context as traceparent (and tracestate), e.g. for the CloudEvents tracing extension. */
   current(): { traceparent: string; tracestate?: string } | null {
     const c = this.active();
     const tp = formatTraceparent(c);
@@ -325,7 +325,7 @@ export class Tracer {
     return c?.traceState ? { traceparent: tp, tracestate: c.traceState } : { traceparent: tp };
   }
 
-  /** Zet traceparent en tracestate in een headers-object. */
+  /** Puts traceparent and tracestate in a headers object. */
   inject(headers: Record<string, string>, ctx: SpanContext | undefined = this.active()): Record<string, string> {
     if (!this.propagate) return headers;
     const tp = formatTraceparent(ctx);
@@ -336,7 +336,7 @@ export class Tracer {
     return headers;
   }
 
-  /** Leest de context van de aanroeper uit binnenkomende headers. */
+  /** Reads the caller's context from incoming headers. */
   extract(headers: IncomingHttpHeaders): SpanContext | undefined {
     if (!this.propagate) return undefined;
     const tp = headers.traceparent;
@@ -354,7 +354,7 @@ export class Tracer {
   }
 }
 
-/** De tracer van dit proces, net als de globale TracerProvider van OpenTelemetry. */
+/** The tracer of this process, like the global TracerProvider of OpenTelemetry. */
 export const tracer = new Tracer();
 
 const redactUrl = (u: URL): string => {
@@ -367,9 +367,9 @@ const redactUrl = (u: URL): string => {
 };
 
 /**
- * fetch met een CLIENT-span volgens de HTTP-semantiek van OpenTelemetry. Stuurt de traceparent mee, zodat
- * de ontvanger (Knative, Kafka Bridge, een CRM) dezelfde trace kan voortzetten. De URL in de span bevat
- * geen inloggegevens en geen querystring.
+ * fetch with a CLIENT span according to the OpenTelemetry HTTP semantics. Sends the traceparent, so
+ * the receiver (Knative, Kafka Bridge, a CRM) can continue the same trace. The URL in the span contains
+ * no credentials and no query string.
  */
 export async function tracedFetch(
   f: typeof fetch,

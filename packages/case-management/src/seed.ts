@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Voorbeelddata met fictieve organisaties en personen, voor demo en ontwikkeling.
+// Sample data with fictional organisations and people, for the demo and development.
 
 import type { Platform } from '@servry/core';
 import { SYSTEM_SUBJECT } from '@servry/core';
