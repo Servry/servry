@@ -319,7 +319,7 @@ export class EventDispatcher {
     this.maxAttempts = Math.max(1, opts.maxAttempts ?? 20);
     const labels = ['sink'];
     p.metrics.counter('servry_events_delivered_total', 'Delivered events', labels);
-    p.metrics.counter('servry_events_delivery_failures_total', 'Mislukte afleverpogingen', labels);
+    p.metrics.counter('servry_events_delivery_failures_total', 'Failed delivery attempts', labels);
     p.metrics.counter('servry_events_dead_total', 'Events given up (failed too often)', labels);
   }
 

@@ -38,7 +38,7 @@ async function fetchEntity(cfg: RestConfig, m: EntityMapping, h: Record<string, 
   for (let page = 0; url && page < MAX_PAGES; page++) {
     // CLIENT-span per pagina; de traceparent gaat mee, zodat een CRM met tracing de aanroep kan koppelen.
     const res = await tracedFetch(fetchFn, url, { headers: h, signal: AbortSignal.timeout(15_000), redirect: 'error' }, { 'servry.crm.entity': m.path ?? '' });
-    if (!res.ok) throw new Error(`${url} gaf status ${res.status}`);
+    if (!res.ok) throw new Error(`${url} returned status ${res.status}`);
     const body = await res.json();
     const items = getPath(body, m.items);
     out.push(...mapItems(Array.isArray(items) ? items : [], m));

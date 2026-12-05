@@ -146,7 +146,7 @@ export class CrmSync {
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext) {
-        this.result.errors.push('account zonder external_id overgeslagen');
+        this.result.errors.push('skipped an account without external_id');
         continue;
       }
       await this.safely(`account ${ext}`, async () => {
@@ -170,7 +170,7 @@ export class CrmSync {
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext || !accountIds.has(ext) || a.sla_tier === undefined) continue;
-      await this.safely(`SLA-niveau ${ext}`, async () => {
+      await this.safely(`SLA tier ${ext}`, async () => {
         const policy = await this.resolvePolicy(a.sla_tier);
         const contractExt = `tier:${ext}`;
         if (policy) {
@@ -196,7 +196,7 @@ export class CrmSync {
     for (const c of batch.contacts ?? []) {
       const ext = str(c.external_id);
       if (!ext) {
-        this.result.errors.push('contactpersoon zonder external_id overgeslagen');
+        this.result.errors.push('skipped a contact without external_id');
         continue;
       }
       await this.safely(`contactpersoon ${ext}`, async () => {
@@ -210,7 +210,7 @@ export class CrmSync {
     for (const k of batch.contracts ?? []) {
       const ext = str(k.external_id);
       if (!ext) {
-        this.result.errors.push('contract zonder external_id overgeslagen');
+        this.result.errors.push('skipped a contract without external_id');
         continue;
       }
       await this.safely(`contract ${ext}`, async () => {

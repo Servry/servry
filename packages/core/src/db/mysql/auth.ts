@@ -28,7 +28,7 @@ function challenge(plugin: string, password: Buffer, salt: Buffer) {
 export async function login(packets: Packets, host: string, user: string, database: string,
     mode: string, password: string, ca?: string | Buffer, allowPublicKeyRetrieval = false) {
   const hello = new Reader(await response(packets));
-  if (hello.uint(1) !== 10) throw new Error('MySQL-handshake v10 vereist');
+  if (hello.uint(1) !== 10) throw new Error('MySQL handshake v10 required');
   hello.zero(); hello.bytes(4);
   const prefix = hello.bytes(8);
   if (hello.uint(1) !== 0) invalid();
@@ -42,7 +42,7 @@ export async function login(packets: Packets, host: string, user: string, databa
   let salt = Buffer.concat([prefix, tail.subarray(0, -1)]);
   let plugin = hello.zero().toString();
   const required = foundRows | connectDb | protocol41 | secureConnection | pluginAuth;
-  if ((offered & required) !== required) throw new Error('Vereiste MySQL-capabilities ontbreken');
+  if ((offered & required) !== required) throw new Error('Required MySQL capabilities are missing');
   let flags = required | (offered & (1 | transactions | deprecateEof));
   const tls = mode !== 'disabled';
   if (tls) {
@@ -54,7 +54,7 @@ export async function login(packets: Packets, host: string, user: string, databa
     await packets.write(header);
     await packets.wire.tls(host, mode === 'verify-identity', ca);
   }
-  if (password.includes('\0')) throw new Error('Nulteken in wachtwoord');
+  if (password.includes('\0')) throw new Error('Null character in password');
   const secret = Buffer.from(password);
   const token = challenge(plugin, secret, salt);
   await packets.write(Buffer.concat([header, Buffer.from(user + '\0'), le(token.length, 1), token,
@@ -76,7 +76,7 @@ export async function login(packets: Packets, host: string, user: string, databa
     const clear = Buffer.concat([secret, Buffer.alloc(1)]);
     if (tls) await packets.write(clear);
     else {
-      if (!allowPublicKeyRetrieval) throw new Error('Volledige MySQL-aanmelding vereist TLS of expliciete RSA-sleutelopvraag');
+      if (!allowPublicKeyRetrieval) throw new Error('Full MySQL authentication requires TLS or explicit RSA public key retrieval');
       await packets.write(Buffer.from([2]));
       const key = await response(packets);
       if (key[0] !== 1 || key.length > 16384) invalid();

@@ -120,11 +120,11 @@ function sortModules(modules: ServryModule[]): ServryModule[] {
   const state = new Map<string, 'busy' | 'done'>();
   const visit = (m: ServryModule, path: string[]) => {
     if (state.get(m.name) === 'done') return;
-    if (state.get(m.name) === 'busy') throw new Error(`Cirkelafhankelijkheid tussen modules: ${[...path, m.name].join(' → ')}`);
+    if (state.get(m.name) === 'busy') throw new Error(`Circular dependency between modules: ${[...path, m.name].join(' → ')}`);
     state.set(m.name, 'busy');
     for (const dep of m.dependsOn ?? []) {
       const d = byName.get(dep);
-      if (!d) throw new Error(`Module '${m.name}' heeft module '${dep}' nodig`);
+      if (!d) throw new Error(`Module '${m.name}' needs module '${dep}'`);
       visit(d, [...path, m.name]);
     }
     state.set(m.name, 'done');

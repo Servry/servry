@@ -73,7 +73,7 @@ test('checkRelativeImports: relatieve imports moeten een extensie hebben', () =>
     found.map((v) => v.line),
     [3, 4, 5, 6],
   );
-  assert.match(found[0].message, /zonder extensie/);
+  assert.match(found[0].message, /without an extension/);
 });
 
 test('checkManifest: alleen de eigen workspaces als afhankelijkheid', () => {

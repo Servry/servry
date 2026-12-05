@@ -56,7 +56,7 @@ class Connection {
       } else if (type === 5) throw new Error('MD5 authentication is not supported; use SCRAM-SHA-256');
       else if (type === 3 && stage === 'start') {
         reader.end();
-        if (!secure) throw new Error('Wachtwoordaanmelding vereist TLS');
+        if (!secure) throw new Error('Password authentication requires TLS');
         if (password === undefined) throw new Error('The password is missing');
         await this.wire.write(frame('p', string(password)));
         stage = 'password';

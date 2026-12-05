@@ -103,8 +103,8 @@ export class SchemaRegistry {
     for (const f of fields) {
       if (!NAME.test(f.name)) throw new Error(`Invalid field name '${f.name}' in '${tableName}'`);
       if (names.has(f.name)) throw new Error(`Field '${f.name}' already exists in '${tableName}'`);
-      if (f.type === 'reference' && !f.ref) throw new Error(`Referentieveld '${tableName}.${f.name}' mist 'ref'`);
-      if (f.type === 'choice' && !f.choices?.length) throw new Error(`Keuzeveld '${tableName}.${f.name}' mist 'choices'`);
+      if (f.type === 'reference' && !f.ref) throw new Error(`Reference field '${tableName}.${f.name}' lacks 'ref'`);
+      if (f.type === 'choice' && !f.choices?.length) throw new Error(`Choice field '${tableName}.${f.name}' lacks 'choices'`);
       names.add(f.name);
       table.fields.push(f);
     }

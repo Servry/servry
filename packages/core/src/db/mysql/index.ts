@@ -103,7 +103,7 @@ class Connection {
           return this.ok(await response(this.packets));
         }
         const statement = await this.statement(sql);
-        if (statement.count !== params.length) throw new Error('Onjuist aantal parameters');
+        if (statement.count !== params.length) throw new Error('Wrong number of parameters');
         await this.packets.command(0x17, parameters(statement.id, params));
         const first = await response(this.packets);
         if (first[0] === 0) return this.ok(first);

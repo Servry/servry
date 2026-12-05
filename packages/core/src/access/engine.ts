@@ -309,7 +309,7 @@ export class AccessEngine {
     if (s.system) reason = 'System process: policies do not apply';
     else if (denying.length) reason = `Denied by rule '${denying[0].id}'`;
     else if (!allowing.length) reason = 'No rule grants access (denied by default)';
-    else reason = `Toegestaan door ${allowing.map((p) => `'${p.id}'`).join(', ')}`;
+    else reason = `Allowed by ${allowing.map((p) => `'${p.id}'`).join(', ')}`;
     const fields = !allowed
       ? []
       : action === 'read'

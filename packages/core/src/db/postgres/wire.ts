@@ -26,7 +26,7 @@ export class Wire {
   async read(size: number): Promise<Buffer> {
     if (size === 0) return Buffer.alloc(0);
     for (;;) {
-      if (!this.alive()) throw new Error('Databaseverbinding verbroken');
+      if (!this.alive()) throw new Error('Database connection lost');
       const data = this.socket.read(size);
       if (data !== null) return data;
       await new Promise<void>(resolve => { this.wake = resolve; });
@@ -35,7 +35,7 @@ export class Wire {
   }
 
   async write(data: Buffer) {
-    if (!this.alive()) throw new Error('Databaseverbinding verbroken');
+    if (!this.alive()) throw new Error('Database connection lost');
     await new Promise<void>((resolve, reject) => this.socket.write(data, error =>
       error ? reject(new Error('Sending to the database failed')) : resolve()));
   }

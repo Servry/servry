@@ -75,7 +75,7 @@ export function checkRelativeImports(path: string, text: string): Violation[] {
     for (const match of line.matchAll(RELATIVE_IMPORT)) {
       const specifier = match[2];
       if (!ALLOWED_IMPORT_EXTENSION.test(specifier)) {
-        out.push({ file: path, line: index + 1, message: `relatieve import "${specifier}" zonder extensie, bijv. "${specifier}.ts"` });
+        out.push({ file: path, line: index + 1, message: `relative import "${specifier}" without an extension, for example "${specifier}.ts"` });
       }
     }
   });

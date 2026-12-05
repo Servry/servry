@@ -13,7 +13,7 @@ export function frame(tag: string, ...parts: Buffer[]) {
 }
 
 export function extended(sql: string, params: SqlValue[]) {
-  if (params.length > 65535) throw new Error('Te veel parameters');
+  if (params.length > 65535) throw new Error('Too many parameters');
   const values: Buffer[] = [];
   for (const value of params) {
     if (value === null) values.push(int32(-1));
@@ -97,7 +97,7 @@ export class PgError extends Error {
     reader.end();
     const code = fields.get('C') || '';
     if (!/^[0-9A-Z]{5}$/.test(code)) invalid();
-    super('PostgreSQL-fout (' + code + ')');
+    super('PostgreSQL error (' + code + ')');
     this.code = code;
     const severity = fields.get('V') || fields.get('S') || '';
     this.severity = ['ERROR', 'FATAL', 'PANIC'].includes(severity) ? severity : 'ERROR';
