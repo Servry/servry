@@ -4,26 +4,29 @@ Tell us what you tried, what happened, and who it affects. A short example helps
 
 ## Copyable progress note
 
-```markdown
-- Problem and impact:
-- Related issues, tasks, or PRs (including duplicates):
-- Roadmap fit and suggested priority, with reason:
-- Dependencies and existing claims:
-- Smallest deliverable and how to tell it works:
-- Outcome: ready / needs info / blocked / duplicate / deferred / maintainers' decision
-- Next step and responsible role:
-- Milestones on this issue: claim or PR → test result → independent review → landing or deferral
-```
+Copy this note to the linked issue. Keep the milestones that apply, check completed steps, and link the relevant work or evidence. Mention priority or dependencies only when they explain a delay or decision.
 
-Mark unknowns as open questions. Link milestone updates back to the original issue so the reporter can follow along. A proposed priority is an ordering suggestion. Maintainers confirm release plans separately.
+```markdown
+Outcome: [In one sentence, say where the request stands and why.]
+
+- [x] Confirm the request and who it helps.
+- [ ] Agree on the first deliverable.
+- [ ] Link the PR and test results.
+- [ ] Record the independent review.
+- [ ] Record what landed or why work was deferred.
+
+Next: [Responsible role] will [take the next action].
+```
 
 ## Worked example · English as the project language
 
-[Issue #6](https://github.com/pehur00/servry/issues/6) describes a barrier for people who cannot read Dutch. Its scope includes contributor guidance, examples, and text people see when using Servry.
+At the time of the [progress update on issue #6](https://github.com/pehur00/servry/issues/6#issuecomment-7433726818), the first English-language changes were ready for review.
 
-- **Fit and priority.** English guidance helps contributors work on the service desk now. Start with the language policy and an inventory so each later translation has a clear scope.
-- **Related work and claims.** [PR #8](https://github.com/pehur00/servry/pull/8) covers the policy and demo quickstart. Reuse that work. Check current task claims and open PRs before proposing the next slice.
-- **Example outcome.** **Ready** for independent review of the policy and quickstart slice. The reviewer can follow the English instructions from a clean checkout, open the demo, and confirm a customer can create a case. The wider translation remains separate work.
-- **Evidence to post.** Link the PR and record the tested revision, walkthrough result, and independent review outcome on #6. Before closing the wider issue, verify its compatibility criteria and record the project test, rules, and Helm results.
+- [x] Confirm the goal of making English the default while preserving behaviour and public identifiers.
+- [x] Prepare the English working agreements and demo quickstart in [PR #8](https://github.com/pehur00/servry/pull/8). The browser walkthrough and CI passed.
+- [ ] Record the review and merge decision on the issue.
+- [ ] Open a PR for the tested customer case UI.
+
+Next: The independent reviewer will check the policy and quickstart in PR #8.
 
 The [Codex intake skill](../.agents/skills/servry-issue-intake/SKILL.md) explains how to check dependencies, choose an outcome, and prepare these updates.
