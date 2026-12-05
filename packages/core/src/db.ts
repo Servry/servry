@@ -12,6 +12,7 @@ import { isRetryable, type DbDriver, type PooledConnection, type QueryResult, ty
 import { SqliteDriver } from './db/sqlite.ts';
 import { INTERNAL_TABLES } from './db/internal.ts';
 
+export { isRetryable } from './db/types.ts';
 export type { SqlValue, QueryResult, DbDriver, DbConnection, PooledConnection } from './db/types.ts';
 export type { Dialect, ColumnKind, ColumnSpec, IndexSpec, TableSpec } from './db/dialects.ts';
 export { q, escapeLike, sqliteDialect } from './db/dialects.ts';
@@ -83,11 +84,18 @@ export const MAX_TRANSACTION_RETRIES = 3;
 
 interface Frame {
   conn: PooledConnection;
-  depth: number;
+  closed: boolean;
   /** Savepoint counter, shared by all frames of one transaction. */
   savepoints: { n: number };
-  /** Nested transactions of this frame run one after another, so savepoints never interleave. */
+  /** Queries and child savepoints share one queue per frame. */
   tail: Promise<unknown>;
+}
+
+function enqueue<T>(frame: Frame, work: () => Promise<T>): Promise<T> {
+  if (frame.closed) return Promise.reject(new Error('Transaction scope has ended'));
+  const result = frame.tail.then(work);
+  frame.tail = result.catch(() => undefined);
+  return result;
 }
 
 export class Store {
@@ -110,13 +118,13 @@ export class Store {
 
   /** True while the current async call chain runs inside transaction(). */
   inTransaction(): boolean {
-    return this.tx.getStore() !== undefined;
+    return this.tx.getStore()?.closed === false;
   }
 
   async query(sql: string, params: SqlValue[] = []): Promise<QueryResult> {
     const text = this.dialect.sql(sql);
     const frame = this.tx.getStore();
-    if (frame) return frame.conn.query(text, params);
+    if (frame) return enqueue(frame, () => frame.conn.query(text, params));
     const conn = await this.driver.acquire();
     try {
       return await conn.query(text, params);
@@ -170,13 +178,21 @@ export class Store {
     }
   }
 
+  private async runFrame<T>(frame: Frame, fn: () => T | Promise<T>): Promise<T> {
+    try {
+      return await this.tx.run(frame, fn);
+    } finally {
+      frame.closed = true;
+      await frame.tail;
+    }
+  }
+
   private async outermost<T>(conn: PooledConnection, fn: () => T | Promise<T>): Promise<T> {
     await conn.query('BEGIN');
-    const frame: Frame = { conn, depth: 0, savepoints: { n: 0 }, tail: Promise.resolve() };
+    const frame: Frame = { conn, closed: false, savepoints: { n: 0 }, tail: Promise.resolve() };
     let result: T;
     try {
-      result = await this.tx.run(frame, fn);
-      await frame.tail;
+      result = await this.runFrame(frame, fn);
       await conn.query('COMMIT');
     } catch (err) {
       await conn.query('ROLLBACK').catch(() => undefined);
@@ -186,13 +202,12 @@ export class Store {
   }
 
   private nested<T>(parent: Frame, fn: () => T | Promise<T>): Promise<T> {
-    const run = async (): Promise<T> => {
+    return enqueue(parent, async () => {
       const sp = `sp_${++parent.savepoints.n}`;
       await parent.conn.query(`SAVEPOINT ${sp}`);
-      const frame: Frame = { conn: parent.conn, depth: parent.depth + 1, savepoints: parent.savepoints, tail: Promise.resolve() };
+      const frame: Frame = { conn: parent.conn, closed: false, savepoints: parent.savepoints, tail: Promise.resolve() };
       try {
-        const result = await this.tx.run(frame, fn);
-        await frame.tail;
+        const result = await this.runFrame(frame, fn);
         await parent.conn.query(`RELEASE SAVEPOINT ${sp}`);
         return result;
       } catch (err) {
@@ -200,10 +215,7 @@ export class Store {
         await parent.conn.query(`RELEASE SAVEPOINT ${sp}`);
         throw err;
       }
-    };
-    const result = parent.tail.then(run, run);
-    parent.tail = result.catch(() => undefined);
-    return result;
+    });
   }
 
   /** Increments a named sequence (e.g. case numbers) and returns the new value. */

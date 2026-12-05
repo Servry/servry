@@ -6,10 +6,10 @@ import { createServer as createHttp, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
-import { CrmSync, crmConnectorsModule, fetchBatch } from '../src/index.ts';
+import { applyBatch, CrmSync, crmConnectorsModule, fetchBatch } from '../src/index.ts';
 
-async function setup() {
-  const p = await Platform.create({ modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
+async function setup(eventsEnabled = false) {
+  const p = await Platform.create({ events: { enabled: eventsEnabled }, modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
   await p.seed();
   return p;
 }
@@ -167,4 +167,33 @@ test('Webhook accepteert CloudEvents: structured en binary mode (zoals Knative, 
 
   const invalid = await push({ 'content-type': 'application/cloudevents+json' }, { specversion: '1.0', data: {} });
   assert.equal(invalid.status, 400);
+});
+
+test('Batch retry commits each valid account and its event once', async (t) => {
+  const p = await setup(true);
+  t.after(() => p.store.close());
+  const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
+  const original = p.records.find.bind(p.records);
+  let attempts = 0;
+  t.mock.method(p.records, 'find', async (...args: Parameters<typeof original>) => {
+    if (args[0] === 'account' && args[1]?.external_id === 'second' && ++attempts === 1) {
+      throw Object.assign(new Error('temporary database conflict'), { retryable: true });
+    }
+    return original(...args);
+  });
+  const result = await applyBatch(p, connector, { accounts: [
+    { external_id: 'first', name: 'First example' },
+    { external_id: 'invalid' },
+    { external_id: 'second', name: 'Second example' },
+  ] }, 'push');
+  assert.equal(attempts, 2);
+  assert.equal(result.created, 2);
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0], /account invalid/);
+  const rows = await original('account', { external_source: connector.source });
+  assert.deepEqual(rows.map(r => r.external_id).sort(), ['first', 'second']);
+  const events = await p.store.all('SELECT subject FROM "_outbox" WHERE type = ?', ['io.servry.account.created']);
+  assert.deepEqual(events.map(e => e.subject).sort(), rows.map(r => 'account/' + r.id).sort());
+  const saved = await p.records.load('crm_connector', connector.id);
+  assert.deepEqual(saved?.last_result, { kind: 'push', ...result });
 });
