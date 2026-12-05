@@ -79,8 +79,6 @@ Servry itself does not need to become a CNCF project. Where Servry integrates wi
 
 Observability falls under this too: next to Prometheus `/metrics`, Servry supports OpenTelemetry by default. Traces, metrics and logs go over OTLP/HTTP with the `OTEL_*` variables from the specification, and CloudEvents carry a `traceparent`. That way it works directly with an OpenTelemetry Collector and the Operator.
 
-<a id="9-tm-forum--besloten-aan-de-rand"></a>
-
 ### 9. TM Forum — *decided: at the edge*
 Servry does not become fully TM Forum-based, but it does work in a way telecom organisations recognise:
 
@@ -95,9 +93,7 @@ Rejected: *fully TM Forum* (SID as the internal model; too big, makes the core s
 - **Simple:** Servry ships its own PostgreSQL (a Compose container, or CloudNativePG in Kubernetes). No database choices needed.
 - **With a connector:** a short setup (`servry setup`) lets you choose an existing database from a supported family: PostgreSQL (also YugabyteDB) or MySQL (also MariaDB, Vitess, TiDB).
 - **SQL databases only**, because the access-control model translates rules into SQL filters. A connector is only supported when the full test suite passes against it.
-- **Still open:** an own protocol implementation or one driver per connector (`pg`, `mysql2`). See [09](09-target-architecture-and-releases.md#database-eenvoudig-of-met-connector).
-
-<a id="11-nosql--besloten-alleen-als-aanvulling"></a>
+- **Still open:** an own protocol implementation or one driver per connector (`pg`, `mysql2`). See [09](09-target-architecture-and-releases.md#database-simple-or-with-a-connector).
 
 ### 11. NoSQL — *decided: only as a supplement*
 The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-connector)) is always the **source of truth**. NoSQL stores are welcome as a supplement: they get a copy of the data through the CloudEvents Servry already emits, and they can always be rebuilt from the database.
@@ -119,7 +115,7 @@ The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-conn
 | 2026-12-02 | Name: **Servry** — *service you own*; no "Now" in the name because of ServiceNow's trademarks | Project owner | Trademark search in phase 0. See [decision 7](#7-name--decided-servry) |
 | 2026-12-03 | Observability by default through OpenTelemetry (OTLP/HTTP, `OTEL_*` variables, W3C Trace Context), next to Prometheus; without npm dependencies | Project owner + builder | Built: traces, metrics and logs over OTLP, `traceparent` in CloudEvents, JSON logs. Not yet: gRPC, baggage. See [08](08-cloud-native-integrations.md#observability-opentelemetry) |
 | 2026-12-03 | **TM Forum at the edge**: Open APIs as a translation layer (first TMF621 on cases), own core, ODA Component | Project owner | See [decision 9](#9-tm-forum--decided-at-the-edge) and [09](09-target-architecture-and-releases.md) |
-| 2026-12-03 | **Three large releases** instead of many small steps: 1.0 service desk, 2.0 assurance and automation, 3.0 ITSM; milestones as pre-releases. Servry is described as an open-source product that anyone can use freely | Project owner | See [09](09-target-architecture-and-releases.md#opleveringen) |
+| 2026-12-03 | **Three large releases** instead of many small steps: 1.0 service desk, 2.0 assurance and automation, 3.0 ITSM; milestones as pre-releases. Servry is described as an open-source product that anyone can use freely | Project owner | See [09](09-target-architecture-and-releases.md#releases) |
 | 2026-12-03 | **Database simple and with a connector**: bundled PostgreSQL, or through `servry setup` a connector for the PostgreSQL or MySQL family; SQLite only for trying | Project owner | See [decision 10](#10-database--decided-simple-and-with-a-connector) |
 | 2026-12-03 | **NoSQL only as a supplement**: the SQL database is the source of truth; search, analytics and cache get a copy through the CloudEvents | Project owner | See [decision 11](#11-nosql--decided-only-as-a-supplement) |
 | 2026-12-05 | **Release policy**: SemVer with one version for all packages (lockstep); a release is a tag `vX.Y.Z` on `main` after a release pull request; change files per pull request bundled into `CHANGELOG.md`; signed image and Helm chart on ghcr.io; numbered migrations with a registry and an upgrade test as release gate; security fixes for the previous minor for 3 months and the previous major for 6 months | Project owner | Built in [T28](../tasks/T28-release-pipeline.md) and [T29](../tasks/T29-migration-registry.md). Each release needs the project owner's go-ahead; the reviewer may ship a security-only patch and reports it straight away |

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Standaardwaarden voor de Servry-chart. Overschrijf ze met -f eigen-waarden.yaml of --set.
+# Default values for the Servry chart. Override them with -f my-values.yaml or --set.
 
 image:
   # The published, signed image (see docs/releasing.md). Point this at your own registry to use a mirror or
@@ -12,63 +12,63 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# Servry gebruikt nu SQLite op een volume: precies één replica (de chart dwingt dat af).
-# Meer replica's komen met de PostgreSQL-adapter (in Kubernetes via CloudNativePG).
+# This chart currently supports one Servry replica (the chart enforces it). Running more replicas, with
+# PostgreSQL or MySQL, is planned (T05).
 replicaCount: 1
 
 servry:
-  # Alleen voor demo's: inloggen zonder wachtwoord via de gebruikerswisselaar. Nooit in productie.
+  # Demos only: sign in without a password through the user switcher. Never in production.
   dev: false
-  # Voorbeelddata laden in een lege database.
+  # Load sample data into an empty database.
   seed: false
-  # Bestaand Secret met SERVRY_CRM_*-variabelen voor CRM-koppelingen (wordt als envFrom geladen).
+  # Existing Secret with SERVRY_CRM_* variables for CRM connectors (loaded as envFrom).
   crmSecretName: ""
   extraEnv: []
 
-# Gebeurtenissen als CloudEvents, via een transactionele outbox.
+# Events as CloudEvents, through a transactional outbox.
 events:
   enabled: false
-  # http: Knative Broker, Argo Events (webhook), Dapr pub/sub of een eigen dienst.
-  # kafka-bridge: Kafka via de Strimzi Kafka Bridge.
+  # http: Knative Broker, Argo Events (webhook), Dapr pub/sub or your own service.
+  # kafka-bridge: Kafka through the Strimzi Kafka Bridge.
   kind: http
-  # Voorbeelden:
+  # Examples:
   #   Knative:  http://broker-ingress.knative-eventing.svc.cluster.local/<namespace>/default
   #   Strimzi:  http://<bridge>-bridge-service.<namespace>.svc:8080
   sink: ""
   topic: servry.events
-  # CloudEvents-'source'; leeg = urn:servry:<release>.<namespace>
+  # CloudEvents 'source'; empty = urn:servry:<release>.<namespace>
   source: ""
-  # Optioneel bearer-token uit een bestaand Secret.
+  # Optional bearer token from an existing Secret.
   tokenSecret:
     name: ""
     key: token
 
-# Logregels op stdout/stderr. json leest elke logverzamelaar zonder extra configuratie (Fluent Bit, Vector,
-# Grafana Alloy/Loki, de filelog-receiver van de OpenTelemetry Collector); text is voor mensen.
+# Log lines on stdout/stderr. Every log collector reads json without extra configuration (Fluent Bit, Vector,
+# Grafana Alloy/Loki, the filelog receiver of the OpenTelemetry Collector); text is for people.
 logs:
   format: json
-  level: info   # debug, info, warn of error
+  level: info   # debug, info, warn or error
 
-# OpenTelemetry: traces, metrics en logs via OTLP/HTTP, bijv. naar een OpenTelemetry Collector.
-# Leeg endpoint = geen export. Met de OpenTelemetry Operator kan het ook zonder endpoint hier: zet
+# OpenTelemetry: traces, metrics and logs through OTLP/HTTP, e.g. to an OpenTelemetry Collector.
+# Empty endpoint = no export. With the OpenTelemetry Operator it also works without an endpoint here: set
 #   podAnnotations: { instrumentation.opentelemetry.io/inject-sdk: "true" }
-# dan zet de Operator de OTEL_*-variabelen. Het exporter-endpoint moet dan OTLP/HTTP zijn (meestal poort 4318).
+# and the Operator sets the OTEL_* variables. The exporter endpoint must then be OTLP/HTTP (usually port 4318).
 otel:
-  endpoint: ""              # bijv. http://otel-collector.observability.svc:4318
-  protocol: http/protobuf   # of http/json; grpc wordt niet ondersteund
-  serviceName: ""           # leeg = de volledige naam van de release
+  endpoint: ""              # e.g. http://otel-collector.observability.svc:4318
+  protocol: http/protobuf   # or http/json; grpc is not supported
+  serviceName: ""           # empty = the full name of the release
   traces: true
-  # Let op dubbele reeksen: stuur metrics óf via OTLP óf via Prometheus-scrape (ServiceMonitor/podAnnotations) naar dezelfde opslag.
+  # Watch out for duplicate series: send metrics to the same store either through OTLP or through a Prometheus scrape (ServiceMonitor/podAnnotations), not both.
   metrics: true
   logs: true
-  sampler: parentbased_always_on   # of parentbased_traceidratio met samplerArg, bijv. "0.1"
+  sampler: parentbased_always_on   # or parentbased_traceidratio with samplerArg, e.g. "0.1"
   samplerArg: ""
-  # Extra headers (bijv. een token voor een SaaS-backend) uit een bestaand Secret, in de notatie van
-  # OTEL_EXPORTER_OTLP_HEADERS: sleutel=waarde,sleutel2=waarde2 (waarden percent-gecodeerd).
+  # Extra headers (e.g. a token for a hosted backend) from an existing Secret, in the notation of
+  # OTEL_EXPORTER_OTLP_HEADERS: key=value,key2=value2 (values percent-encoded).
   headersSecret:
     name: ""
     key: headers
-  # Extra resource-attributen, bijv. deployment.environment.name: productie
+  # Extra resource attributes, e.g. deployment.environment.name: production
   resourceAttributes: {}
 
 # ODA Component for the TM Forum ODA Canvas (docs/oda-canvas.md). Rendered only when enabled AND the cluster has the
@@ -147,9 +147,9 @@ persistence:
   size: 1Gi
 
 metrics:
-  # prometheus.io/scrape-annotaties op de pod (voor Prometheus zonder Operator).
+  # prometheus.io/scrape annotations on the pod (for Prometheus without the Operator).
   podAnnotations: true
-  # Vereist de Prometheus Operator (monitoring.coreos.com/v1).
+  # Requires the Prometheus Operator (monitoring.coreos.com/v1).
   serviceMonitor:
     enabled: false
     interval: 30s

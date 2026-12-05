@@ -164,7 +164,7 @@ The **service model** follows the logic of ServiceNow's CSDM (business services,
 | Choice | Options | For now |
 |---|---|---|
 | Platform | Frappe · own core (TypeScript + PostgreSQL) | **Own core** (decided, built) |
-| Database | PostgreSQL only · several databases through connectors | **Both** (decided): simple with bundled PostgreSQL, or through `servry setup` a connector for the PostgreSQL or MySQL family. SQLite only for trying and for tests. NoSQL only as a supplement through the events ([decision 11](06-risks-and-decisions.md#11-nosql--decided-only-as-a-supplement)). See [09](09-target-architecture-and-releases.md#database-eenvoudig-of-met-connector) |
+| Database | PostgreSQL only · several databases through connectors | **Both** (decided): simple with bundled PostgreSQL, or through `servry setup` a connector for the PostgreSQL or MySQL family. SQLite only for trying and for tests. NoSQL only as a supplement through the events ([decision 11](06-risks-and-decisions.md#11-nosql--decided-only-as-a-supplement)). See [09](09-target-architecture-and-releases.md#database-simple-or-with-a-connector) |
 | Events | Own webhooks · CloudEvents through a broker | **CloudEvents with a transactional outbox** to one broker (decided, built) |
 | Observability | Prometheus only · OpenTelemetry SDK (npm) · own OTel implementation | **Prometheus `/metrics` plus OpenTelemetry over OTLP/HTTP** with the standard `OTEL_*` variables, without npm dependencies (built). gRPC and database spans later |
 | Workflow engine | Frappe Workflow + own extension · SpiffWorkflow (BPMN, LGPL) · Flowable (Apache 2.0) | Frappe Workflow in v1; evaluate BPMN for Studio |

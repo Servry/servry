@@ -1,21 +1,21 @@
-# T10 — TMF688 en `/hub`: abonnementen en meldingen
+# T10 — TMF688 and `/hub`: subscriptions and notifications
 
 status: done
 owner: Claude
-release: Servry 1.0 · mijlpaal TM Forum-rand
+release: Servry 1.0 · milestone TM Forum edge
 depends on: T08
 
-## Doel
-Systemen kunnen zich abonneren op wijzigingen via de TM Forum-manier (`POST /hub`), en krijgen meldingen in het TMF-formaat.
+## Goal
+Systems can subscribe to changes the TM Forum way (`POST /hub`), and receive notifications in the TMF format.
 
 ## Scope
-- `POST /hub` en `DELETE /hub/{id}` per TMF-API (minstens TMF621), met `callback` en optioneel `query`.
-- Tabel met abonnementen; de abonnee is de ingelogde gebruiker.
-- Meldingen uit dezelfde outbox als de CloudEvents: `TroubleTicketCreateEvent`, `TroubleTicketStateChangeEvent`, `TroubleTicketAttributeValueChangeEvent`, `TroubleTicketDeleteEvent` (namen volgens de gekozen versie).
-- **Rechten bij aflevering:** een melding gaat alleen naar abonnees die het record op dat moment mogen lezen, en alleen met de velden die zij mogen zien.
-- **Beveiliging van de callback:** alleen `https` (behalve lokaal in ontwikkelmodus), geen privé- of loopback-adressen tenzij expliciet toegestaan (tegen SSRF), time-outs, en opnieuw proberen met backoff zoals de bestaande dispatcher.
+- `POST /hub` and `DELETE /hub/{id}` per TMF API (at least TMF621), with `callback` and optionally `query`.
+- A table of subscriptions; the subscriber is the signed-in user.
+- Notifications from the same outbox as the CloudEvents: `TroubleTicketCreateEvent`, `TroubleTicketStateChangeEvent`, `TroubleTicketAttributeValueChangeEvent`, `TroubleTicketDeleteEvent` (names according to the chosen version).
+- **Permissions on delivery:** a notification only goes to subscribers who may read the record at that moment, and only with the fields they may see.
+- **Callback security:** only `https` (except locally in development mode), no private or loopback addresses unless explicitly allowed (against SSRF), timeouts, and retries with backoff like the existing dispatcher.
 
-## Acceptatiecriteria
-- Tests: abonneren, melding ontvangen, opzeggen; een abonnee zonder leesrecht krijgt niets; verborgen velden ontbreken.
-- Test: een callback naar een privé-adres wordt geweigerd.
-- docs/08 en docs/09 bijgewerkt.
+## Acceptance criteria
+- Tests: subscribe, receive a notification, unsubscribe; a subscriber without read permission gets nothing; hidden fields are missing.
+- Test: a callback to a private address is refused.
+- docs/08 and docs/09 updated.

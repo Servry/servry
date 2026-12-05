@@ -6,7 +6,7 @@ release: Servry 1.0 · milestone production-ready
 depends on: T04
 
 ## Goal
-Both ways of setting up from [docs/09](../docs/09-target-architecture-and-releases.md#database-eenvoudig-of-met-connector) are ready to use.
+Both ways of setting up from [docs/09](../docs/09-target-architecture-and-releases.md#database-simple-or-with-a-connector) are ready to use.
 
 ## Scope
 - **`compose.yaml`** in the root: Servry plus PostgreSQL (simple). The password through a `.env` that is not in git; volumes for the data.
