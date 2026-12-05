@@ -3,7 +3,7 @@
 status: open
 door: —
 oplevering: Servry 1.0 · before milestone TM Forum edge (alpha 1)
-afhankelijk van: — (can start now)
+afhankelijk van: — (build and dry-run work can start in parallel with T29)
 
 ## Goal
 A release is one tag `vX.Y.Z` on `main`. The tag starts a workflow that checks the release, builds and signs the container image and the Helm chart, and publishes a GitHub Release with the changelog. Anyone can verify what they install.
@@ -58,7 +58,8 @@ The release policy behind this task is in [docs/releasing.md](../docs/releasing.
   3. build the image, start it, `/healthz` and `/readyz` return 200;
   4. image scan with Trivy: fail on critical vulnerabilities that have a fix;
   5. `helm template` validated with kubeconform;
-  6. install the chart in a kind cluster with the built image, smoke test through the API.
+  6. install the chart in a kind cluster with the built image, smoke test through the API;
+  7. require the [T29 SQLite upgrade check](T29-migration-registry.md) to pass on this exact release commit before publishing any release artifacts.
   After publishing: pull the image and chart again and run `cosign verify` on both.
 - Extend `.github/workflows/test.yml` (per pull request): `changelog`, `image` (build and start, health endpoints) and kubeconform in the `helm` job.
 - `.github/workflows/codeql.yml` for JavaScript/TypeScript on pull requests and on `main`.
@@ -74,7 +75,7 @@ The release policy behind this task is in [docs/releasing.md](../docs/releasing.
 ## Acceptance criteria
 - `npm test` covers `release-prepare`, `release-check` and `changelog-check` with tests on a temporary copy of the files (valid and invalid versions, a failing check changes nothing, bundling and deleting change files, `--dry-run`).
 - `npm test`, `npm run regels` and `helm lint` are green; no npm dependencies.
-- The release workflow runs green with `workflow_dispatch` and `dry_run: true` on the branch (link the run in the pull request).
+- Run the release workflow with `workflow_dispatch` and `dry_run: true` on the branch and link the run in the pull request. If the SQLite upgrade check is unavailable, skipped or failing for that commit, the run summary must show **Non-publishable** and the release-candidate check must not pass, even if the build succeeds.
 - The `changelog` check fails on a test pull request without a change file and passes with the `no-changelog` label.
 - This pull request itself has a file in `changes/`.
 
@@ -84,5 +85,5 @@ The release policy behind this task is in [docs/releasing.md](../docs/releasing.
 - Publishing to npm.
 - Integration tests against PostgreSQL and MySQL in the release workflow: they follow T04.
 
-## Open question
-- The image path under `ghcr.io` becomes a contract with the first stable release. The project owner decides before `1.0.0-alpha.1` whether the repository moves to a GitHub organization. The workflow therefore uses `github.repository_owner` and does not hard-code the owner.
+## Decided
+- Decided: images at `ghcr.io/servry/servry`, chart at `oci://ghcr.io/servry/charts/servry`. The repository moved to the `Servry` GitHub organization on 2026-12-05, before `1.0.0-alpha.1`. The image path becomes a contract with the first stable release. ghcr.io names are lowercase. The workflow may keep using `github.repository_owner` (lowercased) instead of hard-coding the owner.
