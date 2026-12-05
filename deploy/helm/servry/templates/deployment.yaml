@@ -1,6 +1,6 @@
 {{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
 {{- if ne (int .Values.replicaCount) 1 }}
-{{- fail "Servry currently runs on SQLite and supports exactly one replica (replicaCount: 1). More replicas come with PostgreSQL (CloudNativePG)." }}
+{{- fail "Set replicaCount to 1. This chart currently supports one Servry replica; running more replicas is planned (T05)." }}
 {{- end }}
 {{- if and .Values.events.enabled (not .Values.events.sink) }}
 {{- fail "events.enabled requires events.sink (the URL of the broker or the Strimzi Kafka Bridge)." }}
