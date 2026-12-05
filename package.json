@@ -2,7 +2,7 @@
   "name": "servry",
   "private": true,
   "version": "0.1.0",
-  "description": "Servry — service you own. Open-source service management, modulair opgebouwd. Gratis en volledig open source.",
+  "description": "Servry — service you own. Open-source service management that anyone can run, change and share.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "workspaces": [
