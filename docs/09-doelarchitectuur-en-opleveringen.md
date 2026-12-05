@@ -164,7 +164,7 @@ De connectors gaan per **familie** (hetzelfde protocol en SQL-dialect), niet per
 
 ### Wat dit vraagt van de kern
 
-- **Eén opslaginterface, asynchroon.** Alle SQL loopt nu al via één klasse (`Store` in `packages/core/src/db.ts`), maar die is synchroon omdat SQLite in Node synchroon werkt. Drivers voor PostgreSQL en MySQL zijn asynchroon, dus de opslaglaag en alles wat erop leunt wordt `async`: records, hooks, de HTTP-laag, de CRM-synchronisatie en de gebeurtenissen. De kern is nu nog klein (circa 3.500 regels); dit is het moment.
+- **One asynchronous storage interface (done in T01).** All SQL goes through `Store` in `packages/core/src/db.ts`, which is asynchronous and runs on a driver (`packages/core/src/db/types.ts`). Records, hooks, the HTTP layer, CRM sync and events are `async`. Transactions follow the call chain through `AsyncLocalStorage`; nested transactions are savepoints. SQLite runs on one connection behind a mutex.
 - **Een dialect per familie** voor de verschillen: parameters (`?` of `$1`), automatische nummering, upsert, booleans, JSON, hoofdletterongevoelig zoeken en identifiers. Er zit nu weinig SQLite-specifieke SQL in de code: `AUTOINCREMENT`, één upsert en `LIKE`.
 - **Tabellen uit de metadata.** Omdat tabellen als data zijn gedefinieerd, maakt elke connector zijn eigen `CREATE TABLE` en migraties.
 - **Meerdere replica's.** De outbox en volgnummers krijgen vergrendeling in de database (`FOR UPDATE SKIP LOCKED` in PostgreSQL en MySQL 8), zodat meerdere Servry-pods tegelijk kunnen draaien.

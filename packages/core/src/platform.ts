@@ -27,7 +27,7 @@ export interface HookContext {
   changed: Set<string>;
 }
 
-export type Hook = (ctx: HookContext) => void;
+export type Hook = (ctx: HookContext) => void | Promise<void>;
 
 export interface TableHooks {
   beforeCreate?: Hook;
@@ -39,7 +39,7 @@ export interface TableHooks {
 }
 
 /** Vult de gebruiker aan met afgeleide eigenschappen en rollen (bijv. account_ids, customer_admin). */
-export type SubjectEnricher = (subject: Subject, platform: Platform) => void;
+export type SubjectEnricher = (subject: Subject, platform: Platform) => void | Promise<void>;
 
 export interface RouteContext {
   req: IncomingMessage;
@@ -75,14 +75,14 @@ export interface ServryModule {
   subjectEnrichers?: SubjectEnricher[];
   routes?: Route[];
   /** Voorbeelddata voor demo en ontwikkeling. */
-  seed?: (platform: Platform) => void;
-  onReady?: (platform: Platform) => void;
+  seed?: (platform: Platform) => void | Promise<void>;
+  onReady?: (platform: Platform) => void | Promise<void>;
   /** Eigen Prometheus-metrics van de module; draait bij elke scrape van /metrics. */
-  metrics?: (platform: Platform) => MetricFamily[];
+  metrics?: (platform: Platform) => MetricFamily[] | Promise<MetricFamily[]>;
 }
 
 export interface PlatformOptions {
-  /** Pad naar het databasebestand, of ':memory:'. */
+  /** Path to the database file, or ':memory:'. Database URLs follow with T04. */
   db?: string;
   modules: ServryModule[];
   clock?: () => Date;
@@ -126,8 +126,28 @@ export class Platform {
   private hooks = new Map<string, TableHooks[]>();
   private enrichers: SubjectEnricher[] = [];
 
-  constructor(opts: PlatformOptions) {
-    this.store = new Store(opts.db ?? ':memory:');
+  /**
+   * Builds a platform: schema and policies first, then the database migration, the system user and the
+   * modules' onReady. Use this instead of the constructor.
+   */
+  static async create(opts: PlatformOptions): Promise<Platform> {
+    const store = Store.open(opts.db ?? ':memory:');
+    let p: Platform;
+    try {
+      p = new Platform(opts, store);
+      await store.migrate(p.schema, p.access.referencedFields());
+    } catch (err) {
+      await store.close();
+      throw err;
+    }
+    await p.ensureSystemUser();
+    for (const m of p.modules) await m.onReady?.(p);
+    return p;
+  }
+
+  /** Use Platform.create(); the constructor only sets up schema, policies and hooks. */
+  constructor(opts: PlatformOptions, store: Store) {
+    this.store = store;
     this.events = new EventBus(this, opts.events);
     this.clock = opts.clock ?? (() => new Date());
     this.modules = sortModules(opts.modules);
@@ -146,11 +166,12 @@ export class Platform {
       }
       this.enrichers.push(...(m.subjectEnrichers ?? []));
     }
-    this.store.migrate(this.schema, this.access.referencedFields());
-    this.events.migrate();
     this.registerMetrics();
-    this.ensureSystemUser();
-    for (const m of this.modules) m.onReady?.(this);
+  }
+
+  /** Closes the database. */
+  close(): Promise<void> {
+    return this.store.close();
   }
 
   now(): Date {
@@ -159,14 +180,14 @@ export class Platform {
 
   private registerMetrics(): void {
     this.metrics.addCollector(processMetrics);
-    this.metrics.addCollector(() => [
+    this.metrics.addCollector(async () => [
       {
         name: 'servry_module_info',
         help: 'Geladen modules en hun versie',
         type: 'gauge',
         samples: this.modules.map((m) => ({ labels: { module: m.name, version: m.version }, value: 1 })),
       },
-      ...this.events.metrics(),
+      ...(await this.events.metrics()),
     ]);
     for (const m of this.modules) {
       const collect = m.metrics;
@@ -183,38 +204,38 @@ export class Platform {
     return this.hooks.get(table) ?? [];
   }
 
-  private ensureSystemUser(): void {
-    if (this.store.get(`SELECT 1 AS x FROM "user" WHERE "id" = 'system'`)) return;
+  private async ensureSystemUser(): Promise<void> {
+    if (await this.store.get(`SELECT 1 AS x FROM "user" WHERE "id" = 'system'`)) return;
     const now = this.now().toISOString();
-    this.store.run(
+    await this.store.run(
       `INSERT INTO "user" ("id", "name", "kind", "roles", "active", "created_at", "updated_at") VALUES ('system', 'Systeem', 'system', '[]', 0, ?, ?)`,
       [now, now],
     );
   }
 
-  isEmpty(): boolean {
-    return !this.store.get(`SELECT 1 AS x FROM "user" WHERE "id" <> 'system' LIMIT 1`);
+  async isEmpty(): Promise<boolean> {
+    return !(await this.store.get(`SELECT 1 AS x FROM "user" WHERE "id" <> 'system' LIMIT 1`));
   }
 
-  seed(): void {
+  async seed(): Promise<void> {
     // Voorbeelddata hoort niet als gebeurtenis bij afnemers terecht te komen.
-    this.events.withoutEvents(() =>
-      this.store.transaction(() => {
-        for (const m of this.modules) m.seed?.(this);
+    await this.events.withoutEvents(() =>
+      this.store.transaction(async () => {
+        for (const m of this.modules) await m.seed?.(this);
       }),
     );
   }
 
-  addTimeline(table: string, recordId: string, kind: string, actor: string | null, data: unknown, at?: string): void {
-    this.store.run(
+  async addTimeline(table: string, recordId: string, kind: string, actor: string | null, data: unknown, at?: string): Promise<void> {
+    await this.store.run(
       `INSERT INTO "_timeline" ("table_name", "record_id", "kind", "actor", "at", "data") VALUES (?, ?, ?, ?, ?, ?)`,
       [table, recordId, kind, actor, at ?? this.now().toISOString(), JSON.stringify(data ?? {})],
     );
   }
 
   /** Bouwt de gebruiker (Subject) op: rollen, soort gebruiker als rol, en aanvullingen van modules. */
-  subjectFor(userId: string): Subject | null {
-    const user = this.records.load('user', userId);
+  async subjectFor(userId: string): Promise<Subject | null> {
+    const user = await this.records.load('user', userId);
     if (!user || !user.active) return null;
     const roles = new Set<string>(Array.isArray(user.roles) ? user.roles.map(String) : []);
     if (user.kind) roles.add(String(user.kind));
@@ -225,23 +246,25 @@ export class Platform {
       groups: [],
       attrs: { kind: user.kind, email: user.email },
     };
-    for (const e of this.enrichers) e(subject, this);
+    for (const e of this.enrichers) await e(subject, this);
     subject.roles = [...new Set(subject.roles)];
     subject.groups = [...new Set(subject.groups)];
     return subject;
   }
 
-  subjectForToken(token: string): Subject | null {
+  async subjectForToken(token: string): Promise<Subject | null> {
     if (!token) return null;
-    const row = this.store.get(`SELECT "id" FROM "user" WHERE "api_token_hash" = ?`, [sha256(token)]);
+    const row = await this.store.get(`SELECT "id" FROM "user" WHERE "api_token_hash" = ?`, [sha256(token)]);
     return row ? this.subjectFor(String(row.id)) : null;
   }
 
   /** Maakt een nieuw API-token voor een gebruiker. Alleen de hash wordt opgeslagen. */
-  issueToken(userId: string): string {
+  async issueToken(userId: string): Promise<string> {
     const token = `servry_${randomBytes(24).toString('base64url')}`;
-    this.store.run(`UPDATE "user" SET "api_token_hash" = ? WHERE "id" = ?`, [sha256(token), userId]);
-    this.addTimeline('user', userId, 'token_issued', 'system', {});
+    await this.store.transaction(async () => {
+      await this.store.run(`UPDATE "user" SET "api_token_hash" = ? WHERE "id" = ?`, [sha256(token), userId]);
+      await this.addTimeline('user', userId, 'token_issued', 'system', {});
+    });
     return token;
   }
 }

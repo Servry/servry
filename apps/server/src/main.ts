@@ -37,10 +37,10 @@ const dbPath = process.env.SERVRY_DB ?? resolve(here, '../../../data/servry.db')
 if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
 
 const sink = sinkFromEnv();
-const platform = createPlatform({ db: dbPath, events: { enabled: !!sink, source: process.env.SERVRY_EVENTS_SOURCE || undefined } });
+const platform = await createPlatform({ db: dbPath, events: { enabled: !!sink, source: process.env.SERVRY_EVENTS_SOURCE || undefined } });
 telemetry.attachMetrics(platform.metrics);
-if (platform.isEmpty() && (dev || process.env.SERVRY_SEED === '1')) {
-  platform.seed();
+if ((await platform.isEmpty()) && (dev || process.env.SERVRY_SEED === '1')) {
+  await platform.seed();
   log.info('Voorbeelddata geladen.');
 }
 
@@ -102,7 +102,7 @@ async function shutdown(signal: string): Promise<void> {
   log.info('Servry is gestopt.');
   await Promise.race([telemetry.shutdown(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);
   ops?.close();
-  platform.store.db.close();
+  await platform.close();
   process.exit(0);
 }
 process.on('SIGTERM', () => void shutdown('SIGTERM'));

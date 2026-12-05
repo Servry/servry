@@ -45,14 +45,14 @@ export type Row = Record<string, any>;
 export interface ComputeContext {
   now: Date;
   /** Leest een ander record zonder toegangscontrole; het resultaat valt zelf onder de veldregels. */
-  lookup: (table: string, id: string) => Row | undefined;
+  lookup: (table: string, id: string) => Promise<Row | undefined>;
 }
 
 export interface ComputedFieldDef {
   name: string;
   type: FieldType;
   label?: string;
-  /** Wordt bij elke leesactie berekend en niet opgeslagen. */
+  /** Wordt bij elke leesactie berekend en niet opgeslagen. May return a Promise. */
   compute: (row: Row, ctx: ComputeContext) => unknown;
 }
 

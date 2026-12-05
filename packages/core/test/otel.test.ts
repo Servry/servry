@@ -37,7 +37,7 @@ function memoryProcessor(): SpanProcessor & { spans: Span[] } {
   return { spans, onEnd: (s) => void spans.push(s), forceFlush: async () => undefined, shutdown: async () => undefined };
 }
 
-test('W3C traceparent: geldige en ongeldige headers', () => {
+test('W3C traceparent: geldige en ongeldige headers', async () => {
   const ctx = parseTraceparent(`00-${TID}-${SID}-01`, 'servry=1');
   assert.deepEqual(ctx, { traceId: TID, spanId: SID, sampled: true, remote: true, traceState: 'servry=1' });
   assert.equal(parseTraceparent(`00-${TID}-${SID}-00`)?.sampled, false);
@@ -59,7 +59,7 @@ test('W3C traceparent: geldige en ongeldige headers', () => {
   assert.equal(formatTraceparent({ traceId: '', spanId: '', sampled: true }), null);
 });
 
-test('Samplers: vaste verhouding is deterministisch, parentbased volgt de ouder', () => {
+test('Samplers: vaste verhouding is deterministisch, parentbased volgt de ouder', async () => {
   const low = `${'a'.repeat(18)}${'0'.repeat(14)}`;
   const high = `${'a'.repeat(18)}${'f'.repeat(14)}`;
   const half = traceIdRatio(0.5);
@@ -78,7 +78,7 @@ test('Samplers: vaste verhouding is deterministisch, parentbased volgt de ouder'
   assert.equal(samplerFromName('b3', undefined), null);
 });
 
-test('Tracer zonder exporter geeft alleen de context van de aanroeper door', () => {
+test('Tracer zonder exporter geeft alleen de context van de aanroeper door', async () => {
   const t = new Tracer();
   const root = t.startSpan('los');
   assert.equal(root.recording, false);
@@ -129,7 +129,7 @@ test('Tracer met exporter: ouder en kind, fouten, sampling en headers', async ()
   assert.equal(t.extract({ traceparent: `00-${TID}-${SID}-01` }), undefined);
 });
 
-test('Protobuf: vaste bytes voor KeyValue, negatieve en nul-int64', () => {
+test('Protobuf: vaste bytes voor KeyValue, negatieve en nul-int64', async () => {
   const kv = (value: Record<string, unknown>, key = 'a') => encodeMessage(OTLP_SCHEMAS.keyValue, { key, value }).toString('hex');
   assert.equal(kv({ stringValue: 'b' }), '0a016112030a0162');
   // int64 -1 is een varint van 10 bytes (twee-complement).
@@ -139,7 +139,7 @@ test('Protobuf: vaste bytes voor KeyValue, negatieve en nul-int64', () => {
   assert.equal(kv({ boolValue: false }, 'f'), '0a016612021000');
 });
 
-test('Protobuf: span met fixed64-tijden en hex-id’s, histogram met packed velden', () => {
+test('Protobuf: span met fixed64-tijden en hex-id’s, histogram met packed velden', async () => {
   const t = new Tracer();
   const mem = memoryProcessor();
   t.configure({ processors: [mem] });
@@ -164,7 +164,7 @@ test('Protobuf: span met fixed64-tijden en hex-id’s, histogram met packed veld
 
   const reg = new MetricsRegistry();
   reg.histogram('x_duur_seconds', 'Duur', [], [0.1, 1]).observe(0.5);
-  const metrics = decode(encodeMessage(OTLP_SCHEMAS.metrics, metricsRequest({}, { name: 's', version: '1' }, reg.collect(), 0n, 1n)));
+  const metrics = decode(encodeMessage(OTLP_SCHEMAS.metrics, metricsRequest({}, { name: 's', version: '1' }, (await reg.collect()), 0n, 1n)));
   const metric = subs(sub(sub(metrics, 1), 2), 2).find((m) => str(m, 1) === 'x_duur_seconds')!;
   assert.equal(str(metric, 3), 's');
   const dp = sub(sub(metric, 9), 1);
@@ -174,14 +174,14 @@ test('Protobuf: span met fixed64-tijden en hex-id’s, histogram met packed veld
   assert.equal((dp.get(7)![0] as Buffer).readDoubleLE(8), 1); // packed double
 });
 
-test('Metrics naar OTLP: tellers zonder _total, histogrammen per bucket, eenheden', () => {
+test('Metrics naar OTLP: tellers zonder _total, histogrammen per bucket, eenheden', async () => {
   const reg = new MetricsRegistry();
   reg.counter('x_verzoeken_total', 'Verzoeken', ['route']).inc({ route: '/a' }, 3);
   reg.gauge('x_open', 'Open').set(7);
   const h = reg.histogram('x_duur_seconds', 'Duur', ['route'], [0.1, 1]);
   for (const v of [0.05, 0.5, 5]) h.observe(v, { route: '/a' });
 
-  const model = metricsRequest({ 'service.name': 'servry' }, { name: 's', version: '1' }, reg.collect(), 10n, 20n) as {
+  const model = metricsRequest({ 'service.name': 'servry' }, { name: 's', version: '1' }, (await reg.collect()), 10n, 20n) as {
     resourceMetrics: Array<{ scopeMetrics: Array<{ metrics: Array<Record<string, any>> }> }>;
   };
   const metrics = model.resourceMetrics[0].scopeMetrics[0].metrics;

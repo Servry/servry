@@ -12,8 +12,8 @@ import { createPlatform } from '../src/app.ts';
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../web');
 
 async function start(t: { after: (fn: () => void) => void }, dev = true) {
-  const p = createPlatform();
-  p.seed();
+  const p = await createPlatform();
+  await p.seed();
   const server = createServer(p, { dev, webRoot });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => server.close());

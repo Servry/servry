@@ -28,8 +28,8 @@ function sample(text: string, series: string): number | null {
 }
 
 test('Beheerpoort: healthz, readyz (ook tijdens afsluiten) en metrics per route', async (t) => {
-  const p = createPlatform({ clock });
-  p.seed();
+  const p = await createPlatform({ clock });
+  await p.seed();
   let ready = true;
   const api = await listen(t, createServer(p, { dev: true }));
   const ops = await listen(t, createOpsServer(p, { ready: () => ready }));
@@ -66,12 +66,12 @@ test('Beheerpoort: healthz, readyz (ook tijdens afsluiten) en metrics per route'
   assert.equal((await fetch(`${ops}/elders`)).status, 404);
 });
 
-test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont', () => {
-  const p = createPlatform({ clock });
-  p.seed();
-  const text = p.metrics.render();
-  const anne = p.subjectFor('u-anne')!;
-  const rows = p.records.list(anne, 'case', { limit: 200 }).rows;
+test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont', async () => {
+  const p = await createPlatform({ clock });
+  await p.seed();
+  const text = (await p.metrics.render());
+  const anne = (await p.subjectFor('u-anne'))!;
+  const rows = (await p.records.list(anne, 'case', { limit: 200 })).rows;
   const open = rows.filter((r) => OPEN_STATUSES.includes(String(r.status)));
 
   const openTotal = text
@@ -86,7 +86,7 @@ test('Metrics van zaken komen overeen met de SLA-status die de UI per zaak toont
   assert.ok(breached('response_sla') + breached('resolution_sla') > 0, 'de voorbeelddata bevat verlopen SLA\'s, dus de vergelijking zegt iets');
 });
 
-test('Beheeropdracht maakt de eerste beheerder aan met een API-token', (t) => {
+test('Beheeropdracht maakt de eerste beheerder aan met een API-token', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'servry-cli-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = join(dir, 'servry.db');
@@ -98,11 +98,11 @@ test('Beheeropdracht maakt de eerste beheerder aan met een API-token', (t) => {
   const token = /API-token[^:]*: (servry_\S+)/.exec(out)?.[1];
   assert.ok(token, 'het token staat in de uitvoer');
 
-  const p = createPlatform({ db });
-  const s = p.subjectForToken(token!);
+  const p = await createPlatform({ db });
+  const s = await p.subjectForToken(token!);
   assert.ok(s?.roles.includes('admin'));
   assert.equal(s?.attrs.email, 'beheer@voorbeeld.test');
-  p.store.db.close();
+  await p.close();
 
   assert.throws(
     () => execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Nog een', '--email', 'beheer@voorbeeld.test'], { env: { ...process.env, SERVRY_DB: db }, stdio: 'pipe' }),

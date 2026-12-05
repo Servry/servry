@@ -16,45 +16,45 @@ const isCustomer = (s: Subject): boolean => !s.system && s.roles.includes('custo
 const isStaff = (s: Subject): boolean => !s.system && s.roles.includes('staff');
 
 /** Account plus bovenliggende accounts (maximaal 5 niveaus). */
-export function ancestors(p: Platform, accountId: string): string[] {
+export async function ancestors(p: Platform, accountId: string): Promise<string[]> {
   const out: string[] = [];
-  let current = p.records.load('account', accountId);
+  let current = await p.records.load('account', accountId);
   for (let i = 0; current && i < 6; i++) {
     out.push(String(current.id));
-    current = current.parent ? p.records.load('account', String(current.parent)) : undefined;
+    current = current.parent ? await p.records.load('account', String(current.parent)) : undefined;
   }
   return out;
 }
 
 /** Zoekt het geldende contract: eerst op het account zelf, dan op bovenliggende accounts die onderliggende dekken. */
-export function findContract(p: Platform, accountId: string, today: string): Row | undefined {
+export async function findContract(p: Platform, accountId: string, today: string): Promise<Row | undefined> {
   const valid = (c: Row) => c.active && (!c.start_date || c.start_date <= today) && (!c.end_date || c.end_date >= today);
-  const chain = ancestors(p, accountId);
+  const chain = await ancestors(p, accountId);
   for (let i = 0; i < chain.length; i++) {
-    const contracts = p.records.find('contract', { account: chain[i] }).filter(valid);
+    const contracts = (await p.records.find('contract', { account: chain[i] })).filter(valid);
     const usable = i === 0 ? contracts : contracts.filter((c) => c.covers_child_accounts);
     if (usable.length) return usable[0];
   }
   return undefined;
 }
 
-function defaultPolicy(p: Platform): Row | undefined {
-  return p.records.find('sla_policy', { is_default: true, active: true })[0];
+async function defaultPolicy(p: Platform): Promise<Row | undefined> {
+  return (await p.records.find('sla_policy', { is_default: true, active: true }))[0];
 }
 
-function applyEntitlement(p: Platform, row: Row, now: Date): void {
-  const contract = row.account ? findContract(p, String(row.account), now.toISOString().slice(0, 10)) : undefined;
+async function applyEntitlement(p: Platform, row: Row, now: Date): Promise<void> {
+  const contract = row.account ? await findContract(p, String(row.account), now.toISOString().slice(0, 10)) : undefined;
   row.contract = contract?.id ?? null;
-  row.sla_policy = contract?.sla_policy ?? defaultPolicy(p)?.id ?? null;
+  row.sla_policy = contract?.sla_policy ?? (await defaultPolicy(p))?.id ?? null;
 }
 
-function policyOf(p: Platform, row: Row): Row | undefined {
+async function policyOf(p: Platform, row: Row): Promise<Row | undefined> {
   return row.sla_policy ? p.records.load('sla_policy', String(row.sla_policy)) : undefined;
 }
 
 /** Berekent deadlines vanaf het moment van aanmaken; pauzetijd schuift alleen de oplosdeadline op. */
-export function computeDues(p: Platform, row: Row): void {
-  const policy = policyOf(p, row);
+export async function computeDues(p: Platform, row: Row): Promise<void> {
+  const policy = await policyOf(p, row);
   if (!policy) {
     row.response_due = null;
     row.resolution_due = null;
@@ -70,15 +70,15 @@ export function computeDues(p: Platform, row: Row): void {
     : null;
 }
 
-function validateRelations(p: Platform, row: Row): void {
+async function validateRelations(p: Platform, row: Row): Promise<void> {
   if (row.contact && row.account) {
-    const contact = p.records.load('contact', String(row.contact));
-    if (contact && !ancestors(p, String(row.account)).includes(String(contact.account))) {
+    const contact = await p.records.load('contact', String(row.contact));
+    if (contact && !(await ancestors(p, String(row.account))).includes(String(contact.account))) {
       throw new ValidationError('De contactpersoon hoort niet bij dit account', { fields: { contact: 'Hoort niet bij dit account' } });
     }
   }
   if (row.assigned_to && row.assignment_group) {
-    const member = p.records.find('group_member', { group: row.assignment_group, user: row.assigned_to });
+    const member = await p.records.find('group_member', { group: row.assignment_group, user: row.assigned_to });
     if (!member.length) {
       throw new ValidationError('De behandelaar is geen lid van de gekozen groep', {
         fields: { assigned_to: 'Geen lid van de groep' },
@@ -88,18 +88,18 @@ function validateRelations(p: Platform, row: Row): void {
 }
 
 const caseHooks: TableHooks = {
-  beforeCreate: ({ platform: p, row, subject: s, now, changed }: HookContext) => {
-    if (!row.number) row.number = `CS${String(p.store.nextSequence('case')).padStart(7, '0')}`;
+  beforeCreate: async ({ platform: p, row, subject: s, now, changed }: HookContext) => {
+    if (!row.number) row.number = `CS${String(await p.store.nextSequence('case')).padStart(7, '0')}`;
     if (isCustomer(s) && !changed.has('channel')) row.channel = 'portal';
-    if (!changed.has('sla_policy')) applyEntitlement(p, row, now);
-    computeDues(p, row);
+    if (!changed.has('sla_policy')) await applyEntitlement(p, row, now);
+    await computeDues(p, row);
     if (row.status === 'awaiting_customer' && !row.sla_paused_at) row.sla_paused_at = now.toISOString();
     if ((row.status === 'resolved' || row.status === 'closed') && !row.resolved_at) row.resolved_at = now.toISOString();
     if ((row.status === 'closed' || row.status === 'cancelled') && !row.closed_at) row.closed_at = now.toISOString();
-    validateRelations(p, row);
+    await validateRelations(p, row);
   },
 
-  beforeUpdate: ({ platform: p, row, prev, subject: s, now, changed }: HookContext) => {
+  beforeUpdate: async ({ platform: p, row, prev, subject: s, now, changed }: HookContext) => {
     const before = prev!;
     const stamp = now.toISOString();
 
@@ -112,7 +112,7 @@ const caseHooks: TableHooks = {
       }
       // Pauze beëindigen: de gepauzeerde werkminuten schuiven de oplosdeadline op.
       if (before.sla_paused_at) {
-        const cal = calendarFromPolicy(policyOf(p, row));
+        const cal = calendarFromPolicy(await policyOf(p, row));
         row.sla_paused_minutes =
           Number(row.sla_paused_minutes ?? 0) + businessMinutesBetween(new Date(before.sla_paused_at), now, cal);
         row.sla_paused_at = null;
@@ -128,21 +128,21 @@ const caseHooks: TableHooks = {
       if (row.status === 'cancelled') row.closed_at = stamp;
     }
 
-    if (changed.has('account')) applyEntitlement(p, row, now);
+    if (changed.has('account')) await applyEntitlement(p, row, now);
     if (
       row.priority !== before.priority ||
       row.sla_policy !== before.sla_policy ||
       row.sla_paused_minutes !== before.sla_paused_minutes
     ) {
-      computeDues(p, row);
+      await computeDues(p, row);
     }
-    validateRelations(p, row);
+    await validateRelations(p, row);
   },
 
   // Domeingebeurtenis naast de standaard 'updated': handig om in een broker op te filteren (bijv. een Knative Trigger).
-  afterUpdate: ({ platform: p, row, prev, subject: s }: HookContext) => {
+  afterUpdate: async ({ platform: p, row, prev, subject: s }: HookContext) => {
     if (!prev || row.status === prev.status) return;
-    p.events.emit({
+    await p.events.emit({
       type: `${EVENT_TYPE_PREFIX}.case.status_changed`,
       subject: `case/${row.id}`,
       data: { id: row.id, number: row.number, from: prev.status, to: row.status, priority: row.priority, account: row.account, actor: s.id },
@@ -151,14 +151,14 @@ const caseHooks: TableHooks = {
 };
 
 const noteHooks: TableHooks = {
-  afterCreate: ({ platform: p, row, subject: s, now }: HookContext) => {
-    const c = p.records.load('case', String(row.case));
+  afterCreate: async ({ platform: p, row, subject: s, now }: HookContext) => {
+    const c = await p.records.load('case', String(row.case));
     if (!c) return;
     if (isStaff(s) && row.kind === 'comment' && !c.first_response_at) {
-      p.records.update(SYSTEM_SUBJECT, 'case', String(c.id), { first_response_at: now.toISOString() });
+      await p.records.update(SYSTEM_SUBJECT, 'case', String(c.id), { first_response_at: now.toISOString() });
     }
     if (isCustomer(s) && c.status === 'awaiting_customer') {
-      p.records.update(SYSTEM_SUBJECT, 'case', String(c.id), { status: 'in_progress' });
+      await p.records.update(SYSTEM_SUBJECT, 'case', String(c.id), { status: 'in_progress' });
     }
   },
 };
@@ -170,21 +170,21 @@ export const hooks: Record<string, TableHooks> = { case: caseHooks, case_note: n
  * contact_ids, account_ids, admin_account_ids (inclusief onderliggende accounts) en de rol customer_admin.
  * Daarna is elke regel een simpele, indexeerbare IN-lijst in SQL.
  */
-export const enrichCustomer: SubjectEnricher = (subject, p) => {
+export const enrichCustomer: SubjectEnricher = async (subject, p) => {
   if (!subject.roles.includes('customer')) return;
-  const contacts = p.records.find('contact', { user: subject.id });
+  const contacts = await p.records.find('contact', { user: subject.id });
   const adminRoots = [...new Set(contacts.filter((c) => c.is_account_admin).map((c) => String(c.account)))];
   let adminAccounts: string[] = [];
   if (adminRoots.length) {
-    adminAccounts = p.store
-      .all(
+    adminAccounts = (
+      await p.store.all(
         `WITH RECURSIVE tree("id", "depth") AS (
            SELECT "id", 0 FROM "account" WHERE "id" IN (${adminRoots.map(() => '?').join(', ')})
            UNION SELECT a."id", t."depth" + 1 FROM "account" a JOIN tree t ON a."parent" = t."id" WHERE t."depth" < 5
          ) SELECT DISTINCT "id" FROM tree`,
         adminRoots,
       )
-      .map((r) => String(r.id));
+    ).map((r) => String(r.id));
   }
   subject.attrs.contact_ids = contacts.map((c) => String(c.id));
   subject.attrs.account_ids = [...new Set([...contacts.map((c) => String(c.account)), ...adminAccounts])];

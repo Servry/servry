@@ -19,8 +19,8 @@ export const CASE_STATUSES = [
 
 export const OPEN_STATUSES = ['new', 'in_progress', 'awaiting_customer'];
 
-function sla(row: Row, ctx: ComputeContext, kind: 'response' | 'resolution') {
-  const policy = row.sla_policy ? ctx.lookup('sla_policy', row.sla_policy) : undefined;
+async function sla(row: Row, ctx: ComputeContext, kind: 'response' | 'resolution') {
+  const policy = row.sla_policy ? await ctx.lookup('sla_policy', row.sla_policy) : undefined;
   const date = (v: unknown) => (v ? new Date(String(v)) : null);
   if (row.status === 'cancelled') {
     return { status: 'none', percent: null, due: null, remaining_minutes: null, target_minutes: null };

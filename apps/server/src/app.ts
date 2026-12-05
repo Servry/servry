@@ -10,6 +10,6 @@ export const DEFAULT_MODULES: ServryModule[] = [coreModule, caseManagementModule
 
 export function createPlatform(
   opts: { db?: string; clock?: () => Date; modules?: ServryModule[]; events?: EventsOptions } = {},
-): Platform {
-  return new Platform({ db: opts.db ?? ':memory:', clock: opts.clock, modules: opts.modules ?? DEFAULT_MODULES, events: opts.events });
+): Promise<Platform> {
+  return Platform.create({ db: opts.db ?? ':memory:', clock: opts.clock, modules: opts.modules ?? DEFAULT_MODULES, events: opts.events });
 }

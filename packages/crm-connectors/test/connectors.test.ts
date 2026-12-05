@@ -8,9 +8,9 @@ import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core
 import { caseManagementModule } from '@servry/case-management';
 import { CrmSync, crmConnectorsModule, fetchBatch } from '../src/index.ts';
 
-function setup() {
-  const p = new Platform({ modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
-  p.seed();
+async function setup() {
+  const p = await Platform.create({ modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
+  await p.seed();
   return p;
 }
 
@@ -21,8 +21,8 @@ async function listen(server: Server): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contracten aan, en is idempotent', () => {
-  const p = setup();
+test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contracten aan, en is idempotent', async () => {
+  const p = await setup();
   const batch = {
     accounts: [
       { external_id: '100', name: 'Transport Zuid', sla_tier: 'gold' },
@@ -30,32 +30,32 @@ test('Synchronisatie maakt accounts, hiërarchie, contactpersonen en SLA-contrac
     ],
     contacts: [{ external_id: 'p1', name: 'Noor Hendriks', email: 'noor@transport-zuid.test', account_external_id: '101' }],
   };
-  const first = new CrmSync(p, 'test-crm', tiers).apply(batch);
+  const first = await new CrmSync(p, 'test-crm', tiers).apply(batch);
   assert.deepEqual(first.errors, []);
   assert.equal(first.created, 4, '2 accounts, 1 SLA-contract, 1 contactpersoon');
-  const parent = p.records.find('account', { external_source: 'test-crm', external_id: '100' })[0];
-  const child = p.records.find('account', { external_source: 'test-crm', external_id: '101' })[0];
+  const parent = (await p.records.find('account', { external_source: 'test-crm', external_id: '100' }))[0];
+  const child = (await p.records.find('account', { external_source: 'test-crm', external_id: '101' }))[0];
   assert.equal(child.parent, parent.id);
-  const contract = p.records.find('contract', { external_source: 'test-crm', external_id: 'tier:100' })[0];
+  const contract = (await p.records.find('contract', { external_source: 'test-crm', external_id: 'tier:100' }))[0];
   assert.equal(contract.sla_policy, 'sla-goud');
   assert.equal(contract.covers_child_accounts, true);
 
-  const again = new CrmSync(p, 'test-crm', tiers).apply(batch);
+  const again = await new CrmSync(p, 'test-crm', tiers).apply(batch);
   assert.equal(again.created, 0);
   assert.equal(again.updated, 0);
 
   // Een zaak voor het dochteraccount krijgt het SLA-niveau uit het CRM
-  const c = p.records.create(SYSTEM_SUBJECT, 'case', { subject: 'Track & trace werkt niet', account: child.id, priority: '1' });
-  assert.equal(p.records.load('case', c.id)!.sla_policy, 'sla-goud');
+  const c = await p.records.create(SYSTEM_SUBJECT, 'case', { subject: 'Track & trace werkt niet', account: child.id, priority: '1' });
+  assert.equal((await p.records.load('case', c.id))!.sla_policy, 'sla-goud');
 
   // Niveau verandert in het CRM → contract wordt bijgewerkt; niveau weg → contract gedeactiveerd
-  new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: 'silver' }] });
-  assert.equal(p.records.load('contract', contract.id)!.sla_policy, 'sla-zilver');
-  const removed = new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: null }] });
+  await new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: 'silver' }] });
+  assert.equal((await p.records.load('contract', contract.id))!.sla_policy, 'sla-zilver');
+  const removed = await new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: null }] });
   assert.equal(removed.deactivated, 1);
-  assert.equal(p.records.load('contract', contract.id)!.active, false);
+  assert.equal((await p.records.load('contract', contract.id))!.active, false);
 
-  const unknown = new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: 'platinum' }] });
+  const unknown = await new CrmSync(p, 'test-crm', tiers).apply({ accounts: [{ external_id: '100', name: 'Transport Zuid', sla_tier: 'platinum' }] });
   assert.match(unknown.errors.join(), /onbekend SLA-niveau 'platinum'/);
 });
 
@@ -97,7 +97,7 @@ test('JSON/REST-connector volgt paginering, stuurt het token mee en weigert ande
 });
 
 test('Webhook: alleen met geldig push-token, gegevens via de mapping van de connector', async (t) => {
-  const p = setup();
+  const p = await setup();
   const server = createServer(p, { dev: true });
   const base = await listen(server);
   t.after(() => server.close());
@@ -129,10 +129,10 @@ test('Webhook: alleen met geldig push-token, gegevens via de mapping van de conn
   assert.equal(ok.status, 200);
   const result = await ok.json();
   assert.equal(result.created, 3);
-  const account = p.records.find('account', { external_source: 'demo-crm', external_id: 'X1' })[0];
+  const account = (await p.records.find('account', { external_source: 'demo-crm', external_id: 'X1' }))[0];
   assert.equal(account.name, 'Kwekerij De Linde');
-  assert.equal(p.records.find('contract', { account: account.id })[0].sla_policy, 'sla-zilver');
-  const connector = p.records.load('crm_connector', 'crm-demo')!;
+  assert.equal((await p.records.find('contract', { account: account.id }))[0].sla_policy, 'sla-zilver');
+  const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
   assert.equal(connector.last_result.created, 3);
 
   // Een agent ziet de connector niet (alleen beheerders)
@@ -141,7 +141,7 @@ test('Webhook: alleen met geldig push-token, gegevens via de mapping van de conn
 });
 
 test('Webhook accepteert CloudEvents: structured en binary mode (zoals Knative, Argo Events en Dapr afleveren)', async (t) => {
-  const p = setup();
+  const p = await setup();
   const server = createServer(p, { dev: true });
   const base = await listen(server);
   t.after(() => server.close());
@@ -156,14 +156,14 @@ test('Webhook accepteert CloudEvents: structured en binary mode (zoals Knative, 
     { specversion: '1.0', id: 'ev-1', source: 'urn:crm:demo', type: 'com.voorbeeld.crm.accounts', data: { accounts: [{ id: 'CE1', company: 'Bakkerij Structured' }] } },
   );
   assert.equal(structured.status, 200);
-  assert.equal(p.records.find('account', { external_source: 'demo-crm', external_id: 'CE1' })[0].name, 'Bakkerij Structured');
+  assert.equal((await p.records.find('account', { external_source: 'demo-crm', external_id: 'CE1' }))[0].name, 'Bakkerij Structured');
 
   const binary = await push(
     { 'content-type': 'application/json', 'ce-specversion': '1.0', 'ce-id': 'ev-2', 'ce-source': 'urn:crm:demo', 'ce-type': 'com.voorbeeld.crm.accounts' },
     { accounts: [{ id: 'CE2', company: 'Bakkerij Binary' }] },
   );
   assert.equal(binary.status, 200);
-  assert.equal(p.records.find('account', { external_source: 'demo-crm', external_id: 'CE2' })[0].name, 'Bakkerij Binary');
+  assert.equal((await p.records.find('account', { external_source: 'demo-crm', external_id: 'CE2' }))[0].name, 'Bakkerij Binary');
 
   const invalid = await push({ 'content-type': 'application/cloudevents+json' }, { specversion: '1.0', data: {} });
   assert.equal(invalid.status, 400);

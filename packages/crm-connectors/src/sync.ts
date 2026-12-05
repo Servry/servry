@@ -79,12 +79,12 @@ export class CrmSync {
     this.tierMap = tierMap;
   }
 
-  private byExternal(table: string, externalId: string): Row | undefined {
-    return this.p.records.find(table, { external_source: this.source, external_id: externalId })[0];
+  private async byExternal(table: string, externalId: string): Promise<Row | undefined> {
+    return (await this.p.records.find(table, { external_source: this.source, external_id: externalId }))[0];
   }
 
-  private upsert(table: string, externalId: string, data: Row): Row {
-    const existing = this.byExternal(table, externalId);
+  private async upsert(table: string, externalId: string, data: Row): Promise<Row> {
+    const existing = await this.byExternal(table, externalId);
     if (!existing) {
       this.result.created++;
       return this.p.records.create(SYSTEM_SUBJECT, table, { ...data, external_source: this.source, external_id: externalId });
@@ -101,14 +101,14 @@ export class CrmSync {
     return this.p.records.update(SYSTEM_SUBJECT, table, String(existing.id), changes);
   }
 
-  private resolvePolicy(tier: unknown): string | null {
+  private async resolvePolicy(tier: unknown): Promise<string | null> {
     const key = str(tier);
     if (!key) return null;
     const target = this.tierMap[key] ?? this.tierMap[key.toLowerCase()];
     if (!target) return null;
-    const byId = this.p.records.load('sla_policy', target);
+    const byId = await this.p.records.load('sla_policy', target);
     if (byId) return String(byId.id);
-    const byName = this.p.records.find('sla_policy', { name: target })[0];
+    const byName = (await this.p.records.find('sla_policy', { name: target }))[0];
     return byName ? String(byName.id) : null;
   }
 
@@ -118,20 +118,20 @@ export class CrmSync {
     return out;
   }
 
-  private safely(label: string, fn: () => void): void {
+  private async safely(label: string, fn: () => Promise<void>): Promise<void> {
     try {
-      fn();
+      await fn();
     } catch (e) {
       this.result.errors.push(`${label}: ${(e as Error).message}`);
     }
   }
 
-  apply(batch: Batch): SyncResult {
+  async apply(batch: Batch): Promise<SyncResult> {
     const accountIds = new Map<string, string>();
-    const accountRow = (ext: unknown): string | undefined => {
+    const accountRow = async (ext: unknown): Promise<string | undefined> => {
       const key = str(ext);
       if (!key) return undefined;
-      return accountIds.get(key) ?? (this.byExternal('account', key)?.id as string | undefined);
+      return accountIds.get(key) ?? ((await this.byExternal('account', key))?.id as string | undefined);
     };
 
     // 1. Accounts (eerst zonder hoofdaccount, daarna de hiërarchie)
@@ -141,19 +141,19 @@ export class CrmSync {
         this.result.errors.push('account zonder external_id overgeslagen');
         continue;
       }
-      this.safely(`account ${ext}`, () => {
-        const row = this.upsert('account', ext, this.pick(a, ACCOUNT_FIELDS));
+      await this.safely(`account ${ext}`, async () => {
+        const row = await this.upsert('account', ext, this.pick(a, ACCOUNT_FIELDS));
         accountIds.set(ext, String(row.id));
       });
     }
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext || a.parent_external_id === undefined || !accountIds.has(ext)) continue;
-      this.safely(`account ${ext}`, () => {
-        const parent = accountRow(a.parent_external_id) ?? null;
-        const current = this.p.records.load('account', accountIds.get(ext)!);
+      await this.safely(`account ${ext}`, async () => {
+        const parent = (await accountRow(a.parent_external_id)) ?? null;
+        const current = await this.p.records.load('account', accountIds.get(ext)!);
         if (current && current.parent !== parent) {
-          this.p.records.update(SYSTEM_SUBJECT, 'account', String(current.id), { parent });
+          await this.p.records.update(SYSTEM_SUBJECT, 'account', String(current.id), { parent });
         }
       });
     }
@@ -162,11 +162,11 @@ export class CrmSync {
     for (const a of batch.accounts ?? []) {
       const ext = str(a.external_id);
       if (!ext || !accountIds.has(ext) || a.sla_tier === undefined) continue;
-      this.safely(`SLA-niveau ${ext}`, () => {
-        const policy = this.resolvePolicy(a.sla_tier);
+      await this.safely(`SLA-niveau ${ext}`, async () => {
+        const policy = await this.resolvePolicy(a.sla_tier);
         const contractExt = `tier:${ext}`;
         if (policy) {
-          this.upsert('contract', contractExt, {
+          await this.upsert('contract', contractExt, {
             name: `SLA ${a.sla_tier} (${this.source})`,
             account: accountIds.get(ext),
             sla_policy: policy,
@@ -174,9 +174,9 @@ export class CrmSync {
             covers_child_accounts: true,
           });
         } else {
-          const existing = this.byExternal('contract', contractExt);
+          const existing = await this.byExternal('contract', contractExt);
           if (existing?.active) {
-            this.p.records.update(SYSTEM_SUBJECT, 'contract', String(existing.id), { active: false });
+            await this.p.records.update(SYSTEM_SUBJECT, 'contract', String(existing.id), { active: false });
             this.result.deactivated++;
           }
           if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: onbekend SLA-niveau '${a.sla_tier}'`);
@@ -191,10 +191,10 @@ export class CrmSync {
         this.result.errors.push('contactpersoon zonder external_id overgeslagen');
         continue;
       }
-      this.safely(`contactpersoon ${ext}`, () => {
-        const account = accountRow(c.account_external_id);
+      await this.safely(`contactpersoon ${ext}`, async () => {
+        const account = await accountRow(c.account_external_id);
         if (!account) throw new Error(`onbekend account '${c.account_external_id}'`);
-        this.upsert('contact', ext, { ...this.pick(c, CONTACT_FIELDS), account });
+        await this.upsert('contact', ext, { ...this.pick(c, CONTACT_FIELDS), account });
       });
     }
 
@@ -205,12 +205,12 @@ export class CrmSync {
         this.result.errors.push('contract zonder external_id overgeslagen');
         continue;
       }
-      this.safely(`contract ${ext}`, () => {
-        const account = accountRow(k.account_external_id);
+      await this.safely(`contract ${ext}`, async () => {
+        const account = await accountRow(k.account_external_id);
         if (!account) throw new Error(`onbekend account '${k.account_external_id}'`);
-        const policy = this.resolvePolicy(k.sla_tier);
+        const policy = await this.resolvePolicy(k.sla_tier);
         if (!policy) throw new Error(`onbekend SLA-niveau '${k.sla_tier}'`);
-        this.upsert('contract', ext, { ...this.pick(k, CONTRACT_FIELDS), account, sla_policy: policy });
+        await this.upsert('contract', ext, { ...this.pick(k, CONTRACT_FIELDS), account, sla_policy: policy });
       });
     }
     return this.result;

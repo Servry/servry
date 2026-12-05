@@ -29,13 +29,13 @@ const name = option('name')?.trim();
 const email = option('email')?.trim().toLowerCase();
 if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) usage();
 
-const platform = createPlatform({ db: dbPath });
-if (platform.records.find('user', { email }).length) {
+const platform = await createPlatform({ db: dbPath });
+if ((await platform.records.find('user', { email })).length) {
   console.error(`Er bestaat al een gebruiker met e-mailadres ${email}.`);
   process.exit(1);
 }
-const user = platform.records.create(SYSTEM_SUBJECT, 'user', { name, email, kind: 'staff', roles: ['admin'], active: true });
-const token = platform.issueToken(String(user.id));
-platform.store.db.close();
+const user = await platform.records.create(SYSTEM_SUBJECT, 'user', { name, email, kind: 'staff', roles: ['admin'], active: true });
+const token = await platform.issueToken(String(user.id));
+await platform.close();
 console.log(`Beheerder aangemaakt: ${name} (${user.id})`);
 console.log(`API-token (wordt niet opnieuw getoond): ${token}`);

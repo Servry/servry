@@ -130,32 +130,32 @@ export const coreModule: ServryModule = {
     },
   ],
   subjectEnrichers: [
-    (subject, platform) => {
-      const rows = platform.store.all(`SELECT "group" FROM "group_member" WHERE "user" = ?`, [subject.id]);
+    async (subject, platform) => {
+      const rows = await platform.store.all(`SELECT "group" FROM "group_member" WHERE "user" = ?`, [subject.id]);
       subject.groups.push(...rows.map((r) => String(r.group)));
     },
   ],
-  seed: (p) => {
+  seed: async (p) => {
     const r = p.records;
     const S = SYSTEM_SUBJECT;
-    r.create(S, 'user', { id: 'u-anne', name: 'Anne de Vries', email: 'anne@voorbeeld.test', kind: 'staff', roles: ['admin'] });
-    r.create(S, 'user', {
+    await r.create(S, 'user', { id: 'u-anne', name: 'Anne de Vries', email: 'anne@voorbeeld.test', kind: 'staff', roles: ['admin'] });
+    await r.create(S, 'user', {
       id: 'u-sam',
       name: 'Sam Jansen',
       email: 'sam@voorbeeld.test',
       kind: 'staff',
       roles: ['case_manager', 'agent'],
     });
-    r.create(S, 'user', { id: 'u-fatima', name: 'Fatima El Amrani', email: 'fatima@voorbeeld.test', kind: 'staff', roles: ['agent'] });
-    r.create(S, 'user', { id: 'u-joris', name: 'Joris Bakker', email: 'joris@voorbeeld.test', kind: 'staff', roles: ['agent'] });
-    r.create(S, 'group', { id: 'g-support', name: 'Support NL', description: 'Eerstelijns support', manager: 'u-sam' });
-    r.create(S, 'group', { id: 'g-enterprise', name: 'Enterprise Support', description: 'Support voor grote klanten', manager: 'u-sam' });
-    r.create(S, 'group_member', { group: 'g-support', user: 'u-fatima' });
-    r.create(S, 'group_member', { group: 'g-support', user: 'u-sam' });
-    r.create(S, 'group_member', { group: 'g-enterprise', user: 'u-joris' });
-    r.create(S, 'group_member', { group: 'g-enterprise', user: 'u-sam' });
+    await r.create(S, 'user', { id: 'u-fatima', name: 'Fatima El Amrani', email: 'fatima@voorbeeld.test', kind: 'staff', roles: ['agent'] });
+    await r.create(S, 'user', { id: 'u-joris', name: 'Joris Bakker', email: 'joris@voorbeeld.test', kind: 'staff', roles: ['agent'] });
+    await r.create(S, 'group', { id: 'g-support', name: 'Support NL', description: 'Eerstelijns support', manager: 'u-sam' });
+    await r.create(S, 'group', { id: 'g-enterprise', name: 'Enterprise Support', description: 'Support voor grote klanten', manager: 'u-sam' });
+    await r.create(S, 'group_member', { group: 'g-support', user: 'u-fatima' });
+    await r.create(S, 'group_member', { group: 'g-support', user: 'u-sam' });
+    await r.create(S, 'group_member', { group: 'g-enterprise', user: 'u-joris' });
+    await r.create(S, 'group_member', { group: 'g-enterprise', user: 'u-sam' });
     const holidays = ['2026-12-25', '2026-12-26', '2027-01-01', '2027-04-27', '2027-05-05'];
-    r.create(S, 'sla_policy', {
+    await r.create(S, 'sla_policy', {
       id: 'sla-brons',
       name: 'Brons',
       description: 'Standaard: kantooruren',
@@ -169,7 +169,7 @@ export const coreModule: ServryModule = {
         '4': { response: 960, resolution: 4800 },
       },
     });
-    r.create(S, 'sla_policy', {
+    await r.create(S, 'sla_policy', {
       id: 'sla-zilver',
       name: 'Zilver',
       description: 'Uitgebreide kantooruren',
@@ -184,7 +184,7 @@ export const coreModule: ServryModule = {
         '4': { response: 480, resolution: 2880 },
       },
     });
-    r.create(S, 'sla_policy', {
+    await r.create(S, 'sla_policy', {
       id: 'sla-goud',
       name: 'Goud',
       description: '24x7 voor bedrijfskritische klanten',
