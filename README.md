@@ -69,8 +69,9 @@ npm run demo    # starts http://127.0.0.1:4310 with fictional data in memory
 npm test        # runs the project tests
 ```
 
-In the demo, pick a user in the top-right corner (an agent or a customer) to see how permissions work. That
-user switcher only exists in development mode and is not authentication; keep the demo local.
+Try the [case handoff exercise](docs/quickstart.md#follow-one-case-from-both-sides) with a colleague to see
+which updates a customer can read after a support agent takes over. The user switcher only exists in
+development mode and is not authentication; keep the demo local.
 
 `npm run dev` keeps data in `data/servry.db` and restarts on changes. Outside development mode, users sign in
 with an API token issued by an administrator. Create the first administrator with:
