@@ -7,7 +7,8 @@ Alles wat er gebouwd moet worden voor [Servry 1.0](../docs/09-doelarchitectuur-e
 1. **Nu te starten, naast elkaar:** T01, T02, T03 en T26. T02 en T03 raken alleen hun eigen map en kunnen dus parallel met T01.
 2. **Na T01:** T08, T12, T13, T15, T17, T18, T21, T22, T23, T24. Na T01, T02 en T03: T04.
 3. **Daarna:** T05, T06 en T07 (na T04); T09, T10 en T11 (na T08); T14 (na T12); T16 (na T07); T19 (na T17); T20 (na T18); T25 (na T10 en T18).
-4. **Als laatste:** T27.
+4. **Release and upgrades:** T28 can start now. T29 after T01; T05 also waits for T29.
+5. **Als laatste:** T27.
 
 ```mermaid
 flowchart LR
@@ -15,6 +16,7 @@ flowchart LR
   T02 --> T04
   T03 --> T04
   T04 --> T05 & T06 & T07
+  T01 --> T29 --> T05
   T07 --> T16
   T01 --> T08 --> T09 & T10 & T11
   T01 --> T12 --> T14
@@ -36,7 +38,7 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 | [T02](T02-postgres-client.md) | PostgreSQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01) | klaar |
 | [T03](T03-mysql-client.md) | MySQL-client (eigen implementatie van het protocol) | mijlpaal productieklaar | — (kan parallel met T01 en T02) | klaar |
 | [T04](T04-dialecten-en-testmatrix.md) | Dialecten PostgreSQL en MySQL, en dezelfde tests tegen elke database | mijlpaal productieklaar | T01, T02, T03 | open |
-| [T05](T05-meerdere-replicas.md) | Meerdere replica's: vergrendeling voor outbox en migraties | mijlpaal productieklaar | T04 | open |
+| [T05](T05-meerdere-replicas.md) | Meerdere replica's: vergrendeling voor outbox en migraties | mijlpaal productieklaar | T04, T29 | open |
 | [T06](T06-servry-setup.md) | `servry setup`: databasekeuze met een korte setup | mijlpaal productieklaar | T04 | open |
 | [T07](T07-compose-en-helm-varianten.md) | Compose en Helm: eenvoudige variant en connectorvariant | mijlpaal productieklaar | T04 | open |
 | [T08](T08-tmf621-trouble-ticket.md) | TMF621 Trouble Ticket op zaken | mijlpaal TM Forum-rand | T01 | open |
@@ -58,6 +60,8 @@ De status in deze tabel is een momentopname; de status in het taakbestand zelf t
 | [T24](T24-mcp-server.md) | MCP-server voor AI-agents | mijlpaal werkplek en kanalen | T01 | open |
 | [T25](T25-tmf681-683-623.md) | TMF681 Communication, TMF683 Party Interaction en TMF623 SLA | mijlpaal werkplek en kanalen | T10, T18 | open |
 | [T26](T26-docs-open-source.md) | Documentatie omschrijven naar "open source voor iedereen" | Doorlopend | — (kan nu) | klaar |
+| [T28](T28-release-pipeline.md) | Release pipeline: versioning, changelog and signed artifacts | before milestone TM Forum edge | — (can start now) | open |
+| [T29](T29-migration-registry.md) | Migration registry, downgrade protection and upgrade test | mijlpaal productieklaar | T01 | open |
 | [T27](T27-documentatie-1.0.md) | Documentatie voor Servry 1.0: installeren, beheren, upgraden | laatste stap | T05, T06, T07, T12, T16 | open |
 
 ## Een nieuwe taak toevoegen
