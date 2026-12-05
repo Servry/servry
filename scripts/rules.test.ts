@@ -47,7 +47,7 @@ test('checkTypeScriptSyntax: enum, namespace en parameter properties zijn overtr
   for (const sample of samples) {
     const found = checkTypeScriptSyntax('a.ts', sample);
     assert.equal(found.length, 1, sample);
-    assert.match(found[0].message, /build-stap/);
+    assert.match(found[0].message, /build step/);
   }
 });
 

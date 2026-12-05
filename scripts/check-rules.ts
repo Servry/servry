@@ -51,7 +51,7 @@ for (const file of files) {
     violations.push(...checkLockfile(file, JSON.parse(read(file)) as Record<string, unknown>, workspacePaths));
   }
   if (file.endsWith('/yarn.lock') || file === 'yarn.lock' || file.endsWith('pnpm-lock.yaml')) {
-    violations.push({ file, message: 'lockfile van een andere pakketbeheerder; Servry gebruikt npm-workspaces zonder afhankelijkheden' });
+    violations.push({ file, message: 'lockfile of another package manager; Servry uses npm workspaces without dependencies' });
   }
 }
 
@@ -70,9 +70,9 @@ for (const file of files) {
 }
 
 if (violations.length === 0) {
-  console.log(`Regelcontrole: geen overtredingen (${checked} bronbestanden en ${workspacePaths.size} workspaces nagelopen).`);
+  console.log(`Rules check: no violations (${checked} source files and ${workspacePaths.size} workspaces checked).`);
 } else {
-  console.error(`Regelcontrole: ${violations.length} overtreding${violations.length === 1 ? '' : 'en'} van de harde regels in AGENTS.md\n`);
+  console.error(`Rules check: ${violations.length} violation${violations.length === 1 ? '' : 's'} of the hard requirements in AGENTS.md\n`);
   for (const v of violations) {
     console.error(`  ${v.file}${v.line ? `:${v.line}` : ''}  ${v.message}`);
   }

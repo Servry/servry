@@ -9,7 +9,7 @@ export const deprecateEof = 0x1000000;
 
 function challenge(plugin: string, password: Buffer, salt: Buffer) {
   if (!['mysql_native_password', 'caching_sha2_password'].includes(plugin)) {
-    throw new Error(plugin === 'client_ed25519' ? 'MariaDB client_ed25519 wordt niet ondersteund' : 'Onbekende MySQL-aanmeldmethode');
+    throw new Error(plugin === 'client_ed25519' ? 'MariaDB client_ed25519 is not supported' : 'Unknown MySQL authentication method');
   }
   if (salt.length !== 20) invalid();
   if (!password.length) return Buffer.alloc(0);
@@ -46,7 +46,7 @@ export async function login(packets: Packets, host: string, user: string, databa
   let flags = required | (offered & (1 | transactions | deprecateEof));
   const tls = mode !== 'disabled';
   if (tls) {
-    if (!(offered & ssl)) throw new Error('MySQL-server biedt geen TLS aan');
+    if (!(offered & ssl)) throw new Error('The MySQL server does not offer TLS');
     flags |= ssl;
   }
   const header = Buffer.concat([le(flags, 4), le(maxPacket, 4), Buffer.from([45]), Buffer.alloc(23)]);
@@ -85,7 +85,7 @@ export async function login(packets: Packets, host: string, user: string, databa
       try {
         encrypted = publicEncrypt({ key: key.subarray(1), padding: constants.RSA_PKCS1_OAEP_PADDING,
           oaepHash: 'sha1' }, masked);
-      } catch { throw new Error('Ongeldige publieke RSA-sleutel van de MySQL-server'); }
+      } catch { throw new Error('Invalid public RSA key from the MySQL server'); }
       await packets.write(encrypted);
     }
   }

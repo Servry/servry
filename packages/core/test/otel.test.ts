@@ -252,7 +252,7 @@ test('Omgeving: endpoints, protocol, headers en uitzetten volgens de OTel-specif
   assert.deepEqual(w, []);
 
   assert.equal(signalConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: 'http://c:4317', OTEL_EXPORTER_OTLP_PROTOCOL: 'grpc' }, 'traces', w), null);
-  assert.match(w[0], /gRPC wordt niet ondersteund/);
+  assert.match(w[0], /gRPC is not supported/);
 
   const cfg = signalConfig(
     {

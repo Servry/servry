@@ -79,7 +79,7 @@ export class EventBus {
    */
   async emit(e: { type: string; subject?: string; data?: unknown; time?: string }): Promise<string | null> {
     if (!this.enabled || this.muted) return null;
-    if (!TYPE.test(e.type)) throw new Error(`Ongeldig gebeurtenistype '${e.type}'`);
+    if (!TYPE.test(e.type)) throw new Error(`Invalid event type '${e.type}'`);
     const now = this.p.now().toISOString();
     const event: CloudEvent = {
       specversion: '1.0',
@@ -134,14 +134,14 @@ export class EventBus {
     return [
       {
         name: 'servry_outbox_events',
-        help: 'Gebeurtenissen in de outbox per status (pending = wacht op aflevering, dead = opgegeven)',
+        help: 'Events in the outbox by status (pending = waiting for delivery, dead = given up)',
         type: 'gauge',
         samples: [
           { labels: { status: 'pending' }, value: s.pending },
           { labels: { status: 'dead' }, value: s.dead },
         ],
       },
-      { name: 'servry_outbox_oldest_pending_age_seconds', help: 'Leeftijd van de oudste niet-afgeleverde gebeurtenis', type: 'gauge', samples: [{ value: lag }] },
+      { name: 'servry_outbox_oldest_pending_age_seconds', help: 'Age of the oldest undelivered event', type: 'gauge', samples: [{ value: lag }] },
     ];
   }
 }
@@ -175,9 +175,9 @@ function checkUrl(url: string): URL {
   try {
     u = new URL(url);
   } catch {
-    throw new Error(`Ongeldige URL voor de afnemer: '${url}'`);
+    throw new Error(`Invalid sink URL: '${url}'`);
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('De afnemer moet een http- of https-URL zijn');
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('The sink must be an http or https URL');
   return u;
 }
 
@@ -225,7 +225,7 @@ export function httpSink(url: string, opts: SinkOptions = {}): EventSink {
  */
 export function kafkaBridgeSink(baseUrl: string, topic: string, opts: SinkOptions = {}): EventSink {
   checkUrl(baseUrl);
-  if (!/^[a-zA-Z0-9._-]{1,249}$/.test(topic)) throw new Error(`Ongeldige Kafka-topicnaam '${topic}'`);
+  if (!/^[a-zA-Z0-9._-]{1,249}$/.test(topic)) throw new Error(`Invalid Kafka topic name '${topic}'`);
   const target = `${baseUrl.replace(/\/+$/, '')}/topics/${topic}`;
   const f = opts.fetch ?? fetch;
   const contentType = Buffer.from('application/cloudevents+json; charset=UTF-8').toString('base64');
@@ -253,10 +253,10 @@ export function kafkaBridgeSink(baseUrl: string, topic: string, opts: SinkOption
       const offsets = body?.offsets ?? [];
       let delivered = 0;
       for (const o of offsets) {
-        if (o.error_code !== undefined) return { delivered, error: `Kafka-fout ${o.error_code}: ${o.message ?? ''}`.trim() };
+        if (o.error_code !== undefined) return { delivered, error: `Kafka error ${o.error_code}: ${o.message ?? ''}`.trim() };
         delivered++;
       }
-      if (delivered < events.length) return { delivered, error: 'Kafka Bridge bevestigde niet alle gebeurtenissen' };
+      if (delivered < events.length) return { delivered, error: 'The Kafka Bridge did not acknowledge all events' };
       return { delivered };
     },
   };
@@ -276,7 +276,7 @@ export function sinkFromEnv(env: Record<string, string | undefined> = process.en
   const kind = env.SERVRY_EVENTS_KIND || 'http';
   if (kind === 'http') return httpSink(url, opts);
   if (kind === 'kafka-bridge') return kafkaBridgeSink(url, env.SERVRY_EVENTS_TOPIC || 'servry.events', opts);
-  throw new Error(`Onbekende SERVRY_EVENTS_KIND '${kind}'; kies http of kafka-bridge`);
+  throw new Error(`Unknown SERVRY_EVENTS_KIND '${kind}'; choose http or kafka-bridge`);
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -314,18 +314,18 @@ export class EventDispatcher {
     this.p = p;
     this.sink = sink;
     this.opts = opts;
-    if (!p.events.enabled) throw new Error('Zet gebeurtenissen aan (events.enabled) voordat je een dispatcher start');
+    if (!p.events.enabled) throw new Error('Enable events (events.enabled) before you start a dispatcher');
     this.batchSize = Math.max(1, Math.min(opts.batchSize ?? 100, 500));
     this.maxAttempts = Math.max(1, opts.maxAttempts ?? 20);
     const labels = ['sink'];
-    p.metrics.counter('servry_events_delivered_total', 'Afgeleverde gebeurtenissen', labels);
+    p.metrics.counter('servry_events_delivered_total', 'Delivered events', labels);
     p.metrics.counter('servry_events_delivery_failures_total', 'Mislukte afleverpogingen', labels);
-    p.metrics.counter('servry_events_dead_total', 'Opgegeven gebeurtenissen (te vaak mislukt)', labels);
+    p.metrics.counter('servry_events_dead_total', 'Events given up (failed too often)', labels);
   }
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.flush().catch((err) => log.error('Afleveren van gebeurtenissen faalde', { error: err })), this.opts.intervalMs ?? 1000);
+    this.timer = setInterval(() => void this.flush().catch((err) => log.error('Delivering events failed', { error: err })), this.opts.intervalMs ?? 1000);
     this.timer.unref();
   }
 
@@ -377,12 +377,12 @@ export class EventDispatcher {
 
       const head = due[ok.length];
       const attempts = Number(head.attempts) + 1;
-      const error = (sent.error ?? 'Onbekende fout').slice(0, 500);
+      const error = (sent.error ?? 'Unknown error').slice(0, 500);
       this.p.metrics.counter('servry_events_delivery_failures_total', '', ['sink']).inc(sinkLabel);
       if (attempts >= this.maxAttempts) {
         await store.run(`UPDATE "_outbox" SET "status" = 'dead', "attempts" = ?, "last_error" = ? WHERE "seq" = ?`, [attempts, error, Number(head.seq)]);
         this.p.metrics.counter('servry_events_dead_total', '', ['sink']).inc(sinkLabel);
-        log.error(`Gebeurtenis ${head.event_id} opgegeven na ${attempts} pogingen: ${error}`, { 'cloudevents.event_id': String(head.event_id) });
+        log.error(`Gave up event ${head.event_id} after ${attempts} attempts: ${error}`, { 'cloudevents.event_id': String(head.event_id) });
         result.dead++;
         continue;
       }
@@ -464,13 +464,13 @@ export interface ReceivedEvent {
 export function readCloudEvent(req: IncomingMessage, body: unknown): ReceivedEvent {
   const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
   if (contentType.startsWith('application/cloudevents-batch+json')) {
-    throw new ValidationError('CloudEvents in batch-modus worden niet ondersteund; stuur één gebeurtenis per verzoek');
+    throw new ValidationError('CloudEvents in batched mode are not supported; send one event per request');
   }
   const structured = contentType.startsWith('application/cloudevents+json');
   const b = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
   if (structured || (b && b.specversion !== undefined && 'data' in b && typeof b.type === 'string')) {
     if (!b || b.specversion !== '1.0' || typeof b.type !== 'string' || typeof b.id !== 'string') {
-      throw new ValidationError('Ongeldig CloudEvent: specversion 1.0, id en type zijn verplicht');
+      throw new ValidationError('Invalid CloudEvent: specversion 1.0, id and type are required');
     }
     const { data, data_base64: _ignored, ...attrs } = b;
     return { event: attrs as Partial<CloudEvent>, data };
@@ -478,7 +478,7 @@ export function readCloudEvent(req: IncomingMessage, body: unknown): ReceivedEve
   const spec = req.headers['ce-specversion'];
   if (spec !== undefined) {
     if (spec !== '1.0' || !req.headers['ce-type'] || !req.headers['ce-id']) {
-      throw new ValidationError('Ongeldig CloudEvent: ce-specversion 1.0, ce-id en ce-type zijn verplicht');
+      throw new ValidationError('Invalid CloudEvent: ce-specversion 1.0, ce-id and ce-type are required');
     }
     const attrs: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(req.headers)) {

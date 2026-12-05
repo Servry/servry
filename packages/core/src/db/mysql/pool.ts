@@ -22,7 +22,7 @@ interface Waiter {
 }
 
 export function positive(value: number, name: string) {
-  if (!Number.isSafeInteger(value) || value < 1 || value > 0x7fffffff) throw new Error('Ongeldige optie ' + name);
+  if (!Number.isSafeInteger(value) || value < 1 || value > 0x7fffffff) throw new Error('Invalid option ' + name);
   return value;
 }
 
@@ -45,11 +45,11 @@ export class Pool<Dialect> implements DbDriver<Dialect> {
   }
 
   acquire(): Promise<PooledConnection> {
-    if (this.closed) return Promise.reject(new Error('Pool is gesloten'));
+    if (this.closed) return Promise.reject(new Error('The pool is closed'));
     return new Promise((resolve, reject) => {
       const waiter: Waiter = { resolve, reject, timer: setTimeout(() => {
         this.queue.splice(this.queue.indexOf(waiter), 1);
-        reject(new Error('Wachttijd voor een verbinding verstreken'));
+        reject(new Error('Timed out waiting for a connection'));
       }, this.timeout) };
       this.queue.push(waiter);
       this.dispatch();
@@ -109,7 +109,7 @@ export class Pool<Dialect> implements DbDriver<Dialect> {
     };
     return {
       query: (sql, params) => {
-        if (released || this.closed) return Promise.reject(new Error('Verbinding is vrijgegeven'));
+        if (released || this.closed) return Promise.reject(new Error('The connection has been released'));
         pending++;
         const result = tail.then(() => session.query(sql, params));
         tail = result.then(() => {}, () => {}).finally(() => { pending--; recycle(); });
@@ -127,7 +127,7 @@ export class Pool<Dialect> implements DbDriver<Dialect> {
     this.closed = true;
     for (const waiter of this.queue.splice(0)) {
       clearTimeout(waiter.timer);
-      waiter.reject(new Error('Pool is gesloten'));
+      waiter.reject(new Error('The pool is closed'));
     }
     this.idle.length = 0;
     for (const session of this.sessions) this.drop(session);

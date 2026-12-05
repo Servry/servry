@@ -5,7 +5,7 @@ import { invalid } from './wire.ts';
 export const int32 = (n: number) => { const b = Buffer.alloc(4); b.writeInt32BE(n); return b; };
 const count = (n: number) => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; };
 export function string(value: string) {
-  if (value.includes('\0')) throw new Error('Nulteken in tekst');
+  if (value.includes('\0')) throw new Error('Null character in text');
   return Buffer.from(value + '\0');
 }
 export function frame(tag: string, ...parts: Buffer[]) {

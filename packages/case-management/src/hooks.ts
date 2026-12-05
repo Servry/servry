@@ -74,14 +74,14 @@ async function validateRelations(p: Platform, row: Row): Promise<void> {
   if (row.contact && row.account) {
     const contact = await p.records.load('contact', String(row.contact));
     if (contact && !(await ancestors(p, String(row.account))).includes(String(contact.account))) {
-      throw new ValidationError('De contactpersoon hoort niet bij dit account', { fields: { contact: 'Hoort niet bij dit account' } });
+      throw new ValidationError('The contact does not belong to this account', { fields: { contact: 'Does not belong to this account' } });
     }
   }
   if (row.assigned_to && row.assignment_group) {
     const member = await p.records.find('group_member', { group: row.assignment_group, user: row.assigned_to });
     if (!member.length) {
-      throw new ValidationError('De behandelaar is geen lid van de gekozen groep', {
-        fields: { assigned_to: 'Geen lid van de groep' },
+      throw new ValidationError('The assignee is not a member of the chosen group', {
+        fields: { assigned_to: 'Not a member of the group' },
       });
     }
   }
@@ -105,10 +105,10 @@ const caseHooks: TableHooks = {
 
     if (row.status !== before.status) {
       if (isCustomer(s) && !(before.status === 'resolved' && (row.status === 'closed' || row.status === 'in_progress'))) {
-        throw new ValidationError('Je kunt een zaak alleen sluiten of heropenen nadat die is opgelost');
+        throw new ValidationError('You can only close or reopen a case after it has been resolved');
       }
       if (isStaff(s) && row.status === 'resolved' && !String(row.resolution_notes ?? '').trim()) {
-        throw new ValidationError('Vul eerst de oplossing in', { fields: { resolution_notes: 'Verplicht bij oplossen' } });
+        throw new ValidationError('Fill in the resolution notes first', { fields: { resolution_notes: 'Required when resolving' } });
       }
       // Pauze beëindigen: de gepauzeerde werkminuten schuiven de oplosdeadline op.
       if (before.sla_paused_at) {

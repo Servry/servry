@@ -18,8 +18,8 @@ const isAdmin = (s: Subject | null): boolean => !!s?.roles.includes('admin');
 
 async function loadConnector(p: Platform, id: string): Promise<Row> {
   const c = await p.records.load('crm_connector', id);
-  if (!c) throw new NotFoundError('Onbekende connector');
-  if (!c.active) throw new ValidationError('Deze connector staat uit');
+  if (!c) throw new NotFoundError('Unknown connector');
+  if (!c.active) throw new ValidationError('This connector is turned off');
   return c;
 }
 
@@ -39,13 +39,13 @@ export async function applyBatch(p: Platform, connector: Row, batch: Batch, kind
 
 /** Zet een push-bericht om: per entiteit de ruwe CRM-records, omgezet via de mapping van de connector. */
 function batchFromPush(body: unknown, mapping: ConnectorMapping): Batch {
-  if (!body || typeof body !== 'object') throw new ValidationError('Verwacht een JSON-object met accounts, contacts en/of contracts');
+  if (!body || typeof body !== 'object') throw new ValidationError('Expected a JSON object with accounts, contacts and/or contracts');
   const b = body as Record<string, unknown>;
   const batch: Batch = {};
   for (const key of ['accounts', 'contacts', 'contracts'] as const) {
     if (b[key] === undefined) continue;
-    if (!Array.isArray(b[key])) throw new ValidationError(`'${key}' moet een lijst zijn`);
-    if ((b[key] as unknown[]).length > 5000) throw new ValidationError(`Te veel records in '${key}' (maximaal 5000 per bericht)`);
+    if (!Array.isArray(b[key])) throw new ValidationError(`'${key}' must be a list`);
+    if ((b[key] as unknown[]).length > 5000) throw new ValidationError(`Too many records in '${key}' (at most 5000 per message)`);
     batch[key] = mapItems(b[key] as unknown[], mapping?.[key]);
   }
   return batch;
@@ -96,9 +96,9 @@ export const crmConnectorsModule: ServryModule = {
       method: 'POST',
       path: '/api/connectors/:id/sync',
       handler: async ({ platform: p, params, subject }) => {
-        if (!isAdmin(subject)) throw new ForbiddenError('Alleen beheerders kunnen synchroniseren');
+        if (!isAdmin(subject)) throw new ForbiddenError('Only administrators can synchronise');
         const c = await loadConnector(p, params.id);
-        if (c.kind !== 'json_rest') throw new ValidationError('Deze connector haalt niet zelf op (soort: webhook)');
+        if (c.kind !== 'json_rest') throw new ValidationError('This connector does not pull data itself (kind: webhook)');
         const batch = await fetchBatch({
           base_url: String(c.base_url ?? ''),
           auth_header: c.auth_header,
@@ -113,11 +113,11 @@ export const crmConnectorsModule: ServryModule = {
       method: 'POST',
       path: '/api/connectors/:id/push-token',
       handler: async ({ platform: p, params, subject }) => {
-        if (!isAdmin(subject)) throw new ForbiddenError('Alleen beheerders kunnen tokens uitgeven');
+        if (!isAdmin(subject)) throw new ForbiddenError('Only administrators can issue tokens');
         await loadConnector(p, params.id);
         const token = `servry_push_${randomBytes(24).toString('base64url')}`;
         await p.records.update(SYSTEM_SUBJECT, 'crm_connector', params.id, { push_token_hash: sha256(token) });
-        return { token, note: 'Bewaar dit token: het wordt niet opnieuw getoond.' };
+        return { token, note: 'Store this token: it is shown only once.' };
       },
     },
     {
@@ -132,8 +132,8 @@ export const crmConnectorsModule: ServryModule = {
         const given = Buffer.from(token ? sha256(token) : '', 'utf8');
         // Altijd dezelfde vergelijking uitvoeren, ook als de connector niet bestaat (geen timing-verschil).
         const ok = expected.length === given.length && expected.length > 0 && timingSafeEqual(expected, given);
-        if (!c || !ok) throw new UnauthorizedError('Ongeldig push-token');
-        if (!c.active) throw new ValidationError('Deze connector staat uit');
+        if (!c || !ok) throw new UnauthorizedError('Invalid push token');
+        if (!c.active) throw new ValidationError('This connector is turned off');
         // Gewone JSON of een CloudEvent (structured of binary mode), bijv. afgeleverd door Knative, Argo Events of Dapr.
         const { data } = readCloudEvent(req, body);
         return applyBatch(p, c, batchFromPush(data, (c.mapping ?? {}) as ConnectorMapping), 'push');

@@ -72,7 +72,7 @@ export class AccessEngine {
   }
 
   add(input: PolicyInput, module: string): Policy {
-    if (this.policies.some((p) => p.id === input.id)) throw new Error(`Beleid '${input.id}' bestaat al`);
+    if (this.policies.some((p) => p.id === input.id)) throw new Error(`Policy '${input.id}' already exists`);
     const policy = normalizePolicy(input, this.schema, module);
     this.policies.push(policy);
     this.byKey.clear();
@@ -306,9 +306,9 @@ export class AccessEngine {
     const denying = policies.filter((p) => p.effect === 'deny' && p.applies);
     const allowed = Boolean(s.system) || (allowing.length > 0 && denying.length === 0);
     let reason: string;
-    if (s.system) reason = 'Systeemproces: beleid niet van toepassing';
-    else if (denying.length) reason = `Geweigerd door regel '${denying[0].id}'`;
-    else if (!allowing.length) reason = 'Geen enkele regel geeft toegang (standaard weigeren)';
+    if (s.system) reason = 'System process: policies do not apply';
+    else if (denying.length) reason = `Denied by rule '${denying[0].id}'`;
+    else if (!allowing.length) reason = 'No rule grants access (denied by default)';
     else reason = `Toegestaan door ${allowing.map((p) => `'${p.id}'`).join(', ')}`;
     const fields = !allowed
       ? []

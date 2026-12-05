@@ -20,7 +20,7 @@ function option(name: string): string | undefined {
 }
 
 function usage(): never {
-  console.error('Gebruik: node apps/server/src/cli.ts create-admin --name "Naam" --email adres@voorbeeld.nl');
+  console.error('Usage: node apps/server/src/cli.ts create-admin --name "Name" --email address@example.org');
   process.exit(2);
 }
 
@@ -31,11 +31,11 @@ if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) usage();
 
 const platform = await createPlatform({ db: database.db, dbOptions: database.options });
 if ((await platform.records.find('user', { email })).length) {
-  console.error(`Er bestaat al een gebruiker met e-mailadres ${email}.`);
+  console.error(`A user with email address ${email} already exists.`);
   process.exit(1);
 }
 const user = await platform.records.create(SYSTEM_SUBJECT, 'user', { name, email, kind: 'staff', roles: ['admin'], active: true });
 const token = await platform.issueToken(String(user.id));
 await platform.close();
-console.log(`Beheerder aangemaakt: ${name} (${user.id})`);
-console.log(`API-token (wordt niet opnieuw getoond): ${token}`);
+console.log(`Administrator created: ${name} (${user.id})`);
+console.log(`API token (shown only once): ${token}`);

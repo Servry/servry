@@ -187,7 +187,7 @@ export class CrmSync {
             await this.p.records.update(SYSTEM_SUBJECT, 'contract', String(existing.id), { active: false });
             this.result.deactivated++;
           }
-          if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: onbekend SLA-niveau '${a.sla_tier}'`);
+          if (str(a.sla_tier)) this.result.errors.push(`account ${ext}: unknown SLA tier '${a.sla_tier}'`);
         }
       });
     }
@@ -201,7 +201,7 @@ export class CrmSync {
       }
       await this.safely(`contactpersoon ${ext}`, async () => {
         const account = await accountRow(c.account_external_id);
-        if (!account) throw new Error(`onbekend account '${c.account_external_id}'`);
+        if (!account) throw new Error(`unknown account '${c.account_external_id}'`);
         await this.upsert('contact', ext, { ...this.pick(c, CONTACT_FIELDS), account });
       });
     }
@@ -215,9 +215,9 @@ export class CrmSync {
       }
       await this.safely(`contract ${ext}`, async () => {
         const account = await accountRow(k.account_external_id);
-        if (!account) throw new Error(`onbekend account '${k.account_external_id}'`);
+        if (!account) throw new Error(`unknown account '${k.account_external_id}'`);
         const policy = await this.resolvePolicy(k.sla_tier);
-        if (!policy) throw new Error(`onbekend SLA-niveau '${k.sla_tier}'`);
+        if (!policy) throw new Error(`unknown SLA tier '${k.sla_tier}'`);
         await this.upsert('contract', ext, { ...this.pick(k, CONTRACT_FIELDS), account, sla_policy: policy });
       });
     }

@@ -45,7 +45,7 @@ const keyOf = (labels: Labels): string =>
 
 function checkLabels(metric: string, allowed: string[], labels: Labels): void {
   for (const k of Object.keys(labels)) {
-    if (!allowed.includes(k)) throw new Error(`Metric '${metric}' kent geen label '${k}'`);
+    if (!allowed.includes(k)) throw new Error(`Metric '${metric}' has no label '${k}'`);
   }
 }
 
@@ -55,8 +55,8 @@ abstract class Metric {
   readonly labelNames: string[];
 
   constructor(name: string, help: string, labelNames: string[] = []) {
-    if (!METRIC_NAME.test(name)) throw new Error(`Ongeldige metricnaam '${name}'`);
-    for (const l of labelNames) if (!LABEL_NAME.test(l) || l === 'le') throw new Error(`Ongeldige labelnaam '${l}'`);
+    if (!METRIC_NAME.test(name)) throw new Error(`Invalid metric name '${name}'`);
+    for (const l of labelNames) if (!LABEL_NAME.test(l) || l === 'le') throw new Error(`Invalid label name '${l}'`);
     this.name = name;
     this.help = help;
     this.labelNames = labelNames;
@@ -69,7 +69,7 @@ export class Counter extends Metric {
   private values = new Map<string, { labels: Labels; value: number }>();
 
   inc(labels: Labels = {}, by = 1): void {
-    if (by < 0) throw new Error('Een teller kan alleen omhoog');
+    if (by < 0) throw new Error('A counter can only go up');
     checkLabels(this.name, this.labelNames, labels);
     const k = keyOf(labels);
     const e = this.values.get(k);
@@ -145,7 +145,7 @@ export class MetricsRegistry {
   private getOrCreate<T extends Metric>(name: string, make: () => T, kind: new (...args: never[]) => T): T {
     const existing = this.metrics.get(name);
     if (existing) {
-      if (!(existing instanceof kind)) throw new Error(`Metric '${name}' bestaat al met een ander type`);
+      if (!(existing instanceof kind)) throw new Error(`Metric '${name}' already exists with another type`);
       return existing as T;
     }
     const m = make();
@@ -181,10 +181,10 @@ export class MetricsRegistry {
         families.push(...(await c()));
       } catch (err) {
         failures++;
-        log.error('Metrics-collector faalde', { error: err });
+        log.error('Metrics collector failed', { error: err });
       }
     }
-    families.push({ name: 'servry_metrics_collector_failures', help: 'Aantal collectors dat bij deze scrape faalde', type: 'gauge', samples: [{ value: failures }] });
+    families.push({ name: 'servry_metrics_collector_failures', help: 'Number of collectors that failed during this scrape', type: 'gauge', samples: [{ value: failures }] });
     const seen = new Set<string>();
     return families.filter((f) => {
       if (!METRIC_NAME.test(f.name) || seen.has(f.name)) return false;
@@ -210,11 +210,11 @@ export function processMetrics(): MetricFamily[] {
   const cpu = process.cpuUsage();
   const mem = process.memoryUsage();
   return [
-    { name: 'process_cpu_user_seconds_total', help: 'CPU-tijd in gebruikersmodus', type: 'counter', samples: [{ value: cpu.user / 1e6 }] },
-    { name: 'process_cpu_system_seconds_total', help: 'CPU-tijd in systeemmodus', type: 'counter', samples: [{ value: cpu.system / 1e6 }] },
+    { name: 'process_cpu_user_seconds_total', help: 'CPU time in user mode', type: 'counter', samples: [{ value: cpu.user / 1e6 }] },
+    { name: 'process_cpu_system_seconds_total', help: 'CPU time in system mode', type: 'counter', samples: [{ value: cpu.system / 1e6 }] },
     { name: 'process_resident_memory_bytes', help: 'Werkgeheugen (RSS) in bytes', type: 'gauge', samples: [{ value: mem.rss }] },
-    { name: 'process_start_time_seconds', help: 'Starttijd van het proces (Unix-tijd)', type: 'gauge', samples: [{ value: Math.round(Date.now() / 1000 - process.uptime()) }] },
-    { name: 'nodejs_heap_size_used_bytes', help: 'Gebruikte heap van Node.js', type: 'gauge', samples: [{ value: mem.heapUsed }] },
-    { name: 'nodejs_heap_size_total_bytes', help: 'Totale heap van Node.js', type: 'gauge', samples: [{ value: mem.heapTotal }] },
+    { name: 'process_start_time_seconds', help: 'Start time of the process (Unix time)', type: 'gauge', samples: [{ value: Math.round(Date.now() / 1000 - process.uptime()) }] },
+    { name: 'nodejs_heap_size_used_bytes', help: 'Node.js heap used', type: 'gauge', samples: [{ value: mem.heapUsed }] },
+    { name: 'nodejs_heap_size_total_bytes', help: 'Node.js heap total', type: 'gauge', samples: [{ value: mem.heapTotal }] },
   ];
 }
