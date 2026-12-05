@@ -80,7 +80,7 @@ spec:
     {{- with .Values.oda.canvasSystemRole }}
     canvasSystemRole: {{ . | quote }}
     {{- end }}
-    # Servry's own roles, for the identity service of the Canvas; access rules are in docs/07-rechtenmodel.md.
+    # Servry's own roles, for the identity service of the Canvas; access rules are in docs/07-access-control-model.md.
     componentRole:
       {{- range .Values.oda.componentRoles }}
       - name: {{ .name }}
