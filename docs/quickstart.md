@@ -7,7 +7,7 @@ Servry is an open-source service management platform you can run yourself. This 
 You need Git and Node.js 24 or later.
 
 ```bash
-git clone https://github.com/pehur00/servry.git
+git clone https://github.com/Servry/servry.git
 cd servry
 npm ci
 npm run demo
@@ -25,4 +25,4 @@ Open [the local demo](http://127.0.0.1:4310). The demo binds to loopback by defa
 
 The current preview still displays Dutch UI labels. This English guide does not change application behaviour, identifiers, or stored data.
 
-If a step is unclear or fails, open a [GitHub issue](https://github.com/pehur00/servry/issues) with the step and the expected and actual results. Do not include personal data or secrets.
+If a step is unclear or fails, open a [GitHub issue](https://github.com/Servry/servry/issues) with the step and the expected and actual results. Do not include personal data or secrets.

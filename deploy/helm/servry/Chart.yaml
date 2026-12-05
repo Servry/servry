@@ -5,6 +5,9 @@ description: Servry — service you own. Open-source service management (Case Ma
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+home: https://github.com/Servry/servry
+sources:
+  - https://github.com/Servry/servry
 keywords:
   - service-management
   - case-management
