@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Concept |
+| **Status** | Werkende basis voor Case Management. De tabel hieronder beschrijft ook geplande uitbreidingen. |
 | **ServiceNow-equivalent** | Now Platform (datamodel, rechten, Flow, portaal, CMDB-basis, AI-laag, AI Control Tower) |
-| **Afhankelijk van** | Platformkeuze na de [spike](../docs/03-architectuur.md#platformkeuze-frappe-of-eigen-kern) |
+| **Architectuur** | [Eigen metadata-gedreven kern](../docs/03-architectuur.md#platformkeuze-frappe-of-eigen-kern) |
 | **Gebruikt door** | Alle andere deelprojecten |
 | **Team** | 3–4 vaste kernontwikkelaars (blijvend) |
 | **Doorlooptijd** | v0.5 na ~6 maanden, v1.0 samen met het eerste app-project (~12 maanden); daarna doorlopend |
@@ -15,7 +15,7 @@
 
 ## Belangrijkste regel
 
-**Geen platform zonder klant.** Core wordt nooit los gebouwd, maar altijd samen met een eerste app-project (voorstel: [ITSM](itsm.md)). Elke Core-functie moet een concrete vraag uit een app-project oplossen.
+Core groeit mee met de modules die er gebruik van maken. De eerste is [Case Management](csm.md). Elke Core-functie moet een concrete werkstroom uit een module ondersteunen.
 
 ## Scope
 
@@ -47,7 +47,7 @@
 
 | Criterium | Doel |
 |---|---|
-| Tweede app-project (CSM) kan bouwen zonder Core-forks | Ja, aantoonbaar vanaf v0.5 |
-| Upgrade van Core breekt maatwerk bij pilotklanten | 0 keer |
-| Configuratie van een pilotklant volledig uit git te herstellen | Ja |
+| Een volgende module kan bouwen zonder Core-forks | Aantoonbaar met tests op dezelfde Core-versie |
+| Bestaand maatwerk werkt na een Core-upgrade | Dezelfde werkstroom slaagt vóór en na de upgrade |
+| Configuratie van een installatie volledig uit git te herstellen | Ja |
 | Elke AI-actie te herleiden (wie, welk model, welke prompt, wat geaccepteerd) | 100% |
