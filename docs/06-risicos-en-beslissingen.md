@@ -1,121 +1,133 @@
-# 06 – Risico's en open beslissingen
+# 06 – Risks and open decisions
 
-## Risico's
+## Risks
 
-| # | Risico | Kans | Impact | Mitigatie |
+| # | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
-| 1 | **Te veel tegelijk:** de breedte versnippert team en geld | Hoog | Hoog | Deelprojecten met een eigen go/no-go; een project start pas met validatie en financiering; maximaal 2 nieuwe projecten tegelijk in jaar 1–2 |
-| 2 | **ServiceNow is een bewegend doel** (Otto, Action Fabric, RaptorDB, ...) | Hoog | Middel | Richten op de functies die klanten echt gebruiken (80/20, gemeten in interviews), niet op elke SKU; open standaarden (MCP) in plaats van nabouwen |
-| 3 | **Afhankelijk van Frappe Technologies** (koers, PostgreSQL-ondersteuning, interface) | Middel | Hoog | Spike met harde criteria; MIT-licentie maakt forken mogelijk; actief bijdragen upstream; fork-scenario uitgewerkt; een eigen kern als terugvaloptie |
-| 4 | **Een gedeelde taakbasis blijkt lastig** op het gekozen platform | Middel | Hoog | Hard spikecriterium; TaakIndex-ontwerp (zie [architectuur](03-architectuur.md#modulaire-opbouw)) |
-| 5 | **Kopers mijden risico**; lange verkooptrajecten en aanbestedingen | Hoog | Hoog | Beginnen met design partners en MSP's; CSM richt zich op de private sector; referenties per project |
-| 6 | **Financiering op schaal** (orde €10–15 mln over 5 jaar) | Hoog | Hoog | Per project financieren (seed + startklanten + consortia); tempo laten meebewegen; partners projecten laten trekken |
-| 7 | **Kwaliteit en licenties van geïntegreerde componenten** veranderen | Middel | Middel | Licentiecontrole in fase 0 en per release; alleen OSI; integreren via vaste contracten, zodat een component te vervangen is |
-| 8 | **Gratis open-source-concurrenten per domein** (GLPI, Zammad, Chatwoot, ...) | Middel | Middel | Onderscheiden op één platform (alles hangt samen), interface, AI, NL-compliance en migratie; waar mogelijk integreren of samenwerken |
-| 9 | **AI-kwaliteit en -kosten** | Middel | Middel | Altijd een mens die bevestigt; evaluatie per instantie; kleine en lokale modellen; kostenlimieten |
-| 10 | **Compliance-last** (ISO 27001, BIO, AVG, EU AI Act, DORA voor financiële klanten) | Hoog | Middel | Vroeg plannen; compliance-content als open OSCAL; certificering voor Servry Cloud |
-| 11 | **Wantrouwen over de licentie** (na HashiCorp, Elastic, Redis) | Laag | Hoog | AGPLv3, DCO, merk bij de stichting, geen enterprise-editie |
-| 12 | **Cbw- of DORA-sjablonen zijn juridisch onjuist** | Laag | Hoog | Laten toetsen door juristen of op basis van NCSC/toezichthouder; de klant blijft verantwoordelijk |
-| 13 | **Merknaam botst** (Servry lijkt op Servy, een restaurant-app; ServiceNow bewaakt namen met "Now") | Middel | Laag | Geen "Now" in namen; merkonderzoek bij EUIPO, BOIP en USPTO in fase 0; domeinen en accounts vastleggen |
-| 14 | **Afhankelijk van één initiatiefnemer** | Middel | Hoog | Vroeg een medeoprichter of kernteam; alles documenteren in de repository |
+| 1 | **Too much at once:** the breadth fragments team and money | High | High | Modules with their own go/no-go; a project starts only with validation and funding; at most 2 new projects at a time in years 1–2 |
+| 2 | **ServiceNow is a moving target** (Otto, Action Fabric, RaptorDB, ...) | High | Medium | Focus on the functions people actually use (80/20, measured in interviews), not on every SKU; open standards (MCP) instead of copying |
+| 3 | **Dependence on Frappe Technologies** (direction, PostgreSQL support, interface) | Medium | High | Spike with hard criteria; the MIT licence makes forking possible; contribute upstream actively; fork scenario worked out; our own core as a fallback |
+| 4 | **A shared task base turns out to be hard** on the chosen platform | Medium | High | Hard spike criterion; TaskIndex design (see [architecture](03-architectuur.md#modular-structure)) |
+| 5 | **Organisations avoid risk** when they adopt new software; long procurement processes and tenders | High | High | Start with design partners and MSPs; CSM focuses on the private sector; references per project |
+| 6 | **Funding at scale** (order of €10–15 million over 5 years) | High | High | Fund per project (seed + first customers + consortia); let the pace follow; let partners lead projects |
+| 7 | **Quality and licences of integrated components** change | Medium | Medium | Licence check in phase 0 and per release; OSI only; integrate through fixed contracts so a component can be replaced |
+| 8 | **Free open-source competitors per domain** (GLPI, Zammad, Chatwoot, ...) | Medium | Medium | Stand out with one platform (everything connected), interface, AI, Dutch compliance and migration; integrate or collaborate where possible |
+| 9 | **AI quality and cost** | Medium | Medium | Always a person who confirms; evaluation per instance; small and local models; cost limits |
+| 10 | **Compliance load** (ISO 27001, BIO, GDPR, EU AI Act, DORA for financial organisations) | High | Medium | Plan early; compliance content as open OSCAL; certification for Servry Cloud |
+| 11 | **Distrust of the licence** (after HashiCorp, Elastic, Redis) | Low | High | AGPLv3, DCO, trademark held by the foundation, no enterprise edition |
+| 12 | **Cbw or DORA templates are legally wrong** | Low | High | Have them reviewed by lawyers or base them on NCSC/regulator material; the organisation using them stays responsible |
+| 13 | **Name clash** (Servry resembles Servy, a restaurant app; ServiceNow guards names with "Now") | Medium | Low | No "Now" in names; trademark search at EUIPO, BOIP and USPTO in phase 0; secure domains and accounts |
+| 14 | **Dependence on one project owner** | Medium | High | A co-founder or core team early; document everything in the repository |
 
-## Genomen beslissingen
+## Decisions made
 
-| Datum | Beslissing | Toelichting |
+| Date | Decision | Notes |
 |---|---|---|
-| 2026-12-02 | Doel: **de volledige functionaliteit van ServiceNow als open source** | Besluit van de initiatiefnemer |
-| 2026-12-02 | **Opdelen in deelprojecten** op een gedeelde kern (bijv. een CSM-project) | Besluit van de initiatiefnemer |
-| 2026-12-02 | **100% open source, geen gesloten enterprise-editie** | Volgt uit het doel; zie [businessmodel](05-businessmodel.md) |
+| 2026-12-02 | Goal: **the full functionality of ServiceNow as open source** | Decision of the project owner |
+| 2026-12-02 | **Split into modules** on a shared core (for example a CSM project) | Decision of the project owner |
+| 2026-12-02 | **100% open source, no closed enterprise edition** | Follows from the goal; see [use and maintenance](05-businessmodel.md) |
 
-## Open beslissingen voor de initiatiefnemer
+<a id="open-beslissingen-voor-de-initiatiefnemer"></a>
 
-### 1. Ambitie en rol
-- **A.** Startup met externe financiering (past het best bij de volledige breedte)
-- **B.** Bootstrapped bedrijf (diensten + hosting financieren de ontwikkeling; trager)
-- **C.** Community- of stichtingsproject met partners en publieke financiering
+## Open decisions for the project owner
 
-### 2. Tijd en budget voor fase 0
-Hoeveel uur per week en hoeveel eigen budget is er de komende drie maanden beschikbaar?
+### 1. Ambition and role
+- **A.** Start-up with external funding (fits the full breadth best)
+- **B.** Bootstrapped company (services + hosting fund development; slower)
+- **C.** Community or foundation project with partners and public funding
 
-### 3. Eerste app-project — *besloten: B (Case Management)*
-- **A.** ITSM (vlaggenschip, Cbw-meewind, publieke en middenmarkt)
-- **B.** CSM / Case Management (private B2B, snellere verkoop) ← *gekozen door de initiatiefnemer*
-- **C.** Beide tegelijk vanaf de start (vraagt meer budget in jaar 1)
+### 2. Time and budget for phase 0
+How many hours per week and how much own budget are available for the next three months?
 
-### 4. Platform — *besloten: B (eigen kern)*
-- **A.** Frappe Framework, na een geslaagde spike
-- **B.** Eigen kern in TypeScript ← *gekozen: rechten zijn het speerpunt en de basis bleek snel te bouwen (zie [03 – Architectuur](03-architectuur.md#platformkeuze-frappe-of-eigen-kern))*
+### 3. First app project — *decided: B (Case Management)*
+- **A.** ITSM (flagship, Cbw tailwind, public sector and mid-market)
+- **B.** CSM / Case Management (private B2B, faster adoption) ← *chosen by the project owner*
+- **C.** Both from the start (needs more budget in year 1)
 
-### 5. Licentie
-- **A.** AGPLv3 voor alle apps ← *voorstel*
-- **B.** Apache 2.0 (maximale adoptie, minder bescherming tegen gesloten SaaS-varianten)
+### 4. Platform — *decided: B (own core)*
+- **A.** Frappe Framework, after a successful spike
+- **B.** Own core in TypeScript ← *chosen: permissions are the central feature and the foundation turned out to be quick to build (see [03 – Architecture](03-architectuur.md#platform-choice-frappe-or-own-core))*
 
-### 6. Bestuur
-- **A.** Stichting (merk, licentiegarantie) + bv (commercieel) ← *voorstel*
-- **B.** Alleen een bv, met een stichting later
-- **C.** Aansluiten bij een bestaande foundation (bijv. Linux Foundation Europe of de Eclipse Foundation)
+### 5. Licence
+- **A.** AGPLv3 for all apps ← *proposal*
+- **B.** Apache 2.0 (maximum adoption, less protection against closed SaaS variants)
 
-### 7. Naam — *besloten: Servry*
-**Servry** — *service you own*. Afgeleid van het Engelse *servery*: de balie waar je geholpen wordt (de werktitel was het Nederlandse "Balie"). Internationaal uit te spreken, kort, en als verzonnen woord sterk als merk.
+### 6. Governance
+- **A.** Foundation (trademark, licence guarantee) + private company (commercial) ← *proposal*
+- **B.** Only a private company, with a foundation later
+- **C.** Join an existing foundation (for example Linux Foundation Europe or the Eclipse Foundation)
 
-- **Woordgrap in de slogan, niet in de naam.** *NOW → OWN*: dezelfde letters als in ServiceNow, maar dan van jou (open source, eigen data, geen lock-in). In de slogan is "own" gewoon beschrijvend en loopt het geen merkrisico.
-- **Deelprojecten:** Servry Core, Servry CSM (eerste module: Case Management), Servry ITSM, Servry Connect (koppelingen), later Servry Field, Servry HR, enzovoort.
-- **Technisch:** pakketten `@servry/*`, omgevingsvariabelen `SERVRY_*`, Helm-chart `servry`, CloudEvents-types `io.servry.*`.
+<a id="7-naam--besloten-servry"></a>
 
-Afgevallen:
+### 7. Name — *decided: Servry*
+**Servry** — *service you own*. Derived from the English *servery*: the counter where you are helped (the working title was the Dutch "Balie", counter). Pronounceable internationally, short, and as a made-up word strong as a trademark.
 
-| Naam | Waarom niet |
+- **The pun is in the slogan, not in the name.** *NOW → OWN*: the same letters as in ServiceNow, but yours (open source, your own data, no lock-in). In the slogan, "own" is simply descriptive and carries no trademark risk.
+- **Modules:** Servry Core, Servry CSM (first module: Case Management), Servry ITSM, Servry Connect (integrations), later Servry Field, Servry HR, and so on.
+- **Technical:** packages `@servry/*`, environment variables `SERVRY_*`, Helm chart `servry`, CloudEvents types `io.servry.*`.
+
+Rejected:
+
+| Name | Why not |
 |---|---|
-| NowService, ServiceOwn, ServiceLater | ServiceNow heeft "SERVICENOW", "SERVICE NOW" en "NOW" als merk en tekent bezwaar aan tegen namen met "Now" erin (o.a. PlatformNow, SmartBen Now). Een omdraaiing of anagram in dezelfde markt geeft een groot risico op verwarring. |
-| LibreService | Te dicht bij Libredesk, een bestaande open source helpdesk met SLA's |
-| ServiceCommons | Beschrijvend en daardoor lastig als merk te beschermen |
-| Pursera | Naam op GitHub bezet |
-| Bestaande woorden (Purser, Bosun, Steward, Halyard, ...) | Overal al in gebruik (GitHub, npm, domeinen) |
+| NowService, ServiceOwn, ServiceLater | ServiceNow holds "SERVICENOW", "SERVICE NOW" and "NOW" as trademarks and objects to names containing "Now" (for example PlatformNow, SmartBen Now). A reversal or anagram in the same market carries a high risk of confusion. |
+| LibreService | Too close to Libredesk, an existing open-source help desk with SLAs |
+| ServiceCommons | Descriptive and therefore hard to protect as a trademark |
+| Pursera | Name taken on GitHub |
+| Existing words (Purser, Bosun, Steward, Halyard, ...) | Already in use everywhere (GitHub, npm, domains) |
 
-Getoetst op 2 december 2026: GitHub-naam `servry`, npm-pakket `servry`, `servry.org` en `servry.io` waren vrij; er is geen software met de naam Servry gevonden. **Nog te doen in fase 0:** merkonderzoek bij EUIPO, BOIP (Benelux) en USPTO in klasse 9 en 42 door een merkenbureau, daarna domeinen, GitHub-organisatie en npm-scope vastleggen en het merk registreren.
+Checked on 2 December 2026: the GitHub name `servry`, the npm package `servry`, `servry.org` and `servry.io` were available; no software named Servry was found. **Still to do in phase 0:** a trademark search at EUIPO, BOIP (Benelux) and USPTO in classes 9 and 42 by a trademark attorney, then secure domains, the GitHub organisation and the npm scope, and register the trademark.
 
-### 8. Integraties — *besloten: cloud native eerst*
-Servry zelf hoeft geen CNCF-project te worden. Waar Servry iets koppelt (streaming, database, monitoring, inloggen), ondersteunt het standaard de cloud native manier: open standaarden en CNCF-projecten, zoals CloudEvents, Strimzi, Knative, Prometheus, Helm, CloudNativePG, Keycloak/Dex en OpenTelemetry. Waar geen CNCF-project bestaat (bijv. CRM's), koppelt Servry via de gangbare open standaard. Zie [08 – Cloud native koppelingen](08-cloud-native-koppelingen.md).
+### 8. Integrations — *decided: cloud native first*
+Servry itself does not need to become a CNCF project. Where Servry integrates with something (streaming, database, monitoring, sign-in), it supports the cloud-native way by default: open standards and CNCF projects such as CloudEvents, Strimzi, Knative, Prometheus, Helm, CloudNativePG, Keycloak/Dex and OpenTelemetry. Where no CNCF project exists (for example CRMs), Servry integrates through the common open standard. See [08 – Cloud-native integrations](08-cloud-native-koppelingen.md).
 
-Observability valt hier ook onder: naast Prometheus-`/metrics` ondersteunt Servry standaard OpenTelemetry. Traces, metrics en logs gaan via OTLP/HTTP, met de `OTEL_*`-variabelen uit de specificatie, en CloudEvents dragen een `traceparent`. Zo werkt het direct met een OpenTelemetry Collector en de Operator.
+Observability falls under this too: next to Prometheus `/metrics`, Servry supports OpenTelemetry by default. Traces, metrics and logs go over OTLP/HTTP with the `OTEL_*` variables from the specification, and CloudEvents carry a `traceparent`. That way it works directly with an OpenTelemetry Collector and the Operator.
 
-### 9. TM Forum — *besloten: aan de rand*
-Servry wordt niet volledig TM Forum-gebaseerd, maar werkt wel herkenbaar voor telecomorganisaties:
+<a id="9-tm-forum--besloten-aan-de-rand"></a>
 
-- **TM Forum Open API's (Apache 2.0) als API-rand.** Elke TMF-resource is een vertaling van een Servry-tabel en gaat door hetzelfde rechtenmodel. Eerst TMF621 Trouble Ticket op de zaken, met TMF632/629 (Party, Customer), TMF651 (Agreement) en TMF688 (meldingen).
-- **Eigen kern en datamodel.** SID en eTOM worden niet ingebouwd; de documentatie krijgt een kaart ernaartoe.
-- **ODA-component.** Servry is te installeren als ODA-component op de ODA Canvas; de gewone Helm-chart blijft de standaard.
-- **Certificering later**, als gebruikers erom vragen (vraagt lidmaatschap van TM Forum).
+### 9. TM Forum — *decided: at the edge*
+Servry does not become fully TM Forum-based, but it does work in a way telecom organisations recognise:
 
-Afgevallen: *volledig TM Forum* (SID als intern model; te groot, maakt de kern traag en moeilijk te begrijpen voor niet-telco-klanten) en *geen TM Forum* (dan past Servry minder makkelijk in telco-landschappen). Zie [09 – Doelarchitectuur en opleveringen](09-doelarchitectuur-en-opleveringen.md).
+- **TM Forum Open APIs (Apache 2.0) as the API edge.** Every TMF resource is a translation of a Servry table and goes through the same access-control model. First TMF621 Trouble Ticket on cases, with TMF632/629 (Party, Customer), TMF651 (Agreement) and TMF688 (notifications).
+- **Own core and data model.** SID and eTOM are not built in; the documentation gets a map to them.
+- **ODA Component.** Servry can be installed as an ODA Component on the ODA Canvas; the regular Helm chart stays the default.
+- **Certification later**, when users ask for it (requires TM Forum membership).
 
-### 10. Database — *besloten: eenvoudig én met connector*
-- **Eenvoudig:** Servry levert zelf PostgreSQL mee (Compose-container, of in Kubernetes via CloudNativePG). Geen databasekeuzes nodig.
-- **Met connector:** met een korte setup (`servry setup`) kies je een bestaande database uit een ondersteunde familie: PostgreSQL (ook YugabyteDB) of MySQL (ook MariaDB, Vitess, TiDB).
-- **Alleen SQL-databases**, omdat het rechtenmodel regels naar SQL-filters vertaalt. Een connector is pas ondersteund als de volledige testsuite ertegen slaagt.
-- **Nog open:** eigen protocolimplementatie of per connector één driver (`pg`, `mysql2`). Zie [09](09-doelarchitectuur-en-opleveringen.md#database-eenvoudig-of-met-connector).
+Rejected: *fully TM Forum* (SID as the internal model; too big, makes the core slow and hard to understand outside telecom) and *no TM Forum* (then Servry fits less easily into telecom landscapes). See [09 – Target architecture and releases](09-doelarchitectuur-en-opleveringen.md).
 
-### 11. NoSQL — *besloten: alleen als aanvulling*
-De SQL-database (zie [beslissing 10](#10-database--besloten-eenvoudig-én-met-connector)) is altijd de **bron van waarheid**. NoSQL-stores zijn welkom als aanvulling: ze krijgen een kopie van de gegevens via de CloudEvents die Servry al uitstuurt, en zijn altijd opnieuw op te bouwen uit de database.
+<a id="10-database--besloten-eenvoudig-én-met-connector"></a>
 
-- **Waarom geen NoSQL als standaard:** het rechtenmodel vertaalt elke regel naar een SQL-filter (lijsten, aantallen en paginering worden in de database gefilterd); de gegevens zijn sterk relationeel (zaak → account → contract → SLA, groepen, accounthiërarchie); een wijziging en de bijbehorende gebeurtenis moeten in één transactie worden opgeslagen; en de bekendste documentdatabase (MongoDB) valt onder de SSPL, die niet door OSI is goedgekeurd.
-- **Wat NoSQL meestal biedt, zit al in SQL:** een flexibel schema via tabellen als data en JSON-kolommen; horizontaal schalen via gedistribueerde SQL (Vitess, TiDB, YugabyteDB).
-- **Waar NoSQL past:** zoeken in alle tekst (bijv. OpenSearch), rapportages over grote aantallen (bijv. ClickHouse), cache (bijv. Valkey) en het verder verspreiden van gebeurtenissen (Kafka via Strimzi).
-- **Rechten blijven gelden:** wat uit een aanvullende store komt (bijv. een zoekresultaat), gaat bij het openen opnieuw door het rechtenmodel.
+### 10. Database — *decided: simple and with a connector*
+- **Simple:** Servry ships its own PostgreSQL (a Compose container, or CloudNativePG in Kubernetes). No database choices needed.
+- **With a connector:** a short setup (`servry setup`) lets you choose an existing database from a supported family: PostgreSQL (also YugabyteDB) or MySQL (also MariaDB, Vitess, TiDB).
+- **SQL databases only**, because the access-control model translates rules into SQL filters. A connector is only supported when the full test suite passes against it.
+- **Still open:** an own protocol implementation or one driver per connector (`pg`, `mysql2`). See [09](09-doelarchitectuur-en-opleveringen.md#database-eenvoudig-of-met-connector).
 
-## Beslislog
+<a id="11-nosql--besloten-alleen-als-aanvulling"></a>
 
-| Datum | Beslissing | Door | Toelichting |
+### 11. NoSQL — *decided: only as a supplement*
+The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-connector)) is always the **source of truth**. NoSQL stores are welcome as a supplement: they get a copy of the data through the CloudEvents Servry already emits, and they can always be rebuilt from the database.
+
+- **Why not NoSQL by default:** the access-control model translates every rule into an SQL filter (lists, counts and paging are filtered in the database); the data is strongly relational (case → account → contract → SLA, groups, account hierarchy); a change and its event must be stored in one transaction; and the best-known document database (MongoDB) is under the SSPL, which OSI has not approved.
+- **What NoSQL usually offers is already in SQL:** a flexible schema through tables as data and JSON columns; horizontal scaling through distributed SQL (Vitess, TiDB, YugabyteDB).
+- **Where NoSQL fits:** full-text search (for example OpenSearch), reporting over large volumes (for example ClickHouse), caching (for example Valkey) and further distribution of events (Kafka through Strimzi).
+- **Permissions still apply:** whatever comes from a supplementary store (for example a search result) goes through the access-control model again when it is opened.
+
+<a id="beslislog"></a>
+
+## Decision log
+
+| Date | Decision | By | Notes |
 |---|---|---|---|
-| 2026-12-02 | Eerste plan: afgebakende service desk voor de middenmarkt | — | Vervangen |
-| 2026-12-02 | Volledige ServiceNow-breedte, opgedeeld in deelprojecten, 100% open source | Initiatiefnemer | Huidige koers |
-| 2026-12-02 | Direct bouwen; Case Management als eerste module; alles gratis en open source, ook CRM-koppelingen | Initiatiefnemer | Eerste versie gebouwd |
-| 2026-12-02 | Eigen kern in plaats van Frappe, met een modern rechtenmodel (regels als data, SQL + recordcontrole uit één regel) | Initiatiefnemer + bouwer | Zie [07 – Rechtenmodel](07-rechtenmodel.md) |
-| 2026-12-02 | Integraties cloud native eerst (CNCF waar mogelijk); Servry zelf geen CNCF-project | Initiatiefnemer | Gebouwd: CloudEvents-outbox, Strimzi Kafka Bridge, Prometheus-metrics, Helm-chart. Zie [08](08-cloud-native-koppelingen.md) |
-| 2026-12-02 | Naam: **Servry** — *service you own*; geen "Now" in de naam vanwege de merken van ServiceNow | Initiatiefnemer | Merkonderzoek in fase 0. Zie [beslissing 7](#7-naam--besloten-servry) |
-| 2026-12-03 | Observability standaard via OpenTelemetry (OTLP/HTTP, `OTEL_*`-variabelen, W3C Trace Context), naast Prometheus; zonder npm-afhankelijkheden | Initiatiefnemer + bouwer | Gebouwd: traces, metrics en logs via OTLP, `traceparent` in CloudEvents, JSON-logs. Nog niet: gRPC, baggage. Zie [08](08-cloud-native-koppelingen.md#observability-opentelemetry) |
-| 2026-12-03 | **TM Forum aan de rand**: Open API's als vertaallaag (eerst TMF621 op zaken), eigen kern, ODA-component | Initiatiefnemer | Zie [beslissing 9](#9-tm-forum--besloten-aan-de-rand) en [09](09-doelarchitectuur-en-opleveringen.md) |
-| 2026-12-03 | **Drie grote opleveringen** in plaats van veel kleine stappen: 1.0 servicedesk, 2.0 assurance en automatisering, 3.0 ITSM; mijlpalen als pre-releases. Servry wordt beschreven als open source product dat iedereen vrij kan gebruiken | Initiatiefnemer | Zie [09](09-doelarchitectuur-en-opleveringen.md#opleveringen) |
-| 2026-12-03 | **Database eenvoudig én met connector**: meegeleverde PostgreSQL, of via `servry setup` een connector voor de PostgreSQL- of MySQL-familie; SQLite alleen om te proberen | Initiatiefnemer | Zie [beslissing 10](#10-database--besloten-eenvoudig-én-met-connector) |
-| 2026-12-03 | **NoSQL alleen als aanvulling**: SQL-database is de bron van waarheid; zoeken, analyse en cache krijgen een kopie via de CloudEvents | Initiatiefnemer | Zie [beslissing 11](#11-nosql--besloten-alleen-als-aanvulling) |
-| 2026-12-05 | **Release policy**: SemVer with one version for all packages (lockstep); a release is a tag `vX.Y.Z` on `main` after a release pull request; change files per pull request bundled into `CHANGELOG.md`; signed image and Helm chart on ghcr.io; numbered migrations with a registry and an upgrade test as release gate; security fixes for the previous minor for 3 months and the previous major for 6 months | Initiatiefnemer | Built in [T28](../taken/T28-release-pipeline.md) and [T29](../taken/T29-migration-registry.md). Each release needs the project owner's go-ahead; the reviewer may ship a security-only patch and reports it straight away |
+| 2026-12-02 | First plan: a scoped service desk for the mid-market | — | Replaced |
+| 2026-12-02 | Full ServiceNow breadth, split into modules, 100% open source | Project owner | Current direction |
+| 2026-12-02 | Build straight away; Case Management as the first module; everything free and open source, including CRM integrations | Project owner | First version built |
+| 2026-12-02 | Own core instead of Frappe, with a modern access-control model (rules as data, SQL filter + record check from one rule) | Project owner + builder | See [07 – Access-control model](07-rechtenmodel.md) |
+| 2026-12-02 | Integrations cloud native first (CNCF where possible); Servry itself not a CNCF project | Project owner | Built: CloudEvents outbox, Strimzi Kafka Bridge, Prometheus metrics, Helm chart. See [08](08-cloud-native-koppelingen.md) |
+| 2026-12-02 | Name: **Servry** — *service you own*; no "Now" in the name because of ServiceNow's trademarks | Project owner | Trademark search in phase 0. See [decision 7](#7-name--decided-servry) |
+| 2026-12-03 | Observability by default through OpenTelemetry (OTLP/HTTP, `OTEL_*` variables, W3C Trace Context), next to Prometheus; without npm dependencies | Project owner + builder | Built: traces, metrics and logs over OTLP, `traceparent` in CloudEvents, JSON logs. Not yet: gRPC, baggage. See [08](08-cloud-native-koppelingen.md#observability-opentelemetry) |
+| 2026-12-03 | **TM Forum at the edge**: Open APIs as a translation layer (first TMF621 on cases), own core, ODA Component | Project owner | See [decision 9](#9-tm-forum--decided-at-the-edge) and [09](09-doelarchitectuur-en-opleveringen.md) |
+| 2026-12-03 | **Three large releases** instead of many small steps: 1.0 service desk, 2.0 assurance and automation, 3.0 ITSM; milestones as pre-releases. Servry is described as an open-source product that anyone can use freely | Project owner | See [09](09-doelarchitectuur-en-opleveringen.md#opleveringen) |
+| 2026-12-03 | **Database simple and with a connector**: bundled PostgreSQL, or through `servry setup` a connector for the PostgreSQL or MySQL family; SQLite only for trying | Project owner | See [decision 10](#10-database--decided-simple-and-with-a-connector) |
+| 2026-12-03 | **NoSQL only as a supplement**: the SQL database is the source of truth; search, analytics and cache get a copy through the CloudEvents | Project owner | See [decision 11](#11-nosql--decided-only-as-a-supplement) |
+| 2026-12-05 | **Release policy**: SemVer with one version for all packages (lockstep); a release is a tag `vX.Y.Z` on `main` after a release pull request; change files per pull request bundled into `CHANGELOG.md`; signed image and Helm chart on ghcr.io; numbered migrations with a registry and an upgrade test as release gate; security fixes for the previous minor for 3 months and the previous major for 6 months | Project owner | Built in [T28](../taken/T28-release-pipeline.md) and [T29](../taken/T29-migration-registry.md). Each release needs the project owner's go-ahead; the reviewer may ship a security-only patch and reports it straight away |
