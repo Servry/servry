@@ -5,8 +5,6 @@
 > **Open-source service management on one platform, for everyone.**
 > One platform, one data model, one CMDB and one workflow engine, with all workflows as apps on top. Self-hosted or hosted in the EU. No closed enterprise edition. The breadth of ServiceNow is the reference for what such a platform covers.
 
-<a id="ontwerpregels"></a>
-
 ## Design rules
 
 These rules follow from [what Servry is](../README.md#what-servry-is) and apply to every module.
@@ -27,8 +25,6 @@ These rules follow from [what Servry is](../README.md#what-servry-is) and apply 
 | Security and risk management | A team records how an incident was handled and checks the reporting deadline. |
 
 The map below shows the breadth of the design. The [releases](09-doelarchitectuur-en-opleveringen.md) determine when functions become available in Servry.
-
-<a id="functiekaart-servicenow--servry"></a>
 
 ## Feature map: ServiceNow → Servry
 
@@ -139,8 +135,6 @@ The map below shows the breadth of the design. The [releases](09-doelarchitectuu
 | 4 | Exposure, identity, legal, ESG, sales/CPQ, procurement, industry packages, data fabric, RPA, process mining | ~100% | Full breadth |
 
 *The percentages are rough counts of the rows in this map, not weighted by use. The 80/20 rule applies per module: first the functions that are used most (to be checked against use cases and feedback on pre-releases).*
-
-<a id="wat-servry-beter-wil-doen-dan-servicenow"></a>
 
 ## What Servry aims to do better than ServiceNow
 

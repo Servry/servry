@@ -27,8 +27,6 @@
 | 2026-12-02 | **Split into modules** on a shared core (for example a CSM project) | Decision of the project owner |
 | 2026-12-02 | **100% open source, no closed enterprise edition** | Follows from the goal; see [use and maintenance](05-businessmodel.md) |
 
-<a id="open-beslissingen-voor-de-initiatiefnemer"></a>
-
 ## Open decisions for the project owner
 
 ### 1. Ambition and role
@@ -56,8 +54,6 @@ How many hours per week and how much own budget are available for the next three
 - **A.** Foundation (trademark, licence guarantee) + private company (commercial) ← *proposal*
 - **B.** Only a private company, with a foundation later
 - **C.** Join an existing foundation (for example Linux Foundation Europe or the Eclipse Foundation)
-
-<a id="7-naam--besloten-servry"></a>
 
 ### 7. Name — *decided: Servry*
 **Servry** — *service you own*. Derived from the English *servery*: the counter where you are helped (the working title was the Dutch "Balie", counter). Pronounceable internationally, short, and as a made-up word strong as a trademark.
@@ -95,8 +91,6 @@ Servry does not become fully TM Forum-based, but it does work in a way telecom o
 
 Rejected: *fully TM Forum* (SID as the internal model; too big, makes the core slow and hard to understand outside telecom) and *no TM Forum* (then Servry fits less easily into telecom landscapes). See [09 – Target architecture and releases](09-doelarchitectuur-en-opleveringen.md).
 
-<a id="10-database--besloten-eenvoudig-én-met-connector"></a>
-
 ### 10. Database — *decided: simple and with a connector*
 - **Simple:** Servry ships its own PostgreSQL (a Compose container, or CloudNativePG in Kubernetes). No database choices needed.
 - **With a connector:** a short setup (`servry setup`) lets you choose an existing database from a supported family: PostgreSQL (also YugabyteDB) or MySQL (also MariaDB, Vitess, TiDB).
@@ -112,8 +106,6 @@ The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-conn
 - **What NoSQL usually offers is already in SQL:** a flexible schema through tables as data and JSON columns; horizontal scaling through distributed SQL (Vitess, TiDB, YugabyteDB).
 - **Where NoSQL fits:** full-text search (for example OpenSearch), reporting over large volumes (for example ClickHouse), caching (for example Valkey) and further distribution of events (Kafka through Strimzi).
 - **Permissions still apply:** whatever comes from a supplementary store (for example a search result) goes through the access-control model again when it is opened.
-
-<a id="beslislog"></a>
 
 ## Decision log
 

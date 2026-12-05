@@ -57,7 +57,7 @@ For the order of work, what counts is which functions people use every day to re
 
 **What makes it feasible:**
 
-1. **A shared core.** Case Management uses the same metadata, permissions and timeline as the modules that follow. The comparison with Frappe and the choice for our own core are in the [architecture](03-architectuur.md#platformkeuze-frappe-of-eigen-kern).
+1. **A shared core.** Case Management uses the same metadata, permissions and timeline as the modules that follow. The comparison with Frappe and the choice for our own core are in the [architecture](03-architectuur.md#platform-choice-frappe-or-own-core).
 2. **Integrating instead of rebuilding** for monitoring, vulnerabilities, threat intelligence, identity and network documentation (Zabbix, Prometheus, DefectDojo, OpenCTI, Keycloak, NetBox, ...). See the [feature map](02-product-en-functiekaart.md).
 3. **Well-defined deliveries.** A pre-release lets people try the behaviour and the installation on their own. See the [roadmap](04-deelprojecten-en-roadmap.md).
 4. **Partners and community** who lead modules themselves over time.

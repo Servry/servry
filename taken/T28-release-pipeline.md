@@ -8,7 +8,7 @@ afhankelijk van: — (build and dry-run work can start in parallel with T29)
 ## Goal
 A release is one tag `vX.Y.Z` on `main`. The tag starts a workflow that checks the release, builds and signs the container image and the Helm chart, and publishes a GitHub Release with the changelog. Anyone can verify what they install.
 
-The release policy behind this task is in [docs/releasing.md](../docs/releasing.md) (written in this task) and was decided on 2026-12-05 (see [docs/06](../docs/06-risicos-en-beslissingen.md#beslislog)).
+The release policy behind this task is in [docs/releasing.md](../docs/releasing.md) (written in this task) and was decided on 2026-12-05 (see [docs/06](../docs/06-risicos-en-beslissingen.md#decision-log)).
 
 ## Scope
 

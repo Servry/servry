@@ -46,8 +46,6 @@ flowchart TB
   Sources --> Connect
 ```
 
-<a id="platformkeuze-frappe-of-eigen-kern"></a>
-
 ## Platform choice: Frappe or own core
 
 **Why this changed compared with the first plan.** For one scoped product, building anew in TypeScript was logical. Now that the goal is the full breadth of ServiceNow, reusing an existing metadata-driven platform becomes decisive. Otherwise years go into the foundation.
@@ -88,8 +86,6 @@ Four weeks, with one real flow (incident → problem → change, with a CMDB lin
 
 **Does one hard criterion fail?** Then we build our own core in TypeScript + PostgreSQL. That is slower; the first wave of the roadmap then moves by ~6–9 months.
 
-<a id="modulaire-opbouw"></a>
-
 ## Modular structure
 
 - **Every module is its own package and repository** (`@servry/core`, `@servry/case-management`, `@servry/crm-connectors`, later `@servry/itsm`, ...). Installations only include what they use.
@@ -98,8 +94,6 @@ Four weeks, with one real flow (incident → problem → change, with a CMDB lin
   - A central **TaskIndex** keeps the shared fields per work item (assigned to, group, priority, SLA state, status). Queues, the SLA engine, "my work" and reports across apps run on it.
 - **Extension points in Core:** hooks for task events, shared components for the workspace, registration of AI tasks, CMDB classes, portal widgets.
 - **An app may not fork Core.** If an app needs something, it goes to Core through the architecture board.
-
-<a id="kern-van-het-datamodel"></a>
 
 ## Core of the data model
 
