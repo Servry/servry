@@ -26,9 +26,9 @@ look at the same case as a support agent. Share what you find in an
 - **Access control at the centre.** Permissions are rules stored as data. One rule is both an SQL filter and a
   record check, and Servry can explain for each record why someone may or may not see it. See the
   [access-control model](docs/07-rechtenmodel.md).
-- **Open standards at every integration point.** CloudEvents, OpenTelemetry, Prometheus, OIDC, SCIM, TM Forum
-  Open APIs and Helm. External workflow and automation tools, such as Temporal, Flowable, Operaton or n8n, can
-  drive Servry through its REST API and CloudEvents with the same permissions as any user. No proprietary
+- **Open standards at every integration point.** CloudEvents, OpenTelemetry, Prometheus, TM Forum Open APIs
+  and Helm today; sign-in with OIDC and user provisioning with SCIM are planned for 1.0. External workflow
+  and automation tools, such as Temporal, Flowable, Operaton or n8n, can drive Servry through its REST API and CloudEvents with the same permissions as any user. No proprietary
   protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-koppelingen.md).
 - **Fully open source.** Every module and connector is free to use under the AGPL. There are no paid editions
   and no features held back.
@@ -53,8 +53,8 @@ npm test        # runs the project tests
 ```
 
 In the demo, pick a user in the top-right corner (an agent or a customer) to see how permissions work. That
-user switcher only exists in development mode and is not authentication; keep the demo local. The web
-interface still shows Dutch labels; the [quickstart](docs/quickstart.md) gives the English meaning.
+user switcher only exists in development mode and is not authentication; keep the demo local. The case
+screens are in English; some other screens still show Dutch labels until the interface translation is finished.
 
 `npm run dev` keeps data in `data/servry.db` and restarts on changes. Outside development mode, users sign in
 with an API token issued by an administrator. Create the first administrator with:
@@ -107,7 +107,7 @@ for the pattern.
 ### Not built yet
 
 Email in and out, sign-in with OIDC, SCIM, knowledge base, notifications, attachments, reporting, an MCP server
-for AI agents, an English user interface and other languages, and an admin UI for permission rules. Most of
+for AI agents, a fully translated user interface and other languages, and an admin UI for permission rules. Most of
 these are planned for Servry 1.0 in [the backlog](taken/README.md).
 
 ## Contributing
