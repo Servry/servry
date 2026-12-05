@@ -16,10 +16,10 @@ export async function seed(p: Platform): Promise<void> {
   await r.create(S, 'user', { id: 'u-pieter', name: 'Pieter Visser', email: 'pieter@bouwgroep-noord.test', kind: 'customer' });
   await r.create(S, 'user', { id: 'u-eva', name: 'Eva Mulder', email: 'eva@zorggroep-oost.test', kind: 'customer' });
 
-  await r.create(S, 'account', { id: 'a-bouw', name: 'Bouwgroep Noord', industry: 'Bouw', website: 'https://bouwgroep-noord.test' });
-  await r.create(S, 'account', { id: 'a-bouw-zwolle', name: 'Bouwgroep Noord – Zwolle', parent: 'a-bouw', industry: 'Bouw' });
-  await r.create(S, 'account', { id: 'a-zorg', name: 'Zorggroep Oost', industry: 'Zorg', notes: 'Bedrijfskritisch: roostersysteem' });
-  await r.create(S, 'account', { id: 'a-gemeente', name: 'Gemeente Lindewaard', industry: 'Overheid' });
+  await r.create(S, 'account', { id: 'a-bouw', name: 'Bouwgroep Noord', industry: 'Construction', website: 'https://bouwgroep-noord.test' });
+  await r.create(S, 'account', { id: 'a-bouw-zwolle', name: 'Bouwgroep Noord – Zwolle', parent: 'a-bouw', industry: 'Construction' });
+  await r.create(S, 'account', { id: 'a-zorg', name: 'Zorggroep Oost', industry: 'Healthcare', notes: 'Business-critical: rostering system' });
+  await r.create(S, 'account', { id: 'a-gemeente', name: 'Gemeente Lindewaard', industry: 'Government' });
 
   await r.create(S, 'contact', { id: 'c-linda', name: 'Linda Smit', email: 'linda@bouwgroep-noord.test', account: 'a-bouw', user: 'u-linda', is_account_admin: true });
   await r.create(S, 'contact', { id: 'c-pieter', name: 'Pieter Visser', email: 'pieter@bouwgroep-noord.test', account: 'a-bouw-zwolle', user: 'u-pieter' });
@@ -28,7 +28,7 @@ export async function seed(p: Platform): Promise<void> {
 
   await r.create(S, 'contract', {
     id: 'k-bouw',
-    name: 'Supportcontract Bouwgroep Noord',
+    name: 'Support contract Bouwgroep Noord',
     account: 'a-bouw',
     sla_policy: 'sla-zilver',
     start_date: '2026-01-01',
@@ -47,8 +47,8 @@ export async function seed(p: Platform): Promise<void> {
   const cases = [
     {
       id: 'case-1',
-      subject: 'Kan niet inloggen op het portaal',
-      description: 'Sinds vanochtend krijg ik een foutmelding bij het inloggen.',
+      subject: 'Cannot sign in to the portal',
+      description: 'Since this morning I get an error when I sign in.',
       account: 'a-bouw-zwolle',
       contact: 'c-pieter',
       priority: '2',
@@ -62,8 +62,8 @@ export async function seed(p: Platform): Promise<void> {
     },
     {
       id: 'case-2',
-      subject: 'Facturen van oktober ontbreken',
-      description: 'In het overzicht staan de facturen van oktober niet.',
+      subject: 'October invoices are missing',
+      description: 'The October invoices are not in the overview.',
       account: 'a-bouw',
       contact: 'c-linda',
       priority: '3',
@@ -74,8 +74,8 @@ export async function seed(p: Platform): Promise<void> {
     },
     {
       id: 'case-3',
-      subject: 'Koppeling met roostersysteem valt steeds weg',
-      description: 'De synchronisatie stopt elke paar uur. Diensten worden niet bijgewerkt.',
+      subject: 'Connection to the rostering system keeps dropping',
+      description: 'The synchronisation stops every few hours. Shifts are not updated.',
       account: 'a-zorg',
       contact: 'c-eva',
       priority: '1',
@@ -90,8 +90,8 @@ export async function seed(p: Platform): Promise<void> {
     },
     {
       id: 'case-4',
-      subject: 'Vraag over gebruikersrechten voor teamleiders',
-      description: 'Kunnen teamleiders alleen hun eigen afdeling zien?',
+      subject: 'Question about user permissions for team leads',
+      description: 'Can team leads see only their own department?',
       account: 'a-zorg',
       contact: 'c-eva',
       priority: '4',
@@ -106,7 +106,7 @@ export async function seed(p: Platform): Promise<void> {
     },
     {
       id: 'case-5',
-      subject: 'Rapportage exporteren naar spreadsheet',
+      subject: 'Export a report to a spreadsheet',
       account: 'a-gemeente',
       contact: 'c-mark',
       priority: '3',
@@ -115,7 +115,7 @@ export async function seed(p: Platform): Promise<void> {
       category: 'request',
       assignment_group: 'g-support',
       assigned_to: 'u-fatima',
-      resolution_notes: 'Uitgelegd hoe de export werkt via het menu Rapportages.',
+      resolution_notes: 'Explained how the export works through the Reports menu.',
       created_at: ago(4 * D),
       created_by: 'u-fatima',
       first_response_at: ago(4 * D - 60),
@@ -123,8 +123,8 @@ export async function seed(p: Platform): Promise<void> {
     },
     {
       id: 'case-6',
-      subject: 'Personeelsdossier per abuis gedeeld',
-      description: 'Een dossier is met de verkeerde afdeling gedeeld. Graag met spoed intrekken.',
+      subject: 'Personnel file shared by mistake',
+      description: 'A file was shared with the wrong department. Please revoke access urgently.',
       account: 'a-bouw',
       contact: 'c-linda',
       priority: '2',
@@ -139,7 +139,7 @@ export async function seed(p: Platform): Promise<void> {
     },
     {
       id: 'case-7',
-      subject: 'Nieuwe gebruiker aanmaken',
+      subject: 'Create a new user',
       account: 'a-bouw-zwolle',
       contact: 'c-pieter',
       priority: '4',
@@ -147,7 +147,7 @@ export async function seed(p: Platform): Promise<void> {
       category: 'request',
       assignment_group: 'g-support',
       assigned_to: 'u-fatima',
-      resolution_notes: 'Gebruiker aangemaakt.',
+      resolution_notes: 'User created.',
       created_at: ago(10 * D),
       created_by: 'u-pieter',
       first_response_at: ago(10 * D - 90),
@@ -156,8 +156,8 @@ export async function seed(p: Platform): Promise<void> {
     },
     {
       id: 'case-8',
-      subject: 'Storing in het meldingssysteem',
-      description: 'Meldingen komen niet meer binnen bij de nachtdienst.',
+      subject: 'Outage in the alerting system',
+      description: 'The night shift no longer receives alerts.',
       account: 'a-zorg',
       contact: 'c-eva',
       priority: '2',
@@ -170,11 +170,11 @@ export async function seed(p: Platform): Promise<void> {
   for (const c of cases) await r.create(S, 'case', { ...c, updated_at: c.created_at, updated_by: c.created_by });
 
   const notes = [
-    { case: 'case-1', kind: 'comment', body: 'We kijken ernaar. Welke browser gebruik je?', created_by: 'u-fatima', created_at: ago(2.5 * H) },
-    { case: 'case-1', kind: 'comment', body: 'Chrome, de nieuwste versie.', created_by: 'u-pieter', created_at: ago(2 * H) },
-    { case: 'case-1', kind: 'work_note', body: 'Lijkt op het sessieprobleem van vorige week. Logs opgevraagd.', created_by: 'u-fatima', created_at: ago(1.5 * H) },
-    { case: 'case-4', kind: 'comment', body: 'Dat kan. Wil je laten weten welke afdelingen het betreft?', created_by: 'u-joris', created_at: ago(1 * D) },
-    { case: 'case-3', kind: 'work_note', body: 'Leverancier roostersysteem gebeld; zij onderzoeken hun kant.', created_by: 'u-joris', created_at: ago(30) },
+    { case: 'case-1', kind: 'comment', body: 'We are looking into it. Which browser do you use?', created_by: 'u-fatima', created_at: ago(2.5 * H) },
+    { case: 'case-1', kind: 'comment', body: 'Chrome, the latest version.', created_by: 'u-pieter', created_at: ago(2 * H) },
+    { case: 'case-1', kind: 'work_note', body: 'Looks like last week’s session problem. Requested the logs.', created_by: 'u-fatima', created_at: ago(1.5 * H) },
+    { case: 'case-4', kind: 'comment', body: 'That is possible. Could you tell us which departments it concerns?', created_by: 'u-joris', created_at: ago(1 * D) },
+    { case: 'case-3', kind: 'work_note', body: 'Called the rostering system supplier; they are checking their side.', created_by: 'u-joris', created_at: ago(30) },
   ];
   for (const n of notes) await r.create(S, 'case_note', { ...n, updated_at: n.created_at, updated_by: n.created_by });
 }

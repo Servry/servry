@@ -73,10 +73,10 @@ export interface TableDef {
 
 export const SYSTEM_FIELDS: FieldDef[] = [
   { name: 'id', type: 'string', label: 'ID', system: true },
-  { name: 'created_at', type: 'datetime', label: 'Aangemaakt', system: true },
-  { name: 'updated_at', type: 'datetime', label: 'Bijgewerkt', system: true },
-  { name: 'created_by', type: 'reference', ref: 'user', label: 'Aangemaakt door', system: true },
-  { name: 'updated_by', type: 'reference', ref: 'user', label: 'Bijgewerkt door', system: true },
+  { name: 'created_at', type: 'datetime', label: 'Created at', system: true },
+  { name: 'updated_at', type: 'datetime', label: 'Updated at', system: true },
+  { name: 'created_by', type: 'reference', ref: 'user', label: 'Created by', system: true },
+  { name: 'updated_by', type: 'reference', ref: 'user', label: 'Updated by', system: true },
 ];
 
 const NAME = /^[a-z][a-z0-9_]*$/;
