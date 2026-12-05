@@ -1,16 +1,16 @@
-# 04 – Deelprojecten en roadmap
+# 04 – Modules and roadmap
 
-## Aanpak: een gedeelde kern met losse deelprojecten
+## Approach: one shared core with separate modules
 
-De modules van Servry delen [Servry Core](../projecten/core.md). Een klantzaak, incident of werkorder kan daardoor naar dezelfde contactpersoon of dienst verwijzen. Voor elke module beschrijft een projectkaart de werkstromen, afhankelijkheden en vragen voor bijdragers.
+Servry's modules share [Servry Core](../projecten/core.md). A customer case, an incident or a work order can therefore refer to the same contact or service. For every module a project card describes the workflows, dependencies and questions for contributors.
 
-Nieuw project? Gebruik het [sjabloon](../projecten/_sjabloon.md).
+New project? Use the [template](../projecten/_sjabloon.md).
 
-## Overzicht deelprojecten
+## Module overview
 
-| # | Project | ServiceNow-equivalent | Functiekaart | Afhankelijk van | Projectkaart |
+| # | Project | ServiceNow equivalent | Feature map | Depends on | Project card |
 |---|---|---|---|---|---|
-| 0 | **Core** | Now Platform | A (basis), B (CMDB-basis) | — | [core.md](../projecten/core.md) |
+| 0 | **Core** | Now Platform | A (foundation), B (CMDB foundation) | — | [core.md](../projecten/core.md) |
 | 1 | **ITSM** | ITSM | C (ITSM), D (Cbw) | Core | [itsm.md](../projecten/itsm.md) |
 | 2 | **CSM** | Customer Service Management | F (CSM) | Core v0.5 | [csm.md](../projecten/csm.md) |
 | 3 | **Studio & Connect** | App Engine, Integration Hub, MID Server, RPA | A | Core v1.0 | — |
@@ -18,16 +18,16 @@ Nieuw project? Gebruik het [sjabloon](../projecten/_sjabloon.md).
 | 5 | **Assets** | HAM, SAM, EAM | B | Core, CMDB & ITOM | — |
 | 6 | **HR & Employee Center** | HR Service Delivery, Employee Center | E | Core v1.0 | — |
 | 7 | **Field** | Field Service Management | F (Field) | CSM | — |
-| 8 | **Inzicht** | Performance Analytics, RaptorDB, Process Mining, Data Fabric | A | Core | — |
-| 9 | **GRC** | IRM (beleid, risico, audit, TPRM, BCM/DORA, privacy) | D | Core, Assets | — |
+| 8 | **Insight** | Performance Analytics, RaptorDB, Process Mining, Data Fabric | A | Core | — |
+| 9 | **GRC** | IRM (policy, risk, audit, TPRM, BCM/DORA, privacy) | D | Core, Assets | — |
 | 10 | **SecOps** | Security Incident/Vulnerability Response, Threat Intel | D | CMDB & ITOM | — |
 | 11 | **Portfolio** | SPM/PPM | C | Core | — |
 | 12 | **Workplace & Legal** | Workplace / Legal Service Delivery | E | Core, HR | — |
-| 13 | **Later** | Identity (Veza), exposure (Armis), Sales/CPQ, Inkoop, ESG, sectorpakketten | D, F, G | Diverse | — |
+| 13 | **Later** | Identity (Veza), exposure (Armis), Sales/CPQ, procurement, ESG, industry packages | D, F, G | Various | — |
 
-*"Functiekaart" verwijst naar de secties in [02 – Product en functiekaart](02-product-en-functiekaart.md#functiekaart-servicenow--servry).*
+*"Feature map" refers to the sections in [02 – Product and feature map](02-product-en-functiekaart.md#functiekaart-servicenow--servry).*
 
-## Afhankelijkheden
+## Dependencies
 
 ```mermaid
 flowchart TD
@@ -35,13 +35,13 @@ flowchart TD
   Core --> CSM[2 CSM]
   Core --> Studio[3 Studio & Connect]
   Core --> HR[6 HR & Employee Center]
-  Core --> Inzicht[8 Inzicht]
+  Core --> Insight[8 Insight]
   Core --> Portfolio[11 Portfolio]
   Studio --> ITOM[4 CMDB & ITOM]
   ITSM --> ITOM
   ITOM --> Assets[5 Assets]
   ITOM --> SecOps[10 SecOps]
-  ITOM -. proactieve service .-> CSM
+  ITOM -. proactive service .-> CSM
   CSM --> Field[7 Field]
   Assets --> GRC[9 GRC]
   HR --> WL[12 Workplace & Legal]
@@ -49,28 +49,28 @@ flowchart TD
   GRC --> Later
 ```
 
-## Opleveringen
+## Releases
 
-| Versie | Wat iemand ermee kan doen |
+| Version | What someone can do with it |
 |---|---|
-| 1.0 – servicedesk | Zelf een servicedesk installeren en zaken afhandelen met contracten, SLA’s en dezelfde rechten via de werkplek en de API. Case Management is de eerste module. |
-| 2.0 – assurance en automatisering | Van een alarm naar de getroffen dienst en de bijbehorende zaken gaan. Beheerders kunnen een goedkeuringsflow inrichten. |
-| 3.0 – ITSM | Incidenten, problemen, wijzigingen en verzoeken op hetzelfde platform behandelen. |
+| 1.0 – service desk | Install a service desk themselves and handle cases with contracts, SLAs and the same permissions in the workspace and the API. Case Management is the first module. |
+| 2.0 – assurance and automation | Go from an alarm to the affected service and its cases. Administrators can set up an approval flow. |
+| 3.0 – ITSM | Handle incidents, problems, changes and requests on the same platform. |
 
-De [doelarchitectuur](09-doelarchitectuur-en-opleveringen.md#opleveringen) bevat de mijlpalen en acceptatiecriteria. De [takenlijst](../taken/README.md) laat zien welke onderdelen van 1.0 nu uitvoerbaar zijn.
+The [target architecture](09-doelarchitectuur-en-opleveringen.md#opleveringen) contains the milestones and acceptance criteria. The [backlog](../taken/README.md) shows which parts of 1.0 can be built now.
 
-## De eerste versie beproeven
+## Trying the first version
 
-1. Start de [demo](../README.md#de-code). Maak als contactpersoon een zaak en bekijk welke velden zichtbaar zijn. Open dezelfde zaak als behandelaar en controleer de tijdlijn en de SLA.
-2. Leg bij een afwijking in een issue de versie, de rol, de stappen en het verwachte resultaat vast. Gebruik fictieve gegevens zodat anderen de situatie kunnen herhalen.
-3. Probeer bij een pre-release ook de installatie vanaf de documentatie. Noteer ontbrekende stappen en koppel je bevindingen aan de betreffende mijlpaal.
+1. Start the demo with the [quickstart](quickstart.md). Create a case as a contact and look at which fields are visible. Open the same case as an agent and check the timeline and the SLA.
+2. When something deviates, record the version, the role, the steps and the expected result in an issue. Use fictional data so others can reproduce the situation.
+3. For a pre-release, also try the installation from the documentation. Note missing steps and link your findings to the milestone concerned.
 
-## Bijdragen aan een deelproject
+## Contributing to a module
 
-Gebruik de [projectkaart](../projecten/_sjabloon.md) om een werkstroom, de benodigde Core-functies en een toetsbaar resultaat te beschrijven. Iemand met domeinkennis kan bijvoorbeeld een SLA-scenario uitschrijven. Ontwikkelaars kunnen het scenario omzetten in een test en beheerders kunnen het na een upgrade herhalen.
+Use the [project card](../projecten/_sjabloon.md) to describe a workflow, the Core functions it needs and a testable result. Someone with domain knowledge can, for example, write out an SLA scenario. Developers can turn the scenario into a test, and administrators can repeat it after an upgrade.
 
-Stem wijzigingen aan het gedeelde datamodel en de taakbasis af met de betrokken modules. Zo kan een uitbreiding voor buitendienst ook met bestaande zaken en rechten worden getest. Volg voor implementatie en review de [werkafspraken](../AGENTS.md). De [beslislog](06-risicos-en-beslissingen.md) houdt de voorstellen voor bestuur en organisatie bij.
+Coordinate changes to the shared data model and the task base with the modules involved. That way an extension for field service can also be tested with existing cases and permissions. Follow the [working agreements](../AGENTS.md) for implementation and review. The [decision log](06-risicos-en-beslissingen.md) tracks the proposals for governance and organisation.
 
-## Onderhoud over modules heen
+## Maintenance across modules
 
-De [Core-projectkaart](../projecten/core.md#stabiliteitsafspraken-met-de-app-projecten) beschrijft de voorgestelde releasecyclus, langdurige ondersteuning en afstemming tussen modulebeheerders. Gedeelde tests moeten aantonen welke combinaties van Core en modules samen werken. Bij een release kunnen bijdragers ook de functiekaart, vertalingen en installatie-instructies controleren.
+The [Core project card](../projecten/core.md#stability-agreements-with-the-app-projects) describes the proposed release cycle, long-term support and coordination between module maintainers. Shared tests must show which combinations of Core and modules work together. For a release, contributors can also check the feature map, translations and installation instructions.

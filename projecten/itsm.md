@@ -1,69 +1,69 @@
-# Deelproject: Servry ITSM (IT-servicemanagement)
+# Module: Servry ITSM (IT service management)
 
 | | |
 |---|---|
-| **Status** | Gepland voor Servry 3.0, na Case Management en assurance |
-| **ServiceNow-equivalent** | IT Service Management (ITSM) |
-| **Afhankelijk van** | [Servry Core](core.md); wordt er samen mee gebouwd |
-| **Leidt naar** | Servry CMDB & ITOM, Servry Assets, Servry SecOps |
-| **Team** | 1 product owner, 3–4 ontwikkelaars, 1 ontwerper, plus het Core-team |
+| **Status** | Planned for Servry 3.0, after Case Management and assurance |
+| **ServiceNow equivalent** | IT Service Management (ITSM) |
+| **Depends on** | [Servry Core](core.md); built together with it |
+| **Leads to** | Servry CMDB & ITOM, Servry Assets, Servry SecOps |
+| **Team** | 1 product owner, 3–4 developers, 1 designer, plus the Core team |
 
-## In één zin
+## In one sentence
 
-**Open-source IT-servicemanagement op Servry Core.** De module verbindt incidenten, problemen en wijzigingen met de betrokken diensten en biedt ondersteuning voor Cbw-meldingen.
+**Open-source IT service management on Servry Core.** The module connects incidents, problems and changes to the services involved and supports Cbw (NIS2) incident reporting.
 
-## Waarom deze module
+## Why this module
 
-- ITSM is ServiceNow's kernproduct en de toegangspoort tot de rest (CMDB, ITOM, SecOps).
-- **Meewind:** de Cyberbeveiligingswet geldt sinds 15 augustus 2026, met meldtermijnen van 24 uur, 72 uur en een maand.
-- **Grote, bekende doelgroep:** organisaties die TOPdesk, GLPI, Freshservice of een te dure ServiceNow-licentie gebruiken.
-- Dwingt Core om de belangrijkste onderdelen goed te maken (taakbasis, SLA, CMDB, portaal, AI).
+- ITSM is ServiceNow's core product and the gateway to the rest (CMDB, ITOM, SecOps).
+- **Timing:** the Dutch Cybersecurity Act (Cbw) has applied since 15 August 2026, with reporting deadlines of 24 hours, 72 hours and one month.
+- **Large, well-known audience:** organisations that use TOPdesk, GLPI, Freshservice or a ServiceNow licence that is too expensive for them.
+- It forces Core to get the most important parts right (task base, SLA, CMDB, portal, AI).
 
-## Doelgroep
+## Audience
 
-Voorbeelden zijn gemeenten, onderwijsinstellingen, zorgorganisaties, woningcorporaties, bedrijven en MSP’s die een servicedesk beheren.
+Examples are municipalities, schools and universities, healthcare organisations, housing associations, companies and MSPs that run a service desk.
 
-| Persona | Wil |
+| Persona | Wants |
 |---|---|
-| Servicedeskmedewerker | Snel tickets afhandelen, minder handwerk |
-| IT-manager / teamlead | Grip op SLA's en kosten, eenvoudig aanpassen zonder consultants |
-| Medewerker (eindgebruiker) | Snel geholpen, de status kunnen zien |
-| CISO / security officer | De Cbw-meldplicht aantoonbaar halen |
+| Service desk agent | Handle tickets quickly, with less manual work |
+| IT manager / team lead | Control over SLAs and costs, easy changes without consultants |
+| Employee (end user) | Quick help, and the ability to see the status |
+| CISO / security officer | Meet the Cbw reporting obligation demonstrably |
 
-## MVP-scope (v1.0)
+## MVP scope (v1.0)
 
-| # | Functie | Toelichting |
+| # | Function | Notes |
 |---|---|---|
-| 1 | **Incidenten en serviceverzoeken** | Prioriteit, categorie, toewijzing, statussen, notities, tijdlijn (taakbasis uit Core) |
-| 2 | **Probleem- en changemanagement** | Problemen aan incidenten koppelen, change-aanvragen met risicobeoordeling en goedkeuring (CAB), changekalender |
-| 3 | **Major incident** | Aparte flow met communicatieplan en statuspagina |
-| 4 | **SLA's** | Uit Core, met ITSM-standaardbeleid |
-| 5 | **Kanalen** | E-mail in en uit (IMAP/Microsoft Graph), selfserviceportaal |
-| 6 | **Servicecatalogus** | Verzoekformulieren en goedkeuringen (Flow uit Core) |
-| 7 | **Kennisbank en CMDB** | Uit Core; tickets koppelen aan CI's en artikelen |
-| 8 | **AI v1** | Classificatie en routering, samenvatting, antwoordsuggestie, dubbele tickets herkennen. Alleen voorstellen, met audit |
-| 9 | **Cbw-incidentmodule** | Incident markeren als significant; klokken voor 24 uur, 72 uur en een maand; sjablonen; export voor mijn.ncsc.nl; bewijs-tijdlijn |
-| 10 | **Migratie** | Importtools voor **ServiceNow** (via de Table API), **TOPdesk** en **GLPI** |
-| 11 | **Installatie** | Docker Compose, NL/EN |
+| 1 | **Incidents and service requests** | Priority, category, assignment, states, notes, timeline (task base from Core) |
+| 2 | **Problem and change management** | Link problems to incidents, change requests with risk assessment and approval (CAB), change calendar |
+| 3 | **Major incident** | Separate flow with a communication plan and a status page |
+| 4 | **SLAs** | From Core, with default ITSM policies |
+| 5 | **Channels** | Email in and out (IMAP/Microsoft Graph), self-service portal |
+| 6 | **Service catalogue** | Request forms and approvals (Flow from Core) |
+| 7 | **Knowledge base and CMDB** | From Core; link tickets to CIs and articles |
+| 8 | **AI v1** | Classification and routing, summaries, reply suggestions, duplicate detection. Suggestions only, with an audit trail |
+| 9 | **Cbw incident module** | Mark an incident as significant; clocks for 24 hours, 72 hours and one month; templates; export for mijn.ncsc.nl; evidence timeline |
+| 10 | **Migration** | Import tools for **ServiceNow** (through the Table API), **TOPdesk** and **GLPI** |
+| 11 | **Installation** | Docker Compose, English and Dutch |
 
-## Fase 2 (na v1.0)
+## Phase 2 (after v1.0)
 
-- Teams- en Slack-integratie
-- On-call en roosters
-- DevOps-changes vanuit Forgejo, GitLab en GitHub
-- AI v2: eenvoudige verzoeken automatisch afhandelen (bijv. een wachtwoord resetten via Entra ID), met goedkeuring en de mogelijkheid om terug te draaien
-- Multi-tenant beheer voor MSP's
+- Teams and Slack integration
+- On-call and rosters
+- DevOps changes from Forgejo, GitLab and GitHub
+- AI v2: handle simple requests automatically (for example a password reset through Entra ID), with approval and the ability to roll back
+- Multi-tenant administration for MSPs
 
-## Niet in dit project
+## Not in this project
 
-Discovery en event management (project **CMDB & ITOM**), hardware- en softwarebeheer (project **Assets**), beveiligingsincidenten (project **SecOps**).
+Discovery and event management (the **CMDB & ITOM** project), hardware and software asset management (the **Assets** project), security incidents (the **SecOps** project).
 
-## Succescriteria v1.0
+## Success criteria v1.0
 
-| Criterium | Doel |
+| Criterion | Target |
 |---|---|
-| Zelfstandig installeren | Een beheerder kan de module met de documentatie in gebruik nemen |
-| Migratie vanaf TOPdesk, GLPI of ServiceNow | ≤ 5 werkdagen voor ≤ 20 agents |
-| AI-classificatie zonder correctie geaccepteerd | ≥ 70% (na afstemming per installatie) |
-| Cbw-oefenscenario binnen de termijnen | Elke stap en meldtermijn is terug te vinden op de tijdlijn |
-| Tevredenheid van agents | Hoger dan met hun vorige tool |
+| Install without help | An administrator can put the module into use with the documentation |
+| Migration from TOPdesk, GLPI or ServiceNow | ≤ 5 working days for ≤ 20 agents |
+| AI classification accepted without correction | ≥ 70% (after tuning per installation) |
+| Cbw exercise scenario within the deadlines | Every step and reporting deadline can be found on the timeline |
+| Agent satisfaction | Higher than with their previous tool |
