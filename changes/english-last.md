@@ -1,6 +1,6 @@
 ---
 type: changed
-pr: 0
+pr: 43
 breaking: false
 ---
 The remaining Dutch text is now English: server startup comments and log text in `apps/server`, the Helm chart's
