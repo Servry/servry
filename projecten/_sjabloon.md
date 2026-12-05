@@ -1,55 +1,55 @@
-# Deelproject: Servry [naam]
+# Module: Servry [name]
 
-*Sjabloon voor een nieuw deelproject. Kopieer dit bestand, vul het in en voeg het project toe aan het [overzicht](../docs/04-deelprojecten-en-roadmap.md#overzicht-deelprojecten). Zie [csm.md](csm.md) voor een uitgewerkt voorbeeld.*
+*Template for a new module. Copy this file, fill it in and add the project to the [overview](../docs/04-deelprojecten-en-roadmap.md#module-overview). See [csm.md](csm.md) for a worked example.*
 
 | | |
 |---|---|
-| **Status** | Idee / concept / discovery / in ontwikkeling / v1.0 |
-| **ServiceNow-equivalent** | |
-| **Afhankelijk van** | [Servry Core](core.md) vX, andere projecten |
-| **Leidt naar** | |
-| **Trekker** | Kernteam / partner / community |
+| **Status** | Idea / concept / discovery / in development / v1.0 |
+| **ServiceNow equivalent** | |
+| **Depends on** | [Servry Core](core.md) vX, other projects |
+| **Leads to** | |
+| **Lead** | Core team / partner / community |
 | **Team** | |
-| **Doorlooptijd tot v1.0** | |
-| **Benodigde expertise** | |
+| **Lead time to v1.0** | |
+| **Expertise needed** | |
 
-## In één zin
+## In one sentence
 
-## Waarom dit project
-*Welke werkstroom ondersteunt de module? Wie voert die uit en hoe is het resultaat te controleren?*
+## Why this project
+*Which workflow does the module support? Who carries it out, and how can the result be checked?*
 
-## Doelgroep en persona's
+## Audience and personas
 
-## Functies: ServiceNow → Servry
-*Neem de rijen over uit de [functiekaart](../docs/02-product-en-functiekaart.md) en vul ze aan.*
+## Functions: ServiceNow → Servry
+*Copy the rows from the [feature map](../docs/02-product-en-functiekaart.md) and add to them.*
 
-| Functie | Fase (MVP / 2 / 3) | Bouwsteen (licentie) |
+| Function | Phase (MVP / 2 / 3) | Building block (licence) |
 |---|---|---|
 
-## MVP-scope (v1.0)
+## MVP scope (v1.0)
 
-## Niet in dit project
+## Not in this project
 
-## Datamodel (aanvulling op Core)
+## Data model (in addition to Core)
 
-## Architectuur-aandachtspunten
-*Uitbreiden of forken? Welke Core-onderdelen zijn nodig? Welke nieuwe Core-onderdelen vraagt dit project?*
+## Architecture considerations
+*Extend or fork? Which Core parts are needed? Which new Core parts does this project ask for?*
 
-## Verwante projecten
+## Related projects
 
-| Product | Toepassing | Licentie | Mogelijke uitwisseling |
+| Product | Use | Licence | Possible exchange |
 |---|---|---|---|
 
-## Succescriteria v1.0
+## Success criteria v1.0
 
-## Vragen voor gebruikers en beheerders
+## Questions for users and administrators
 
-## Voor de eerste bijdrage
-- [ ] De werkstroom is beschreven met een reproduceerbaar voorbeeld.
-- [ ] Het verwachte resultaat en de vereiste gebruikersrechten zijn bekend.
-- [ ] De eerste taken zijn afgebakend en iemand kan ze reviewen.
-- [ ] Geen blokkade in Core (of de benodigde Core-uitbreiding is gepland)
+## Before the first contribution
+- [ ] The workflow is described with a reproducible example.
+- [ ] The expected result and the required user permissions are known.
+- [ ] The first tasks are scoped and someone can review them.
+- [ ] Nothing blocks it in Core (or the Core extension it needs is planned).
 
-## Open beslissingen
+## Open decisions
 
-## Bronnen
+## Sources
