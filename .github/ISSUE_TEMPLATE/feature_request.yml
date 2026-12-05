@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Check the [backlog](https://github.com/Servry/servry/blob/main/taken/README.md) and open issues first; the feature may already be planned.
+        Check the [backlog](https://github.com/Servry/servry/blob/main/tasks/README.md) and open issues first; the feature may already be planned.
   - type: textarea
     id: problem
     attributes:

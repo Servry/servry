@@ -1,6 +1,6 @@
 # @servry/tmf-api
 
-TM Forum Open APIs for Servry ([decision 9](../../docs/06-risicos-en-beslissingen.md): TM Forum at the edge). Each API is a translation of Servry records and goes through `RecordService` with the signed-in user: what someone may not see or change in Servry, they cannot see or change through a TMF API either. Login works as for the REST API (Bearer token; the `x-servry-user` header only in development mode).
+TM Forum Open APIs for Servry ([decision 9](../../docs/06-risks-and-decisions.md): TM Forum at the edge). Each API is a translation of Servry records and goes through `RecordService` with the signed-in user: what someone may not see or change in Servry, they cannot see or change through a TMF API either. Login works as for the REST API (Bearer token; the `x-servry-user` header only in development mode).
 
 ## Shared basis (`src/base.ts`)
 
