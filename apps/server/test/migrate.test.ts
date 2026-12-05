@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SERVRY_VERSION } from '@servry/core';
-import { createPlatform } from '../src/app.ts';
+import { DEFAULT_MODULES, createPlatform } from '../src/app.ts';
 import { testDbEnv, testDbKind } from '../../../packages/core/test/helpers/db.ts';
 
 const main = resolve(dirname(fileURLToPath(import.meta.url)), '../src/main.ts');
@@ -49,7 +49,7 @@ test('migrate-status lists the modules, the schema_version and whether Servry ca
   assert.equal(text.code, 0, text.out);
   assert.match(text.out, new RegExp(`^Servry ${SERVRY_VERSION.replace(/\./g, '\\.')}$`, 'm'));
   assert.match(text.out, new RegExp(`schema_version: ${SERVRY_VERSION.replace(/\./g, '\\.')}`));
-  for (const m of ['core', 'case-management', 'crm-connectors']) assert.match(text.out, new RegExp(`^${m}\\n  \\(no migrations\\)`, 'm'));
+  for (const { name: m } of DEFAULT_MODULES) assert.match(text.out, new RegExp(`^${m}\\n  \\(no migrations\\)`, 'm'));
   assert.match(text.out, /Servry can start; the database is up to date\./);
 
   const json = run(['migrate-status', '--json'], target.env);
@@ -57,7 +57,7 @@ test('migrate-status lists the modules, the schema_version and whether Servry ca
   const status = JSON.parse(json.stdout) as { version: string; schemaVersion: string; problems: string[]; modules: { name: string }[] };
   assert.equal(status.schemaVersion, SERVRY_VERSION);
   assert.deepEqual(status.problems, []);
-  assert.deepEqual(status.modules.map((m) => m.name), ['core', 'case-management', 'crm-connectors']);
+  assert.deepEqual(status.modules.map((m) => m.name), DEFAULT_MODULES.map((m) => m.name));
 });
 
 test('The server refuses a newer database with a clear message and a non-zero exit code', async (t) => {
