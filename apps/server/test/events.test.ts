@@ -157,7 +157,7 @@ test('Dispatcher: op volgorde, opnieuw proberen met wachttijd, deels afgeleverd,
   assert.match(text, /^servry_outbox_oldest_pending_age_seconds 0$/m);
 });
 
-test('De wachttijd verdubbelt per poging tot hooguit vijf minuten', async () => {
+test('De wachttijd verdubbelt per poging tot hooguit vijf minuten', () => {
   assert.deepEqual([1, 2, 3, 4].map(backoffMs), [1000, 2000, 4000, 8000]);
   assert.equal(backoffMs(30), 300_000);
 });
@@ -207,7 +207,7 @@ test('Strimzi Kafka Bridge-afnemer: sleutel per record, CloudEvents-header, fout
   assert.throws(() => kafkaBridgeSink(url, 'ongeldig topic!'), /Ongeldige Kafka-topicnaam/);
 });
 
-test('Afnemer uit omgevingsvariabelen', async () => {
+test('Afnemer uit omgevingsvariabelen', () => {
   assert.equal(sinkFromEnv({}), null);
   assert.equal(sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://broker-ingress.knative-eventing.svc.cluster.local/ns/default' })!.kind, 'http');
   const kafka = sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://bridge:8080', SERVRY_EVENTS_KIND: 'kafka-bridge' })!;
@@ -215,7 +215,7 @@ test('Afnemer uit omgevingsvariabelen', async () => {
   assert.throws(() => sinkFromEnv({ SERVRY_EVENTS_SINK: 'http://x', SERVRY_EVENTS_KIND: 'nats' }), /kies http of kafka-bridge/);
 });
 
-test('Ontvangen: structured en binary mode van CloudEvents, gewone JSON blijft gewone JSON', async () => {
+test('Ontvangen: structured en binary mode van CloudEvents, gewone JSON blijft gewone JSON', () => {
   const req = (headers: Record<string, string>) => ({ headers }) as unknown as IncomingMessage;
   const structured = readCloudEvent(req({ 'content-type': 'application/cloudevents+json' }), {
     specversion: '1.0',

@@ -37,7 +37,7 @@ function memoryProcessor(): SpanProcessor & { spans: Span[] } {
   return { spans, onEnd: (s) => void spans.push(s), forceFlush: async () => undefined, shutdown: async () => undefined };
 }
 
-test('W3C traceparent: geldige en ongeldige headers', async () => {
+test('W3C traceparent: geldige en ongeldige headers', () => {
   const ctx = parseTraceparent(`00-${TID}-${SID}-01`, 'servry=1');
   assert.deepEqual(ctx, { traceId: TID, spanId: SID, sampled: true, remote: true, traceState: 'servry=1' });
   assert.equal(parseTraceparent(`00-${TID}-${SID}-00`)?.sampled, false);
@@ -59,7 +59,7 @@ test('W3C traceparent: geldige en ongeldige headers', async () => {
   assert.equal(formatTraceparent({ traceId: '', spanId: '', sampled: true }), null);
 });
 
-test('Samplers: vaste verhouding is deterministisch, parentbased volgt de ouder', async () => {
+test('Samplers: vaste verhouding is deterministisch, parentbased volgt de ouder', () => {
   const low = `${'a'.repeat(18)}${'0'.repeat(14)}`;
   const high = `${'a'.repeat(18)}${'f'.repeat(14)}`;
   const half = traceIdRatio(0.5);
@@ -78,7 +78,7 @@ test('Samplers: vaste verhouding is deterministisch, parentbased volgt de ouder'
   assert.equal(samplerFromName('b3', undefined), null);
 });
 
-test('Tracer zonder exporter geeft alleen de context van de aanroeper door', async () => {
+test('Tracer zonder exporter geeft alleen de context van de aanroeper door', () => {
   const t = new Tracer();
   const root = t.startSpan('los');
   assert.equal(root.recording, false);
@@ -129,7 +129,7 @@ test('Tracer met exporter: ouder en kind, fouten, sampling en headers', async ()
   assert.equal(t.extract({ traceparent: `00-${TID}-${SID}-01` }), undefined);
 });
 
-test('Protobuf: vaste bytes voor KeyValue, negatieve en nul-int64', async () => {
+test('Protobuf: vaste bytes voor KeyValue, negatieve en nul-int64', () => {
   const kv = (value: Record<string, unknown>, key = 'a') => encodeMessage(OTLP_SCHEMAS.keyValue, { key, value }).toString('hex');
   assert.equal(kv({ stringValue: 'b' }), '0a016112030a0162');
   // int64 -1 is een varint van 10 bytes (twee-complement).
