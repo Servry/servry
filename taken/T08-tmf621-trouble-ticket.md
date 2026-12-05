@@ -1,6 +1,6 @@
 # T08 — TMF621 Trouble Ticket op zaken
 
-status: review
+status: klaar
 door: Claude
 oplevering: Servry 1.0 · mijlpaal TM Forum-rand
 afhankelijk van: T01
