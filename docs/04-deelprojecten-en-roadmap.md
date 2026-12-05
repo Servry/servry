@@ -25,7 +25,7 @@ New project? Use the [template](../projecten/_sjabloon.md).
 | 12 | **Workplace & Legal** | Workplace / Legal Service Delivery | E | Core, HR | — |
 | 13 | **Later** | Identity (Veza), exposure (Armis), Sales/CPQ, procurement, ESG, industry packages | D, F, G | Various | — |
 
-*"Feature map" refers to the sections in [02 – Product and feature map](02-product-en-functiekaart.md#functiekaart-servicenow--servry).*
+*"Feature map" refers to the sections in [02 – Product and feature map](02-product-en-functiekaart.md#feature-map-servicenow--servry).*
 
 ## Dependencies
 

@@ -1,149 +1,149 @@
-# 02 – Product en functiekaart
+# 02 – Product and feature map
 
-## Visie
+## Vision
 
-> **Alles wat ServiceNow kan, volledig open source.**
-> Eén platform, één datamodel, één CMDB en één workflowmotor, met alle workflows als apps erbovenop. Zelf te hosten of in de EU gehost. Geen gesloten enterprise-editie.
+> **Open-source service management on one platform, for everyone.**
+> One platform, one data model, one CMDB and one workflow engine, with all workflows as apps on top. Self-hosted or hosted in the EU. No closed enterprise edition. The breadth of ServiceNow is the reference for what such a platform covers.
 
-## Ontwerpregels
+## Design rules
 
-Deze regels komen voort uit de [verbetervoorstellen](../README.md#verbetervoorstellen) en gelden voor elke module.
+These rules follow from [what Servry is](../README.md#what-servry-is) and apply to every module.
 
-1. **Eén platform, één datamodel.** Elke module is een app op dezelfde kern. Elk werkitem (incident, change, HR-zaak, klantzaak, werkorder, beveiligingsincident) deelt één taakbasis: SLA's, toewijzing, goedkeuringen en tijdlijn. Dat is ook het geheim achter de kracht van ServiceNow.
-2. **Integreren waar goede open source bestaat, bouwen waar het gat zit.** Monitoring, scanners en identiteitsbeheer leveren gegevens aan; Servry bezit de workflow, het record en de CMDB. **Cloud native eerst:** waar Servry koppelt, ondersteunt het standaard de CNCF-manier ([08](08-cloud-native-koppelingen.md)).
-3. **Upgradeveilig aanpassen en configuratie in git.**
-4. **Open standaarden voor uitwisseling:** BPMN 2.0/DMN, OpenAPI, CloudEvents, OIDC/SAML/SCIM, OpenTelemetry, Prometheus-metrics, CycloneDX/SPDX, OSCAL, MCP.
-5. **AI overal, maar open en controleerbaar.**
-6. **100% open source**, ook in de afhankelijkheden. Alleen licenties die door de OSI zijn goedgekeurd.
+1. **One platform, one data model.** Every module is an app on the same core. Every work item (incident, change, HR case, customer case, work order, security incident) shares one task base: SLAs, assignment, approvals and timeline. That is also the secret behind ServiceNow's strength.
+2. **Integrate where good open source exists, build where the gap is.** Monitoring, scanners and identity management deliver data; Servry owns the workflow, the record and the CMDB. **Cloud native first:** where Servry integrates, it supports the CNCF way by default ([08](08-cloud-native-koppelingen.md)).
+3. **Upgrade-safe customisation and configuration in git.**
+4. **Open standards for exchange:** BPMN 2.0/DMN, OpenAPI, CloudEvents, OIDC/SAML/SCIM, OpenTelemetry, Prometheus metrics, CycloneDX/SPDX, OSCAL, MCP.
+5. **AI everywhere, but open and verifiable.**
+6. **100% open source**, including the dependencies. Only licences approved by the OSI.
 
-## Wie gebruikt welke functies?
+## Who uses which functions?
 
-| Werkplek | Voorbeeld |
+| Workspace | Example |
 |---|---|
-| Servicedesk en klantenservice | Een contactpersoon meldt een zaak. De behandelaar ziet het contract en de afgesproken reactietijd. |
-| IT-beheer en buitendienst | Een beheerder volgt welke dienst geraakt is door een storing. Een monteur ziet de werkorder voor de betrokken locatie. |
-| Beveiliging en risicobeheer | Een team legt de afhandeling van een incident vast en controleert de meldtermijn. |
+| Service desk and customer service | A contact reports a case. The agent sees the contract and the agreed response time. |
+| IT operations and field service | An administrator follows which service an outage affects. A technician sees the work order for the location concerned. |
+| Security and risk management | A team records how an incident was handled and checks the reporting deadline. |
 
-De kaart hieronder geeft de breedte van het ontwerp weer. De [opleveringen](09-doelarchitectuur-en-opleveringen.md) bepalen wanneer functies in Servry beschikbaar komen.
+The map below shows the breadth of the design. The [releases](09-doelarchitectuur-en-opleveringen.md) determine when functions become available in Servry.
 
-## Functiekaart: ServiceNow → Servry
+## Feature map: ServiceNow → Servry
 
-**Aanpak:**
-- **Bouwen**: een eigen app op het Servry-platform.
-- **Hergebruik**: een bestaande open-source app op hetzelfde framework overnemen en uitbreiden. Dit hangt af van de [platformkeuze](03-architectuur.md#platformkeuze-frappe-of-eigen-kern).
-  > **Let op (2 december 2026):** gekozen is voor een eigen kern. Waar hieronder "Hergebruik" met een Frappe-app staat, betekent dat nu: zelf bouwen op de Servry-kern, met die app als voorbeeld en als importbron. Core (datamodel, rechten, scripts) is al gebouwd; zie [De code](../README.md#de-code).
-- **Integreren**: een bestaand open-source project levert de motor of de gegevens; Servry levert workflow, record en interface.
+**Approach:**
+- **Build**: an own app on the Servry platform.
+- **Reuse**: take over and extend an existing open-source app on the same framework. This depends on the [platform choice](03-architectuur.md#platform-choice-frappe-or-own-core).
+  > **Note (2 December 2026):** the choice is an own core. Where "Reuse" with a Frappe app appears below, it now means: build on the Servry core ourselves, with that app as an example and as an import source. Core (data model, permissions, scripts) is already built; see [Run Servry](../README.md#run-servry).
+- **Integrate**: an existing open-source project provides the engine or the data; Servry provides workflow, record and interface.
 
-*Licenties zijn naar beste weten ingevuld en worden in golf 0 per component gecontroleerd. Licenties kunnen veranderen, zoals Zabbix en HashiCorp lieten zien.*
+*Licences are filled in to the best of our knowledge and are checked per component in wave 0. Licences can change, as Zabbix and HashiCorp showed.*
 
-### A. Platform: de basis onder alles
+### A. Platform: the foundation under everything
 
-| ServiceNow | Servry-module | Aanpak | Open-source bouwstenen (licentie) | Golf |
+| ServiceNow | Servry module | Approach | Open-source building blocks (licence) | Wave |
 |---|---|---|---|---|
-| Datamodel, tabellen, formulieren, lijsten | Core | Hergebruik + bouwen | Frappe Framework (MIT): DocTypes, formulieren, lijsten | 1 |
-| Rollen en toegangsregels (ACL's) | Core | Hergebruik + uitbreiden naar veld- en recordniveau | Frappe-rechtenmodel | 1 |
-| Business rules, scripting | Core | Hergebruik | Server- en clientscripts in Frappe (Python/JS) | 1 |
-| Scoped apps, app store | Core | Hergebruik | Frappe-apps + bench | 1 |
-| Update sets | Core: **configuratie als code** | Bouwen (verbetering) | Frappe-fixtures en -export als basis | 1 |
-| Flow Designer, Process Automation, beslistabellen | Flow | Bouwen + integreren | Frappe Workflow; BPMN-motor: SpiffWorkflow (LGPL) of Flowable (Apache 2.0) | 1–2 |
-| Integration Hub, spokes | Connect | Bouwen + integreren | Activepieces-kern (MIT) evalueren als connectorbibliotheek | 2 |
-| MID Server | Connect: **Bridge** (agent op locatie) | Bouwen | Lichtgewicht agent, alleen uitgaande verbinding | 2 |
-| REST/Table API, webhooks | Core | Hergebruik | Automatische REST API per DocType | 1 |
-| SLA-motor, toewijzingsregels, notificaties | Core | Bouwen | — | 1 |
-| Service Portal, Employee Center, UI Builder | Portal | Bouwen | Frappe UI (Vue), Frappe Builder (AGPL) | 1–2 |
-| Kennisbeheer | Kennis | Hergebruik + uitbreiden | Kennisbank van Frappe Helpdesk (AGPL) | 1 |
-| Rapportages, Performance Analytics | Inzicht | Integreren | Frappe Insights (AGPL) of Apache Superset (Apache 2.0) | 1–2 |
-| RaptorDB (operationeel + analytisch) | Inzicht | Integreren | ClickHouse (Apache 2.0) of DuckDB (MIT) als analytische laag | 3 |
-| Workflow Data Fabric (externe data zonder kopiëren) | Connect | Bouwen + integreren | Trino (Apache 2.0) evalueren voor federatieve queries | 4 |
-| Virtual Agent, Otto (Now Assist + Moveworks), AI-agents | AI | Bouwen | Open modellen via vLLM (Apache 2.0); EU-providers; MCP | 1–3 |
-| AI Control Tower | AI: governance | Bouwen | Audit-tijdlijn vanaf dag één; register van agents en rechten | 1–2 |
-| Action Fabric / MCP-server | AI | Bouwen | Model Context Protocol (open specificatie) | 2 |
-| App Engine, App Engine Studio (low-code) | Studio | Hergebruik + bouwen | DocType-builder van Frappe, Frappe Builder | 2 |
-| RPA Hub | Studio | Integreren | Robot Framework (Apache 2.0) | 4 |
-| Process Mining | Inzicht | Integreren | PM4Py (licentie controleren) | 4 |
-| Mobiele apps | Mobile | Bouwen | Eerst een PWA, daarna een native app indien nodig | 2–3 |
+| Data model, tables, forms, lists | Core | Reuse + build | Frappe Framework (MIT): DocTypes, forms, lists | 1 |
+| Roles and access rules (ACLs) | Core | Reuse + extend to field and record level | Frappe permission model | 1 |
+| Business rules, scripting | Core | Reuse | Server and client scripts in Frappe (Python/JS) | 1 |
+| Scoped apps, app store | Core | Reuse | Frappe apps + bench | 1 |
+| Update sets | Core: **configuration as code** | Build (improvement) | Frappe fixtures and export as a basis | 1 |
+| Flow Designer, Process Automation, decision tables | Flow | Build + integrate | Frappe Workflow; BPMN engine: SpiffWorkflow (LGPL) or Flowable (Apache 2.0) | 1–2 |
+| Integration Hub, spokes | Connect | Build + integrate | Evaluate the Activepieces core (MIT) as a connector library | 2 |
+| MID Server | Connect: **Bridge** (on-premises agent) | Build | Lightweight agent, outgoing connections only | 2 |
+| REST/Table API, webhooks | Core | Reuse | Automatic REST API per DocType | 1 |
+| SLA engine, assignment rules, notifications | Core | Build | — | 1 |
+| Service Portal, Employee Center, UI Builder | Portal | Build | Frappe UI (Vue), Frappe Builder (AGPL) | 1–2 |
+| Knowledge management | Knowledge | Reuse + extend | Knowledge base of Frappe Helpdesk (AGPL) | 1 |
+| Reporting, Performance Analytics | Insight | Integrate | Frappe Insights (AGPL) or Apache Superset (Apache 2.0) | 1–2 |
+| RaptorDB (operational + analytical) | Insight | Integrate | ClickHouse (Apache 2.0) or DuckDB (MIT) as the analytical layer | 3 |
+| Workflow Data Fabric (external data without copying) | Connect | Build + integrate | Evaluate Trino (Apache 2.0) for federated queries | 4 |
+| Virtual Agent, Otto (Now Assist + Moveworks), AI agents | AI | Build | Open models through vLLM (Apache 2.0); EU providers; MCP | 1–3 |
+| AI Control Tower | AI: governance | Build | Audit timeline from day one; register of agents and permissions | 1–2 |
+| Action Fabric / MCP server | AI | Build | Model Context Protocol (open specification) | 2 |
+| App Engine, App Engine Studio (low-code) | Studio | Reuse + build | Frappe's DocType builder, Frappe Builder | 2 |
+| RPA Hub | Studio | Integrate | Robot Framework (Apache 2.0) | 4 |
+| Process Mining | Insight | Integrate | PM4Py (licence to be checked) | 4 |
+| Mobile apps | Mobile | Build | A PWA first, then a native app if needed | 2–3 |
 
-### B. CMDB en assets
+### B. CMDB and assets
 
-| ServiceNow | Servry-module | Aanpak | Open-source bouwstenen (licentie) | Golf |
+| ServiceNow | Servry module | Approach | Open-source building blocks (licence) | Wave |
 |---|---|---|---|---|
-| CMDB, CSDM, identificatie en reconciliatie | CMDB | Bouwen | Open dienstenmodel (zie [architectuur](03-architectuur.md#kern-van-het-datamodel)); NetBox (Apache 2.0) als bron voor netwerk en datacenter | 1 |
-| Hardware Asset Management | Assets | Hergebruik + bouwen | ERPNext Assets (GPLv3) | 2 |
-| Software Asset Management | Assets | Bouwen | SBOM's via CycloneDX en SPDX | 2 |
-| Enterprise Asset Management (onderhoud) | Assets | Hergebruik | ERPNext-onderhoudsmodule (GPLv3) | 3 |
+| CMDB, CSDM, identification and reconciliation | CMDB | Build | Open service model (see [architecture](03-architectuur.md#core-of-the-data-model)); NetBox (Apache 2.0) as a source for network and data centre | 1 |
+| Hardware Asset Management | Assets | Reuse + build | ERPNext Assets (GPLv3) | 2 |
+| Software Asset Management | Assets | Build | SBOMs through CycloneDX and SPDX | 2 |
+| Enterprise Asset Management (maintenance) | Assets | Reuse | ERPNext maintenance module (GPLv3) | 3 |
 
-### C. IT-workflows
+### C. IT workflows
 
-| ServiceNow | Servry-module | Aanpak | Open-source bouwstenen (licentie) | Golf |
+| ServiceNow | Servry module | Approach | Open-source building blocks (licence) | Wave |
 |---|---|---|---|---|
-| ITSM: incident, probleem, change, verzoek, catalogus, major incident | ITSM | Bouwen, met Helpdesk als startpunt | Frappe Helpdesk (AGPL) | 1 |
-| On-call en roosters | ITSM | Bouwen | — | 2 |
-| DevOps Change Velocity | ITSM | Integreren | Forgejo, GitLab, GitHub via webhooks | 2 |
-| Discovery | Discovery | Integreren + bouwen | osquery (Apache 2.0/GPLv2), GLPI Agent (GPLv2), API's van cloudproviders, SNMP | 2 |
-| Service Mapping | Discovery | Bouwen | OpenTelemetry-traces (Apache 2.0) als bron | 3 |
-| Event Management / AIOps | Events | Integreren + bouwen | Prometheus Alertmanager (Apache 2.0), Zabbix (AGPLv3), OpenTelemetry | 2 |
-| Cloud provisioning, orchestration | Orchestrate | Integreren | OpenTofu (MPL 2.0), Ansible (GPLv3) | 3 |
-| SPM/PPM: demand, project, portfolio, resources | Portfolio | Hergebruik of integreren | ERPNext Projects (GPLv3) of OpenProject (GPLv3) | 3 |
+| ITSM: incident, problem, change, request, catalogue, major incident | ITSM | Build, with Helpdesk as the starting point | Frappe Helpdesk (AGPL) | 1 |
+| On-call and rosters | ITSM | Build | — | 2 |
+| DevOps Change Velocity | ITSM | Integrate | Forgejo, GitLab, GitHub through webhooks | 2 |
+| Discovery | Discovery | Integrate + build | osquery (Apache 2.0/GPLv2), GLPI Agent (GPLv2), cloud provider APIs, SNMP | 2 |
+| Service Mapping | Discovery | Build | OpenTelemetry traces (Apache 2.0) as a source | 3 |
+| Event Management / AIOps | Events | Integrate + build | Prometheus Alertmanager (Apache 2.0), Zabbix (AGPLv3), OpenTelemetry | 2 |
+| Cloud provisioning, orchestration | Orchestrate | Integrate | OpenTofu (MPL 2.0), Ansible (GPLv3) | 3 |
+| SPM/PPM: demand, project, portfolio, resources | Portfolio | Reuse or integrate | ERPNext Projects (GPLv3) or OpenProject (GPLv3) | 3 |
 
-### D. Beveiliging en risico
+### D. Security and risk
 
-| ServiceNow | Servry-module | Aanpak | Open-source bouwstenen (licentie) | Golf |
+| ServiceNow | Servry module | Approach | Open-source building blocks (licence) | Wave |
 |---|---|---|---|---|
-| — (geen NL-standaard) | **Cbw/NIS2-incidentmelding** | Bouwen | Klokken voor 24 uur, 72 uur en een maand; export voor mijn.ncsc.nl | 1 |
-| Security Incident Response | SecOps | Bouwen + integreren | Wazuh (GPLv2) als bron, MISP (AGPLv3) | 3 |
-| Vulnerability Response | SecOps | Integreren | DefectDojo (BSD-3); scanners via import | 3 |
-| Threat Intelligence | SecOps | Integreren | OpenCTI (Apache 2.0), MISP | 3 |
-| Exposure management (Armis) | SecOps | Bouwen | Combinatie van Discovery, CMDB en kwetsbaarheden | 4 |
-| Identity security (Veza), identity governance | Identity | Integreren | Keycloak (Apache 2.0), midPoint (Apache 2.0, controleren) | 4 |
-| IRM/GRC: beleid, compliance, risico, audit | GRC | Bouwen + integreren | OSCAL (NIST, publiek domein) als contentformaat; CISO Assistant (AGPL-kern) als partner of bron | 3 |
-| Third-party risk | GRC | Bouwen | — | 3 |
-| BCM, operationele weerbaarheid (DORA) | GRC | Bouwen | — | 3 |
-| Privacybeheer (AVG) | GRC | Bouwen | — | 3 |
-| ESG | ESG | Bouwen | — | 4 |
+| — (no Dutch standard) | **Cbw/NIS2 incident reporting** | Build | Clocks for 24 hours, 72 hours and one month; export for mijn.ncsc.nl | 1 |
+| Security Incident Response | SecOps | Build + integrate | Wazuh (GPLv2) as a source, MISP (AGPLv3) | 3 |
+| Vulnerability Response | SecOps | Integrate | DefectDojo (BSD-3); scanners through import | 3 |
+| Threat Intelligence | SecOps | Integrate | OpenCTI (Apache 2.0), MISP | 3 |
+| Exposure management (Armis) | SecOps | Build | Combination of Discovery, CMDB and vulnerabilities | 4 |
+| Identity security (Veza), identity governance | Identity | Integrate | Keycloak (Apache 2.0), midPoint (Apache 2.0, to be checked) | 4 |
+| IRM/GRC: policy, compliance, risk, audit | GRC | Build + integrate | OSCAL (NIST, public domain) as the content format; CISO Assistant (AGPL core) as a partner or source | 3 |
+| Third-party risk | GRC | Build | — | 3 |
+| BCM, operational resilience (DORA) | GRC | Build | — | 3 |
+| Privacy management (GDPR) | GRC | Build | — | 3 |
+| ESG | ESG | Build | — | 4 |
 
-### E. Medewerkers
+### E. Employees
 
-| ServiceNow | Servry-module | Aanpak | Open-source bouwstenen (licentie) | Golf |
+| ServiceNow | Servry module | Approach | Open-source building blocks (licence) | Wave |
 |---|---|---|---|---|
-| HR Service Delivery: HR-zaken, in- en uitdienst, documenten | HR | Hergebruik + bouwen | Frappe HR (GPLv3) | 2 |
-| Employee Center (één portaal voor alles) | Portal | Bouwen | — | 2 |
-| Workplace Service Delivery: ruimtes, werkplekken, bezoekers, facilitair | Workplace | Bouwen | — | 3 |
-| Legal Service Delivery: verzoeken, zaken, contracten | Legal | Bouwen + integreren | Docassemble (MIT) voor documentgeneratie | 4 |
+| HR Service Delivery: HR cases, onboarding and offboarding, documents | HR | Reuse + build | Frappe HR (GPLv3) | 2 |
+| Employee Center (one portal for everything) | Portal | Build | — | 2 |
+| Workplace Service Delivery: rooms, desks, visitors, facilities | Workplace | Build | — | 3 |
+| Legal Service Delivery: requests, matters, contracts | Legal | Build + integrate | Docassemble (MIT) for document generation | 4 |
 
-### F. Klanten en buitendienst
+### F. Customers and field service
 
-| ServiceNow | Servry-module | Aanpak | Open-source bouwstenen (licentie) | Golf |
+| ServiceNow | Servry module | Approach | Open-source building blocks (licence) | Wave |
 |---|---|---|---|---|
-| CSM: zaken, accounts, contacten, omnichannel, klantportaal | CSM | Hergebruik | Frappe Helpdesk (AGPL), Frappe CRM (AGPL), Chatwoot-kern (MIT) | 3 |
-| Field Service Management: werkorders, planning, dispatch, mobiel | Field | Bouwen + integreren | VROOM (BSD-2) voor routeoptimalisatie, OR-Tools (Apache 2.0) voor planning, OpenStreetMap | 3 |
-| Sales & Order Management, CPQ | Sales | Hergebruik | Frappe CRM, ERPNext Selling (GPLv3) | 4 |
-| Sectoroplossingen (overheid, zorg, telecom, financieel) | Sectorpakketten | Bouwen met partners | — | 4 |
+| CSM: cases, accounts, contacts, omnichannel, customer portal | CSM | Reuse | Frappe Helpdesk (AGPL), Frappe CRM (AGPL), Chatwoot core (MIT) | 3 |
+| Field Service Management: work orders, scheduling, dispatch, mobile | Field | Build + integrate | VROOM (BSD-2) for route optimisation, OR-Tools (Apache 2.0) for scheduling, OpenStreetMap | 3 |
+| Sales & Order Management, CPQ | Sales | Reuse | Frappe CRM, ERPNext Selling (GPLv3) | 4 |
+| Industry solutions (government, healthcare, telecom, finance) | Industry packages | Build with partners | — | 4 |
 
-### G. Financiën en inkoop
+### G. Finance and procurement
 
-| ServiceNow | Servry-module | Aanpak | Open-source bouwstenen (licentie) | Golf |
+| ServiceNow | Servry module | Approach | Open-source building blocks (licence) | Wave |
 |---|---|---|---|---|
-| Procurement, source-to-pay, crediteuren, leveranciers | Inkoop | Hergebruik | ERPNext Buying en Accounts (GPLv3) | 4 |
+| Procurement, source-to-pay, accounts payable, suppliers | Procurement | Reuse | ERPNext Buying and Accounts (GPLv3) | 4 |
 
-## Dekking per golf (aantal functies uit de kaart)
+## Coverage per wave (number of functions in the map)
 
-| Golf | Nieuw beschikbaar | Cumulatief | Samenvatting |
+| Wave | Newly available | Cumulative | Summary |
 |---|---|---|---|
-| 1 | Platformkern, ITSM, CMDB, kennis, rapportage v1, AI v1, Cbw | ~30% | Bruikbaar als volwaardig ITSM-platform |
-| 2 | Discovery, events, assets, HR + Employee Center, Connect + Bridge, Studio, MCP, mobiel | ~60% | IT-operations en medewerkersdiensten |
-| 3 | SecOps, GRC, CSM, buitendienst, portfolio, workplace, service mapping, analytics | ~85% | Het overgrote deel van wat ServiceNow-klanten echt gebruiken |
-| 4 | Exposure, identiteit, legal, ESG, sales/CPQ, inkoop, sectorpakketten, data fabric, RPA, process mining | ~100% | Volledige breedte |
+| 1 | Platform core, ITSM, CMDB, knowledge, reporting v1, AI v1, Cbw | ~30% | Usable as a complete ITSM platform |
+| 2 | Discovery, events, assets, HR + Employee Center, Connect + Bridge, Studio, MCP, mobile | ~60% | IT operations and employee services |
+| 3 | SecOps, GRC, CSM, field service, portfolio, workplace, service mapping, analytics | ~85% | Most of what people actually use in ServiceNow |
+| 4 | Exposure, identity, legal, ESG, sales/CPQ, procurement, industry packages, data fabric, RPA, process mining | ~100% | Full breadth |
 
-*De percentages zijn ruwe tellingen van de rijen in deze kaart, niet gewogen naar gebruik. Per module geldt de 80/20-regel: eerst de functies die het meest worden gebruikt (te toetsen aan gebruiksscenario’s en feedback op pre-releases).*
+*The percentages are rough counts of the rows in this map, not weighted by use. The 80/20 rule applies per module: first the functions that are used most (to be checked against use cases and feedback on pre-releases).*
 
-## Wat Servry beter wil doen dan ServiceNow
+## What Servry aims to do better than ServiceNow
 
-| Pijnpunt bij ServiceNow | Servry |
+| Pain point with ServiceNow | Servry |
 |---|---|
-| Elke module en AI-functie is een aparte aankoop | Alle modules en koppelingen zijn onder dezelfde open licentie te gebruiken |
-| Update sets zijn foutgevoelig | Configuratie als code in git, met review en CI |
-| Upgrades breken maatwerk ("skipped records") | Strikte scheiding tussen kern en maatwerk, plus automatische upgradetests |
-| Afhankelijk van één leverancier en zijn partners | Zelf hosten, overstappen naar een andere partner of forken kan altijd |
-| Data in een Amerikaanse SaaS | Eigen omgeving of EU-cloud |
-| AI als black box met verbruikstegoeden | Eigen of lokaal model, elke AI-actie te controleren |
-| Nederlandse wetgeving moet je zelf inrichten | Cbw, BIO, AVG en DORA standaard meegeleverd (via OSCAL-content) |
+| Every module and AI function is a separate purchase | All modules and integrations can be used under the same open licence |
+| Update sets are error-prone | Configuration as code in git, with review and CI |
+| Upgrades break customisation ("skipped records") | Strict separation between core and customisation, plus automatic upgrade tests |
+| Dependence on one vendor and its partners | Self-hosting, moving to another partner or forking is always possible |
+| Data in an American SaaS | Own environment or EU cloud |
+| AI as a black box with consumption credits | Own or local model, every AI action can be checked |
+| Dutch legislation has to be set up yourself | Cbw, BIO, GDPR and DORA included by default (through OSCAL content) |

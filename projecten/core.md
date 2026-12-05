@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Working foundation for Case Management. The table below also describes planned extensions. |
 | **ServiceNow equivalent** | Now Platform (data model, permissions, Flow, portal, CMDB foundation, AI layer, AI Control Tower) |
-| **Architecture** | [Own metadata-driven core](../docs/03-architectuur.md#platformkeuze-frappe-of-eigen-kern) |
+| **Architecture** | [Own metadata-driven core](../docs/03-architectuur.md#platform-choice-frappe-or-own-core) |
 | **Used by** | All other modules |
 | **Team** | 3–4 permanent core developers |
 | **Lead time** | v0.5 after ~6 months, v1.0 together with the first app project (~12 months); continuous after that |

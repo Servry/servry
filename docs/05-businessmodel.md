@@ -14,4 +14,4 @@ A contribution can be a bug report with steps to reproduce it, an improvement to
 
 An administrator can maintain Servry themselves or bring someone in for hosting, migration or help with upgrades. The support an installation needs depends on, among other things, the number of users, the required availability and the requirements for recovery after an outage.
 
-The decision log lists proposals for a foundation that manages the trademark, for services around the open product and for a Developer Certificate of Origin for contributions. The open choices about governance and licence are under the [project owner's decisions](06-risicos-en-beslissingen.md#open-beslissingen-voor-de-initiatiefnemer).
+The decision log lists proposals for a foundation that manages the trademark, for services around the open product and for a Developer Certificate of Origin for contributions. The open choices about governance and licence are under the [project owner's decisions](06-risicos-en-beslissingen.md#open-decisions-for-the-project-owner).
