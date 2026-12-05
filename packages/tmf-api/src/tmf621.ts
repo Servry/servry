@@ -10,6 +10,7 @@ import {
   apiBase,
   bodyObject,
   has,
+  listAll,
   parseFields,
   parseFilters,
   parsePaging,
@@ -100,29 +101,10 @@ function party(row: Row, field: string, role: string, referredType: 'Organizatio
   return { role, partyOrPartyRole: partyRef(referredType, row[field], refs[field] ?? null), '@type': 'RelatedPartyRefOrPartyRoleRef' };
 }
 
-const NOTE_PAGE = 200;
-
 /** Notes the user may see, oldest first. Internal notes stay hidden from customers through the access policies. */
 async function notesOf(p: Platform, s: Subject, caseId: string): Promise<Record<string, unknown>[]> {
-  // RecordService returns at most 200 rows per call, so page through all of them: a long-running ticket keeps
-  // every note it shows, and a PATCH recognizes every existing note id.
-  const rows: Row[] = [];
-  try {
-    for (;;) {
-      const page = await p.records.list(s, 'case_note', {
-        filter: { case: caseId },
-        // No explicit sort: RecordService sorts on created_at when the user may read it, otherwise on id.
-        order: 'asc',
-        limit: NOTE_PAGE,
-        offset: rows.length,
-      });
-      rows.push(...page.rows);
-      if (page.rows.length < NOTE_PAGE || rows.length >= page.total) break;
-    }
-  } catch (err) {
-    if (err instanceof ForbiddenError) return [];
-    throw err;
-  }
+  // Every visible note, beyond the first page too, so a PATCH also recognizes every existing note id.
+  const rows = await listAll(p, s, 'case_note', { case: caseId });
   return rows.map((n) => {
     const note: Record<string, unknown> = { id: String(n.id) };
     const author = ((n._refs ?? {}) as Record<string, string | null>).created_by;

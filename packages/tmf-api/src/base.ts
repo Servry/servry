@@ -4,8 +4,8 @@
 // Every API here is a translation of Servry records; all access goes through RecordService with the signed-in user.
 
 import { STATUS_CODES } from 'node:http';
-import type { Route, RouteContext, Row, Subject } from '@servry/core';
-import { ServryError, UnauthorizedError, ValidationError, sendJson } from '@servry/core';
+import type { Platform, Route, RouteContext, Row, Subject } from '@servry/core';
+import { ForbiddenError, ServryError, UnauthorizedError, ValidationError, sendJson } from '@servry/core';
 
 export const TMF_ROOT = '/tmf-api';
 
@@ -255,4 +255,26 @@ export function resourceRoutes(def: ResourceDef): Route[] {
     );
   }
   return routes;
+}
+
+const PAGE = 200;
+
+/**
+ * All records matching a filter that the user may read, oldest first, paging through RecordService (200 per call).
+ * Returns an empty list when the user may not filter on the field (for example a hidden reference).
+ */
+export async function listAll(p: Platform, s: Subject, table: string, filter: Record<string, unknown>): Promise<Row[]> {
+  const rows: Row[] = [];
+  try {
+    for (;;) {
+      // No explicit sort: RecordService sorts on created_at when the user may read it, otherwise on id.
+      const page = await p.records.list(s, table, { filter, order: 'asc', limit: PAGE, offset: rows.length });
+      rows.push(...page.rows);
+      if (page.rows.length < PAGE || rows.length >= page.total) break;
+    }
+  } catch (err) {
+    if (err instanceof ForbiddenError) return [];
+    throw err;
+  }
+  return rows;
 }

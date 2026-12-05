@@ -78,7 +78,7 @@ Filters: `id`, `name`, `organizationParentRelationship.organization.id`.
 | `id` | `id` |
 | `name`, `formattedName` | `name`. Servry stores one name and does not split it into given and family name |
 | `givenName`, `familyNamePrefix`, `familyName` | on create (required, as in `Individual_FVO`) or in a patch with both given and family name: joined into `name` |
-| `contactMedium` | `email` (`EmailContactMedium`) and `phone` (`PhoneContactMedium`). A merge patch replaces the array, so a medium that is left out is cleared |
+| `contactMedium` | `email` (`EmailContactMedium`) and `phone` (`PhoneContactMedium`), one of each; a second entry of the same kind is refused. A merge patch replaces the array, so a medium that is left out is cleared |
 | `relatedParty` | role `account`: the organization of the contact |
 | `partyCharacteristic` | `isAccountAdmin` (read-only) |
 
@@ -86,11 +86,11 @@ Filters: `id`, `name`, `relatedParty.partyOrPartyRole.id` (the account), `contac
 
 ## TMF629 Customer Management v5
 
-Base path: `/tmf-api/customer/v5/customer`, read-only. Checked against [`TMF629-Customer_Management-v5.0.1.oas.yaml`](https://github.com/tmforum-apis/TMF629_CustomerManagement/blob/master/TMF629-Customer_Management-v5.0.1.oas.yaml). Every account is a customer: `id` is the account id, `engagedParty` refers to the TMF632 organization, `agreement` lists the contracts the user may see (TMF651), and `contactMedium` holds the phone number. Filters: `id`, `name`, `engagedParty.id`.
+Base path: `/tmf-api/customer/v5/customer`, read-only. Checked against [`TMF629-Customer_Management-v5.0.1.oas.yaml`](https://github.com/tmforum-apis/TMF629_CustomerManagement/blob/master/TMF629-Customer_Management-v5.0.1.oas.yaml). Every account is a customer: `id` is the account id, `engagedParty` refers to the TMF632 organization, `agreement` lists all contracts the user may see (TMF651, not limited to one page), and `contactMedium` holds the phone number. Filters: `id`, `name`, `engagedParty.id`.
 
 ## TMF651 Agreement Management v4
 
-Base path: `/tmf-api/agreementManagement/v4/agreement`, read-only. TM Forum has not published a v5 of TMF651, so this follows [`TMF651-Agreement-v4.0.0.swagger.json`](https://github.com/tmforum-apis/TMF651_AgreementManagement/blob/master/TMF651-Agreement-v4.0.0.swagger.json).
+Base path: `/tmf-api/agreementManagement/v4/agreement`, read-only. Version 4 because it is the release TM Forum marks as stable for TMF651; a v5 artifact is listed in the directory but not as stable, and it is not in the official `tmforum-apis` mirror. This follows [`TMF651-Agreement-v4.0.0.swagger.json`](https://github.com/tmforum-apis/TMF651_AgreementManagement/blob/master/TMF651-Agreement-v4.0.0.swagger.json).
 
 | Agreement | Servry `contract` |
 |---|---|
@@ -100,6 +100,6 @@ Base path: `/tmf-api/agreementManagement/v4/agreement`, read-only. TM Forum has 
 | `agreementPeriod` | `start_date` and `end_date` as UTC date-times (start and end of the day) |
 | `engagedParty` | the account, role `customer`, linking to the TMF632 organization |
 | `characteristic` | `slaPolicyId`, `slaPolicy` (name) and `coversChildAccounts` |
-| `agreementItem` | empty: a Servry contract has no product items (the attribute is mandatory in v4) |
+| `agreementItem` | one item (mandatory in v4, at least one): its `termOrCondition` is the service level (`id` = SLA policy, `description`, `validFor` = the period). Empty item if the user may not see the SLA policy. A Servry contract has no product items |
 
 Filters: `id`, `name`, `engagedParty.id`.

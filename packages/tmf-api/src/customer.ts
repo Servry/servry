@@ -3,20 +3,13 @@
 // The engaged party is the same account as TMF632 organization; agreements are the contracts the user may see.
 
 import type { Platform, Row, Subject } from '@servry/core';
-import { ForbiddenError } from '@servry/core';
-import { has, refName, resourceRoutes, wants, type TmfContext } from './base.ts';
+import { has, listAll, refName, resourceRoutes, wants, type TmfContext } from './base.ts';
 import { AGREEMENT_PATH, CUSTOMER_PATH, hrefOf } from './paths.ts';
 import { partyRef } from './party.ts';
 
 /** Contracts of an account that the user may see, as AgreementRef. */
 async function agreementsOf(p: Platform, s: Subject, accountId: string): Promise<Record<string, unknown>[]> {
-  let rows: Row[];
-  try {
-    rows = (await p.records.list(s, 'contract', { filter: { account: accountId }, order: 'asc', limit: 200 })).rows;
-  } catch (err) {
-    if (err instanceof ForbiddenError) return [];
-    throw err;
-  }
+  const rows = await listAll(p, s, 'contract', { account: accountId });
   return rows.map((c) => {
     const ref: Record<string, unknown> = { id: String(c.id), href: hrefOf(AGREEMENT_PATH, c.id) };
     if (has(c, 'name')) ref.name = c.name;
