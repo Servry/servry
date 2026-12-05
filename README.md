@@ -28,8 +28,8 @@ look at the same case as a support agent. Share what you find in an
   [access-control model](docs/07-rechtenmodel.md).
 - **Open standards at every integration point.** CloudEvents, OpenTelemetry, Prometheus, TM Forum Open APIs
   and Helm today; sign-in with OIDC and user provisioning with SCIM are planned for 1.0. External workflow
-  and automation tools, such as Temporal, Flowable, Operaton or n8n, can drive Servry through its REST API and CloudEvents with the same permissions as any user. No proprietary
-  protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-koppelingen.md).
+  and automation tools, such as Temporal, Flowable, Operaton or n8n, can drive Servry through its REST API
+  and CloudEvents with the same permissions as any user. No proprietary protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-koppelingen.md).
 - **Fully open source.** Every module and connector is free to use under the AGPL. There are no paid editions
   and no features held back.
 - **Few moving parts.** Node.js 24 or later and nothing else: no npm dependencies, no build step. Protocols
