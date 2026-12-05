@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Servry/servry/security/advisories/new
+    about: Report vulnerabilities privately. Do not open a public issue.
+  - name: Working agreements for contributors and AI agents
+    url: https://github.com/Servry/servry/blob/main/AGENTS.md
+    about: How to pick up a task, test it and open a pull request.
