@@ -133,3 +133,53 @@ test('Statische bestanden: UI met beveiligingsheaders, geen path traversal', asy
     assert.ok(!res.body.includes('"workspaces"'), `${path} mag de root package.json niet tonen`);
   }
 });
+
+test('Klantzaak van melding tot opvolging: status en reactie zichtbaar, werknotitie intern', async (t) => {
+  const { call } = await start(t);
+  const subject = 'Glasvezelverbinding valt weg';
+  const reaction = 'De verbinding is hersteld. Kun je bevestigen dat alles weer werkt?';
+  const workNote = 'Interne controle afgerond. Houd de lijn vandaag in de gaten.';
+  const created = await call('/api/t/case', {
+    user: 'u-linda',
+    method: 'POST',
+    body: { subject, account: 'a-bouw', priority: '2', category: 'incident' },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.json.status, 'new');
+  assert.equal(created.json.created_by, 'u-linda');
+  const id = created.json.id as string;
+  const detail = `/api/t/case/${encodeURIComponent(id)}`;
+
+  const queued = await call('/api/t/case?limit=100', { user: 'u-fatima' });
+  assert.equal(queued.status, 200);
+  assert.ok(queued.json.rows.some((row: { id: string }) => row.id === id));
+  const updated = await call(detail, {
+    user: 'u-fatima', method: 'PATCH', body: { status: 'in_progress' },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.json.status, 'in_progress');
+
+  for (const [kind, body] of [['comment', reaction], ['work_note', workNote]]) {
+    const posted = await call('/api/t/case_note', {
+      user: 'u-fatima', method: 'POST', body: { case: id, body, kind },
+    });
+    assert.equal(posted.status, 201);
+  }
+
+  const notesPath = `/api/t/case_note?${new URLSearchParams({ filter: JSON.stringify({ case: id }) })}`;
+  const staffNotes = await call(notesPath, { user: 'u-fatima' });
+  assert.equal(staffNotes.status, 200);
+  assert.deepEqual(new Set(staffNotes.json.rows.map((row: { body: string }) => row.body)), new Set([reaction, workNote]));
+  const customerNotes = await call(notesPath, { user: 'u-linda' });
+  assert.equal(customerNotes.status, 200);
+  assert.deepEqual(customerNotes.json.rows.map((row: { body: string }) => row.body), [reaction]);
+
+  const customer = await call(detail, { user: 'u-linda' });
+  assert.equal(customer.status, 200);
+  assert.equal(customer.json.status, 'in_progress');
+  const timeline = await call(`${detail}/timeline`, { user: 'u-linda' });
+  assert.equal(timeline.status, 200);
+  assert.match(timeline.text, /"status":\{"from":"new","to":"in_progress"\}/);
+  assert.ok(!timeline.text.includes(workNote));
+  assert.equal((await call(detail, { user: 'u-eva' })).status, 404);
+});
