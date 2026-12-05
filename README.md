@@ -136,9 +136,6 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 
 ## Design documents
 
-Most design documents are still in Dutch; translations are tracked in
-[issue #6](https://github.com/Servry/servry/issues/6).
-
 | Document | Contents |
 |---|---|
 | [Quickstart](docs/quickstart.md) | Run the demo and follow one case from both sides |
