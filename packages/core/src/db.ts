@@ -199,6 +199,11 @@ export class Store {
     await this.query(sql);
   }
 
+  /** Applies the driver's persistent settings, such as WAL on SQLite; see DbDriver.prepareForWrites. */
+  async prepareForWrites(): Promise<void> {
+    await this.driver.prepareForWrites?.();
+  }
+
   async ping(): Promise<void> {
     await this.get('SELECT 1 AS ok');
   }

@@ -3,6 +3,7 @@
 // Zo kan elk deelproject (Case Management, ITSM, HR, ...) een losse repository en release worden.
 
 import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { FieldDef, Row, TableDef } from './schema.ts';
 import { SchemaRegistry } from './schema.ts';
@@ -13,6 +14,8 @@ import { AccessEngine } from './access/engine.ts';
 import { RecordService } from './records.ts';
 import { MetricsRegistry, processMetrics, type MetricFamily } from './metrics.ts';
 import { EventBus, type EventsOptions } from './events.ts';
+import { checkMigrationList, checkRegistry, ensureRegistry, parseVersion, runPendingMigrations, type Migration } from './migrations.ts';
+import { log } from './otel/log.ts';
 
 export interface HookContext {
   table: string;
@@ -82,6 +85,11 @@ export interface ServryModule {
   /** Voorbeelddata voor demo en ontwikkeling. */
   seed?: (platform: Platform) => void | Promise<void>;
   onReady?: (platform: Platform) => void | Promise<void>;
+  /**
+   * Numbered migrations for what the declarative sync cannot do (see migrations.ts and docs/migrations.md), in
+   * number order: 0001, 0002, ... A released migration never changes.
+   */
+  migrations?: Migration[];
   /** Eigen Prometheus-metrics van de module; draait bij elke scrape van /metrics. */
   metrics?: (platform: Platform) => MetricFamily[] | Promise<MetricFamily[]>;
 }
@@ -95,7 +103,12 @@ export interface PlatformOptions {
   clock?: () => Date;
   /** Gebeurtenissen (CloudEvents) via de outbox; standaard uit. */
   events?: EventsOptions;
+  /** Servry product version (SemVer) recorded in the migration registry; defaults to the version of @servry/core. */
+  version?: string;
 }
+
+/** Version of @servry/core; all Servry packages carry the product version. */
+export const SERVRY_VERSION: string = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 export function sha256(s: string): string {
   return createHash('sha256').update(s).digest('hex');
@@ -129,20 +142,32 @@ export class Platform {
   readonly modules: ServryModule[];
   readonly metrics = new MetricsRegistry();
   readonly events: EventBus;
+  /** Servry product version (SemVer). */
+  readonly version: string;
   private clock: () => Date;
   private hooks = new Map<string, TableHooks[]>();
   private enrichers: SubjectEnricher[] = [];
 
   /**
-   * Builds a platform: schema and policies first, then the database migration, the system user and the
-   * modules' onReady. Use this instead of the constructor.
+   * Builds a platform: schema and policies first, then the database: the registry check (read-only; refuses a
+   * database that is newer than the code, with a MigrationError, before writing anything), the declarative sync and the pending numbered migrations. Then the
+   * system user and the modules' onReady. Use this instead of the constructor.
    */
   static async create(opts: PlatformOptions): Promise<Platform> {
     const store = Store.open(opts.db ?? ':memory:', opts.dbOptions);
     let p: Platform;
     try {
       p = new Platform(opts, store);
+      const modules = p.modules.map((m) => ({ name: m.name, migrations: m.migrations ?? [] }));
+      // Check first, read-only: a database that is newer than the code is refused before anything is written to it.
+      await checkRegistry(store, modules, p.version);
+      await store.prepareForWrites();
+      await ensureRegistry(store);
       await store.migrate(p.schema, p.access.referencedFields());
+      await runPendingMigrations(store, modules, p.version, {
+        now: () => p.now(),
+        onApplied: (module, m, ms) => log.info(`Migration ${module} ${String(m.number).padStart(4, '0')} (${m.name}) applied in ${Math.round(ms)} ms`),
+      });
     } catch (err) {
       await store.close();
       throw err;
@@ -157,7 +182,10 @@ export class Platform {
     this.store = store;
     this.events = new EventBus(this, opts.events);
     this.clock = opts.clock ?? (() => new Date());
+    this.version = opts.version ?? SERVRY_VERSION;
+    if (!parseVersion(this.version)) throw new Error(`Servry version '${this.version}' is not a SemVer version`);
     this.modules = sortModules(opts.modules);
+    for (const m of this.modules) checkMigrationList(m.name, m.migrations ?? []);
     if (!this.modules.some((m) => m.name === 'core')) throw new Error("De module 'core' is verplicht");
     this.records = new RecordService(this);
     this.access = new AccessEngine(this.schema, (t, id) => this.records.load(t, id));
