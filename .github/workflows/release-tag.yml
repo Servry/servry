@@ -6,7 +6,7 @@
 # It runs every release gate on the current main as a dry run (release.yml), checks the release strictly, and
 # only then creates the annotated tag vX.Y.Z on that exact commit and pushes it with a deploy key. The tag push
 # starts release.yml, which runs the gates again on the tagged commit and publishes. A failing gate creates no
-# tag, so no version is used up. Each release still needs the project owner's go-ahead (docs/releasing.md).
+# tag, so no version is used up. Who decides when a release ships is in docs/releasing.md.
 #
 # Setup (once, by a maintainer): a deploy key with write access whose private key is the secret RELEASE_TAG_KEY
 # in the environment `release` (deployment branches: main only), and "Deploy keys" on the bypass list of the
