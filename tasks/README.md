@@ -40,7 +40,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T04](T04-dialects-and-test-matrix.md) | PostgreSQL and MySQL dialects, and the same tests against every database | milestone production-ready | T01, T02, T03 | done |
 | [T05](T05-multiple-replicas.md) | Multiple replicas: locking for the outbox and migrations | milestone production-ready | T04, T29 | open |
 | [T06](T06-servry-setup.md) | `servry setup`: database choice with a short setup | milestone production-ready | T04 | open |
-| [T07](T07-compose-and-helm-variants.md) | Compose and Helm: simple variant and connector variant | milestone production-ready | T04 | open |
+| [T07](T07-compose-and-helm-variants.md) | Compose and Helm: simple variant and connector variant | milestone production-ready | T04 | review |
 | [T08](T08-tmf621-trouble-ticket.md) | TMF621 Trouble Ticket on cases | milestone TM Forum edge | T01 | done |
 | [T09](T09-tmf632-629-651.md) | TMF632 Party, TMF629 Customer and TMF651 Agreement | milestone TM Forum edge | T08 | done |
 | [T10](T10-tmf688-hub-notifications.md) | TMF688 and `/hub`: subscriptions and notifications | milestone TM Forum edge | T08 | done |

@@ -1,0 +1,172 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
+{{- /*
+  database.mode: simple without the CloudNativePG operator: one PostgreSQL StatefulSet with a Service, a generated
+  password and a generated TLS certificate. Both Secrets are kept across upgrades (lookup) and after uninstall.
+*/ -}}
+{{- if and (eq .Values.database.mode "simple") (not (include "servry.useCnpg" .)) }}
+{{- $db := include "servry.dbName" . }}
+{{- $ns := .Release.Namespace }}
+{{- $auth := lookup "v1" "Secret" $ns (printf "%s-auth" $db) }}
+{{- $password := "" }}
+{{- if and $auth $auth.data (index $auth.data "password") }}
+{{- $password = index $auth.data "password" | b64dec }}
+{{- else }}
+{{- $password = randAlphaNum 32 }}
+{{- end }}
+{{- $tls := lookup "v1" "Secret" $ns (printf "%s-tls" $db) }}
+{{- $ca := "" }}
+{{- $crt := "" }}
+{{- $key := "" }}
+{{- if and $tls $tls.data (index $tls.data "tls.key") }}
+{{- $ca = index $tls.data "ca.crt" | b64dec }}
+{{- $crt = index $tls.data "tls.crt" | b64dec }}
+{{- $key = index $tls.data "tls.key" | b64dec }}
+{{- else }}
+{{- $caCert := genCA (printf "%s-ca" $db) 3650 }}
+{{- $names := list $db (printf "%s.%s" $db $ns) (printf "%s.%s.svc" $db $ns) (printf "%s.%s.svc.cluster.local" $db $ns) }}
+{{- $server := genSignedCert $db nil $names 3650 $caCert }}
+{{- $ca = $caCert.Cert }}
+{{- $crt = $server.Cert }}
+{{- $key = $server.Key }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $db }}-auth
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  password: {{ $password | b64enc | quote }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $db }}-tls
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+  annotations:
+    helm.sh/resource-policy: keep
+type: kubernetes.io/tls
+data:
+  ca.crt: {{ $ca | b64enc | quote }}
+  tls.crt: {{ $crt | b64enc | quote }}
+  tls.key: {{ $key | b64enc | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $db }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+spec:
+  selector:
+    {{- include "servry.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $db }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+spec:
+  serviceName: {{ $db }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "servry.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: database
+  template:
+    metadata:
+      labels:
+        {{- include "servry.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: database
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        # The key in the Secret volume belongs to group 999 with mode 0640, which PostgreSQL accepts.
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ .Values.database.simple.image | quote }}
+          imagePullPolicy: IfNotPresent
+          args: ["-c", "ssl=on", "-c", "ssl_cert_file=/tls/tls.crt", "-c", "ssl_key_file=/tls/tls.key"]
+          env:
+            - name: POSTGRES_USER
+              value: servry
+            - name: POSTGRES_DB
+              value: servry
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $db }}-auth
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "servry", "-d", "servry", "-h", "127.0.0.1"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "servry", "-d", "servry", "-h", "127.0.0.1"]
+            periodSeconds: 20
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.database.simple.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ $db }}-tls
+            defaultMode: 0640
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.database.simple.storage.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.database.simple.storage.size }}
+{{- end }}

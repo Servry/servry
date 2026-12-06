@@ -1,7 +1,7 @@
 # T07 — Compose and Helm: simple variant and connector variant
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone production-ready
 depends on: T04
 

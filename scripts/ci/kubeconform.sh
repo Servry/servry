@@ -41,6 +41,13 @@ validate \
   --set oidc.redirectUri=https://servry.example.org/api/auth/oidc/callback --set oidc.secret.name=servry-oidc \
   --set 'oidc.audience[0]=servry-api' --set 'oidc.defaultRoles[0]=agent' \
   --set 'oidc.roleMap.servry-admins[0]=admin' --set 'oidc.groupMap.helpdesk[0]=g-support'
+# The database variants (T07): PostgreSQL in the chart, and an existing database through a connector. The
+# CloudNativePG Cluster is validated against its schema in the CRD catalog.
+validate --set database.mode=simple
+validate --set database.mode=simple --api-versions postgresql.cnpg.io/v1/Cluster
+validate --set database.mode=connector \
+  --set 'database.connector.url=postgres://servry@db.example.org:5432/servry?sslmode=verify-full' \
+  --set database.connector.passwordSecret.name=servry-db --set database.connector.caSecret.name=servry-db-ca
 KUBECONFORM_SKIP=Component validate \
   --set oda.enabled=true \
   --api-versions oda.tmforum.org/v1/Component

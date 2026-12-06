@@ -1,0 +1,34 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
+{{- /*
+  database.mode: simple with the CloudNativePG operator: the operator runs PostgreSQL, its TLS certificates and the
+  password (Secret <name>-db-app). Servry connects to the read-write Service and checks the operator's CA.
+*/ -}}
+{{- if include "servry.useCnpg" . }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "servry.dbName" . }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  instances: {{ .Values.database.simple.instances }}
+  {{- with .Values.database.simple.cloudNativePGImage }}
+  imageName: {{ . | quote }}
+  {{- end }}
+  bootstrap:
+    initdb:
+      database: servry
+      owner: servry
+  storage:
+    size: {{ .Values.database.simple.storage.size }}
+    {{- with .Values.database.simple.storage.storageClass }}
+    storageClass: {{ . | quote }}
+    {{- end }}
+  {{- with .Values.database.simple.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
