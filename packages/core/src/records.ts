@@ -41,6 +41,11 @@ export interface TimelineEntry {
 
 type NameCache = Map<string, string | null>;
 
+/** Adds the channel (such as 'mcp') to timeline data, so the audit shows how a change was made. */
+function withVia(s: Subject, data: Record<string, unknown>): Record<string, unknown> {
+  return s.via ? { ...data, via: s.via } : data;
+}
+
 function same(f: FieldDef, a: unknown, b: unknown): boolean {
   return toDb(f, a) === toDb(f, b);
 }
@@ -239,7 +244,7 @@ export class RecordService {
           logged[f.name] = row[f.name];
         }
       }
-      await this.p.addTimeline(table, row.id, 'created', String(row.created_by ?? s.id), { fields: logged }, row.created_at);
+      await this.p.addTimeline(table, row.id, 'created', String(row.created_by ?? s.id), withVia(s, { fields: logged }), row.created_at);
       await this.p.events.recordChanged(table, 'created', row, String(row.created_by ?? s.id));
       await this.hooks(table, 'afterCreate', { ...ctx, row });
       return this.presentAfterWrite(s, table, row.id);
@@ -295,7 +300,7 @@ export class RecordService {
         changes[f.name] = { from: current[f.name], to: next[f.name] };
       }
       if (Object.keys(changes).length) {
-        await this.p.addTimeline(table, id, 'updated', s.id, { changes });
+        await this.p.addTimeline(table, id, 'updated', s.id, withVia(s, { changes }));
         await this.p.events.recordChanged(table, 'updated', next, s.id, changes);
       }
       await this.hooks(table, 'afterUpdate', { ...ctx, row: next });
@@ -322,7 +327,7 @@ export class RecordService {
       const ctx: HookContext = { table, subject: s, platform: this.p, now: this.p.now(), row: current, prev: current, changed: new Set() };
       await this.hooks(table, 'beforeDelete', ctx);
       await this.p.store.run(`DELETE FROM ${q(table)} WHERE "id" = ?`, [id]);
-      await this.p.addTimeline(table, id, 'deleted', s.id, { display: def.display ? current[def.display] : null });
+      await this.p.addTimeline(table, id, 'deleted', s.id, withVia(s, { display: def.display ? current[def.display] : null }));
       await this.p.events.recordChanged(table, 'deleted', current, s.id);
       await this.hooks(table, 'afterDelete', ctx);
     });

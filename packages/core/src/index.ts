@@ -24,3 +24,5 @@ export * from './scim.ts';
 export * from './lease.ts';
 export * from './config-io.ts';
 export * from './work.ts';
+export * from './mcp.ts';
+export * from './access/explain-request.ts';

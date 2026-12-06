@@ -17,6 +17,8 @@ export interface Subject {
   attrs: Record<string, unknown>;
   /** System processes (hooks, connectors) bypass the policies, but are logged. */
   system?: boolean;
+  /** The channel the request came through when it is not the REST API or web interface, such as 'mcp'. Recorded in the timeline. */
+  via?: string;
 }
 
 export const MAX_DEPTH = 4;
