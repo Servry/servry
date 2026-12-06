@@ -10,6 +10,13 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.4] - 2026-12-06
+
+### Added
+
+- Configuration as code: `node apps/server/src/cli.ts config export <folder>` writes SLA policies, groups and CRM connectors to one JSON file per table, without secret or system fields. `config import <folder>` shows what would be added, changed or removed (`--dry-run`) and applies it in one transaction, with the timeline and CloudEvents as for any change. Records that are not in the files are only removed with `--prune`. Module authors mark such tables with `config: true`. See docs/03-architecture.md. ([#66](https://github.com/Servry/servry/pull/66))
+- TM Forum roles and permissions, read-only: TMF669 Party Role Management v5 (`partyRole` per user and role, `partyRoleSpecification` per role) and TMF672 User Roles and Permissions v5 (`permissionSpecification` per policy and action, `permissionSpecificationSet` per role, `permissionSet` per user). Both are computed from the access-control model. Administrators see every user; anyone else sees only their own roles and the permissions that apply to them. The ODA Component announces both APIs. See packages/tmf-api/README.md. ([#67](https://github.com/Servry/servry/pull/67))
+
 ## [1.0.0-alpha.3] - 2026-12-06
 
 ### Added
