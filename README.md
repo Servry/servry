@@ -90,7 +90,8 @@ node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.or
 ```
 
 To install for real, use [`compose.yaml`](compose.yaml) with PostgreSQL on one host or the Helm chart in
-Kubernetes; see [installation](docs/installation.md). Choose the database yourself with `SERVRY_DB_URL`: `sqlite:path`, `postgres://user@host:5432/db?sslmode=verify-full` or
+Kubernetes; see [installation](docs/installation.md). For a database you already run, `node apps/server/src/setup.ts`
+checks it and writes the Helm values or Compose `.env`. Choose the database yourself with `SERVRY_DB_URL`: `sqlite:path`, `postgres://user@host:5432/db?sslmode=verify-full` or
 `mysql://user@host:3306/db?ssl-mode=verify-identity`. Supply the password through `SERVRY_DB_PASSWORD_FILE` or
 `SERVRY_DB_PASSWORD`, never in the URL.
 

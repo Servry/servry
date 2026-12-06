@@ -8,9 +8,14 @@ export function invalid(): never { throw new Error('Invalid database protocol');
 export class Wire {
   socket: Socket;
   private failed = false;
+  /** The socket error that ended the connection, kept as the cause of the error the caller sees (for its code). */
+  private error?: Error;
   private wake?: () => void;
   private signal = () => this.wake?.();
-  private fail = () => { this.failed = true; this.signal(); };
+  private fail = (error?: unknown) => {
+    if (error instanceof Error) this.error ??= error;
+    this.failed = true; this.signal();
+  };
 
   constructor(host: string, port: number) {
     this.socket = connect({ host, port, noDelay: true });
@@ -26,7 +31,7 @@ export class Wire {
   async read(size: number): Promise<Buffer> {
     if (size === 0) return Buffer.alloc(0);
     for (;;) {
-      if (!this.alive()) throw new Error('Database connection lost');
+      if (!this.alive()) throw new Error('Database connection lost', { cause: this.error });
       const data = this.socket.read(size);
       if (data !== null) return data;
       await new Promise<void>(resolve => { this.wake = resolve; });
@@ -35,9 +40,9 @@ export class Wire {
   }
 
   async write(data: Buffer) {
-    if (!this.alive()) throw new Error('Database connection lost');
+    if (!this.alive()) throw new Error('Database connection lost', { cause: this.error });
     await new Promise<void>((resolve, reject) => this.socket.write(data, error =>
-      error ? reject(new Error('Sending to the database failed')) : resolve()));
+      error ? reject(new Error('Sending to the database failed', { cause: this.error ?? error })) : resolve()));
   }
 
   async tls(host: string, verify: boolean, ca?: string | Buffer) {
@@ -50,7 +55,9 @@ export class Wire {
     this.listen();
     const socket = this.socket;
     await new Promise<void>((resolve, reject) => {
-      const fail = () => { cleanup(); reject(new Error('TLS connection refused')); };
+      const fail = (error?: unknown) => {
+        cleanup(); reject(new Error('TLS connection refused', { cause: error instanceof Error ? error : undefined }));
+      };
       const ok = () => { cleanup(); resolve(); };
       const cleanup = () => { socket.off('secureConnect', ok).off('error', fail).off('close', fail); };
       socket.once('secureConnect', ok).once('error', fail).once('close', fail);

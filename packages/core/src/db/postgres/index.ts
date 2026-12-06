@@ -138,7 +138,7 @@ export function createPostgresDriver<Dialect>(url: string, dialect: Dialect, opt
       await wire.timed(timeout, async () => {
         if (mode !== 'disable') {
           await wire.write(frame('', int32(80877103)));
-          if ((await wire.read(1))[0] !== 83) throw new Error('PostgreSQL-server weigert TLS');
+          if ((await wire.read(1))[0] !== 83) throw new Error('The PostgreSQL server does not offer TLS');
           await wire.tls(host, mode === 'verify-full', options.ca);
         }
         await session.login(user, database, options.password ?? process.env.PGPASSWORD, mode !== 'disable');

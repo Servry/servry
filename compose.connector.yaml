@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Servry with an existing PostgreSQL or MySQL database: the connector variant for one host (docs/installation.md).
+#
+#   1. node apps/server/src/setup.ts --target compose    writes .env (the database URL and the path of the
+#      password file; never the password itself) and checks the database
+#   2. docker compose up -d                               COMPOSE_FILE in .env selects this file
+#   3. docker compose exec servry node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.org
+#
+# Servry then runs at http://127.0.0.1:4310. The password file (DB_PASSWORD_FILE) and the optional CA file
+# (DB_CA_FILE) are mounted as Compose secrets; the container runs as user 1000 and must be able to read them.
+
+name: servry
+
+services:
+  servry:
+    image: ${SERVRY_IMAGE:-ghcr.io/servry/servry}:${SERVRY_VERSION:-1.0.0-alpha.2}
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      SERVRY_OPS_HOST: 0.0.0.0
+      SERVRY_DB_URL: ${SERVRY_DB_URL:?Set SERVRY_DB_URL in .env (run servry setup)}
+      SERVRY_DB_PASSWORD_FILE: /run/secrets/db_password
+      # Only set when DB_CA_FILE is; otherwise the system CAs check the server certificate.
+      SERVRY_DB_CA_FILE: ${DB_CA_FILE:+/run/secrets/db_ca}
+      SERVRY_MODULES: ${SERVRY_MODULES:-}
+    secrets:
+      - db_password
+      - db_ca
+    ports:
+      - "${SERVRY_BIND:-127.0.0.1}:${SERVRY_PORT:-4310}:4310"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9464/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+secrets:
+  db_password:
+    file: ${DB_PASSWORD_FILE:?Set DB_PASSWORD_FILE in .env to the file with the database password (run servry setup)}
+  db_ca:
+    # Without DB_CA_FILE an empty placeholder is mounted and not used.
+    file: ${DB_CA_FILE:-/dev/null}

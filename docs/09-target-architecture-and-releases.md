@@ -121,7 +121,7 @@ flowchart LR
 
 ## Database: simple or with a connector
 
-This is the target design: Servry will offer two ways to set up the database, both free to use. **Current status:** the PostgreSQL and MySQL drivers work since T04 (configure them with `SERVRY_DB_URL`); the packaged Compose and Helm variants ([T07](../tasks/T07-compose-and-helm-variants.md)) are described in [installation](installation.md); `servry setup` ([T06](../tasks/T06-servry-setup.md)) is still open.
+This is the target design: Servry will offer two ways to set up the database, both free to use. **Current status:** the PostgreSQL and MySQL drivers work since T04 (configure them with `SERVRY_DB_URL`); the packaged Compose and Helm variants ([T07](../tasks/T07-compose-and-helm-variants.md)) are described in [installation](installation.md), and so is `servry setup` ([T06](../tasks/T06-servry-setup.md)): `node apps/server/src/setup.ts`, with questions or with options (`--yes`) for CI.
 
 | | **Simple** | **With a connector** |
 |---|---|---|
@@ -142,7 +142,7 @@ SQLite stays built in to **try Servry on one machine** and for the tests, but it
 4. **TLS:** required, with certificate verification; can only be turned off locally.
 5. **Check:** the setup tests the connection, the version and the permissions (may create tables) and prepares the tables.
 
-The result is a configuration file: Helm values or an `.env` for Compose. This way the database choice also falls under configuration as code.
+The result is a configuration file: Helm values, an `.env` for Compose or an environment file for running Servry directly. It never contains the password. This way the database choice also falls under configuration as code.
 
 ### Supported database families
 
