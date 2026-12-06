@@ -24,7 +24,7 @@ CNCF status checked on cncf.io on 2 December 2026.
 | Health | Kubernetes probes | Graduated | `/healthz` and `/readyz` (returns 503 during shutdown) | **Built** |
 | Deployment | Kubernetes, Helm | Graduated | Containerfile and Helm chart | **Built** |
 | GitOps | Argo CD, Flux | Graduated | The Helm chart works directly with both | Works |
-| Database | CloudNativePG (PostgreSQL operator) | Incubating | PostgreSQL adapter; then multiple replicas and high availability | Planned: next big step |
+| Database | CloudNativePG (PostgreSQL operator) | Incubating | `database.mode: simple` in the Helm chart lets the operator run PostgreSQL, with backups to S3-compatible storage through the Barman Cloud Plugin. Several Servry replicas on PostgreSQL or MySQL. See [installation](installation.md) and [operations](operations.md) | **Built** |
 | Messaging | NATS | Graduated | Dedicated NATS sink (JetStream). Until then through Knative or Dapr | Planned |
 | Sign-in and roles | Keycloak (Incubating), Dex (Sandbox), through OIDC and SCIM | — | OIDC sign-in; roles and groups from the claims; users and groups through SCIM 2.0. See [sign-in](sign-in.md) and [SCIM](scim.md) | **Built** |
 | Tracing, metrics and logs | OpenTelemetry (OTLP), W3C Trace Context; backends such as Jaeger and Prometheus | Graduated | Traces, metrics and logs through OTLP/HTTP with the standard `OTEL_*` variables; `traceparent` in CloudEvents; JSON logs to stdout with `trace_id`. Works with the Collector and the Operator. See [Observability](#observability-opentelemetry) | **Built** |
@@ -134,7 +134,7 @@ events:
 
 - **Nothing lost, nothing extra.** The event is recorded in the same database transaction as the change. If the change is rolled back, there is no event either. If the broker is down, the event waits in the outbox.
 - **At least once.** After a restart in the middle of a delivery, a consumer can receive an event twice; deduplicate on `id`.
-- **In order.** Servry delivers in order. With Kafka, events of one record go to the same partition.
+- **In order.** Servry delivers in order. With Kafka, events of one record go to the same partition. With several replicas, one replica at a time delivers (see [Kubernetes](#kubernetes)).
 - **Retries:** wait 1, 2, 4, ... seconds, at most 5 minutes. After 20 failed attempts an event is given up (status `dead`), so the rest can continue. There is a metric and an alert for this.
 - **Secret fields** (token hashes) are never included. Demo data creates no events.
 - **Privacy:** events contain personal data, such as names and email addresses. The broker therefore falls under your GDPR processing: arrange access and retention there as well.
@@ -289,16 +289,18 @@ helm install servry deploy/helm/servry -n servry --create-namespace --set image.
 kubectl -n servry exec deploy/servry -- node apps/server/src/cli.ts create-admin --name "Administrator" --email admin@example.org
 ```
 
-- **One replica.** The chart enforces one Servry replica (strategy `Recreate`), whatever the database. Running more replicas, with PostgreSQL or MySQL, is planned (T05).
-- **PostgreSQL and MySQL** work as databases since T04 (`SERVRY_DB_URL`, password from `SERVRY_DB_PASSWORD_FILE`); tested in CI with PostgreSQL 14 and 17 and MySQL 8.0 and 8.4 (MySQL 8.0.17 or newer is required). They work with a single instance; the chart does not offer them yet (T07).
+- **Several replicas** with PostgreSQL or MySQL (`replicaCount` above 1, with `database.mode` `simple` or `connector`). The chart then uses a rolling update and a PodDisruptionBudget. With SQLite it keeps one replica (strategy `Recreate`) and refuses more. How the replicas share the work:
+  - **Migrations:** replicas that start together migrate one at a time, under a database lock (`pg_try_advisory_lock` in PostgreSQL, `GET_LOCK` in MySQL, on one dedicated connection). The next replica finds the database up to date. `/readyz` only answers after the migration, so a pod gets traffic only then.
+  - **Events and TM Forum notifications:** one replica at a time delivers, the holder of a lease in the `_lease` table (`servry.outbox` and `tmf.hub`). It renews the lease every round. A replica that shuts down gives the lease up, so another takes over at once. After a crash, another takes over when the lease expires (30 seconds). Keep the clocks of the nodes in sync (NTP).
+  - **Everything else** (the REST API, the web interface, sign-in, SCIM, TM Forum) works on any replica: all state is in the database, and sign-in cookies are signed with the shared `SERVRY_OIDC_SESSION_SECRET`.
+  - **Rolling upgrades:** old and new pods run side by side for a moment. A minor release only adds to the schema, so that is safe ([migrations](migrations.md)). A major release may need a stop: its release notes say so.
+- **PostgreSQL and MySQL** work as databases since T04 (`SERVRY_DB_URL`, password from `SERVRY_DB_PASSWORD_FILE`). They are tested in CI with PostgreSQL 14 and 17 and MySQL 8.0 and 8.4 (MySQL 8.0.17 or newer is required). The chart offers them as `database.mode` `simple` and `connector` ([installation](installation.md)).
 - **Security:** no root, read-only file system, all Linux capabilities dropped, seccomp `RuntimeDefault`, no service account token in the pod.
 - **Management port** 9464 (`/healthz`, `/readyz`, `/metrics`) is in the Service, but not in the Ingress.
 - **Tested:** `helm lint` and `helm template` with all options, including those for OpenTelemetry and logs, and the output is valid YAML. Not yet run on a real cluster (kind or minikube); that is a next step.
 
 ## Next steps
 
-1. **PostgreSQL in the chart** with an example using CloudNativePG, and multiple replicas with high availability (the adapter itself is done in T04).
-2. **OIDC sign-in** with Keycloak or Dex: roles and groups from the identity system.
-3. **NATS sink** (JetStream).
-4. **Alertmanager webhook → cases**, together with ITSM.
-5. **Test on kind** in CI: install the chart, probes, an event from start to finish, and an OpenTelemetry Collector that receives traces, metrics and logs.
+1. **NATS sink** (JetStream).
+2. **Alertmanager webhook → cases**, together with ITSM.
+3. **Test on kind** in CI: install the chart, probes, an event from start to finish, and an OpenTelemetry Collector that receives traces, metrics and logs.

@@ -1,0 +1,15 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
+{{- /* More than one replica (PostgreSQL or MySQL): keep at least minAvailable pods during voluntary disruptions. */ -}}
+{{- if gt (int .Values.replicaCount) 1 }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "servry.fullname" . }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "servry.selectorLabels" . | nindent 6 }}
+{{- end }}

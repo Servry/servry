@@ -44,6 +44,8 @@ validate \
 # The database variants (T07): PostgreSQL in the chart, and an existing database through a connector. The
 # CloudNativePG Cluster is validated against its schema in the CRD catalog.
 validate --set database.mode=simple
+# More replicas (T05): RollingUpdate and a PodDisruptionBudget.
+validate --set database.mode=simple --set replicaCount=3
 validate --set database.mode=simple --api-versions postgresql.cnpg.io/v1/Cluster
 # Backups through the Barman Cloud Plugin (T16), and a Cluster restored from them, validated the same way.
 validate --set database.mode=simple --api-versions postgresql.cnpg.io/v1/Cluster \

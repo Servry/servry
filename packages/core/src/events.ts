@@ -19,6 +19,7 @@ import type { MetricFamily } from './metrics.ts';
 import { ValidationError } from './errors.ts';
 import { parseTraceparent, tracedFetch, tracer, type SpanLink } from './otel/trace.ts';
 import { log } from './otel/log.ts';
+import { Lease } from './lease.ts';
 
 export interface CloudEvent {
   specversion: '1.0';
@@ -289,6 +290,14 @@ export interface DispatcherOptions {
   intervalMs?: number;
   /** Delivered events are cleaned up after this many days. */
   retentionDays?: number;
+  /**
+   * With several Servry processes on one database, only the holder of the 'servry.outbox' lease delivers, so the
+   * order is kept. How long the lease lasts without renewal; another process takes over after it expires.
+   * Default 30 seconds.
+   */
+  leaseMs?: number;
+  /** Id of this process for the lease; default processId(). */
+  owner?: string;
 }
 
 export interface FlushResult {
@@ -309,6 +318,7 @@ export class EventDispatcher {
   private p: Platform;
   private opts: DispatcherOptions;
   readonly sink: EventSink;
+  readonly lease: Lease;
 
   constructor(p: Platform, sink: EventSink, opts: DispatcherOptions = {}) {
     this.p = p;
@@ -317,6 +327,7 @@ export class EventDispatcher {
     if (!p.events.enabled) throw new Error('Enable events (events.enabled) before you start a dispatcher');
     this.batchSize = Math.max(1, Math.min(opts.batchSize ?? 100, 500));
     this.maxAttempts = Math.max(1, opts.maxAttempts ?? 20);
+    this.lease = new Lease(p.store, 'servry.outbox', { durationMs: opts.leaseMs, owner: opts.owner, now: () => p.now() });
     const labels = ['sink'];
     p.metrics.counter('servry_events_delivered_total', 'Delivered events', labels);
     p.metrics.counter('servry_events_delivery_failures_total', 'Failed delivery attempts', labels);
@@ -329,13 +340,21 @@ export class EventDispatcher {
     this.timer.unref();
   }
 
-  async stop(): Promise<void> {
+  /**
+   * Stops delivering. With finalFlushMs, first tries one last round for at most that long (what fails stays in
+   * the outbox). Then gives up the lease, so another process takes over at once.
+   */
+  async stop(finalFlushMs = 0): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     await this.running?.catch(() => undefined);
+    if (finalFlushMs > 0) {
+      await Promise.race([this.flush(), new Promise((done) => setTimeout(done, finalFlushMs).unref())]).catch(() => undefined);
+    }
+    await this.lease.release().catch((err: unknown) => log.warn('Releasing the outbox lease failed', { error: err }));
   }
 
-  /** Delivers all events that are due. Concurrent calls wait for the same round. */
+  /** Delivers all events that are due, when this process holds the outbox lease. Concurrent calls wait for the same round. */
   flush(): Promise<FlushResult> {
     if (!this.running) this.running = this.deliver().finally(() => (this.running = null));
     return this.running;
@@ -346,6 +365,8 @@ export class EventDispatcher {
     const sinkLabel = { sink: this.sink.kind };
     const store = this.p.store;
     for (;;) {
+      // Take or renew the lease before every batch; another process delivers while it holds the lease.
+      if (!(await this.lease.acquire())) return result;
       const now = this.p.now();
       const stamp = now.toISOString();
       const batch = await store.all(

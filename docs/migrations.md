@@ -13,7 +13,7 @@ At every start, before it accepts requests, Servry:
 
 Migrations only go forward. There are no down migrations: going back to an older version means restoring the backup made before the upgrade ([T16](../tasks/T16-backup-and-restore.md)).
 
-Running more than one replica during an upgrade is not safe yet: locking so that only one replica migrates at a time comes with [T05](../tasks/T05-multiple-replicas.md). Until then, upgrade with one replica.
+With several replicas on PostgreSQL or MySQL, replicas that start at the same time migrate one at a time, under a database lock ([T05](../tasks/T05-multiple-replicas.md)). The others wait for it and find the database up to date. SQLite has no such lock and runs one replica.
 
 ## The registry
 

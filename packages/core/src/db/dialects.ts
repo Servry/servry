@@ -64,6 +64,13 @@ export interface Dialect {
   insertIgnore(table: string, columns: string[], conflict: string[]): string;
   /** Increments the named sequence in "_sequence" and returns the new value. Runs inside a transaction. */
   nextSequence(db: DbConnection, name: string): Promise<number>;
+  /**
+   * Tries to take the named session lock on this connection without waiting (pg_try_advisory_lock, GET_LOCK).
+   * The lock is scoped to the database (and in PostgreSQL to the schema), held until unlock() or until the
+   * connection closes. SQLite has no such lock and always succeeds: one process writes to a SQLite file.
+   */
+  tryLock(db: DbConnection, name: string): Promise<boolean>;
+  unlock(db: DbConnection, name: string): Promise<void>;
 }
 
 /** Quotes an identifier. Names are validated earlier against ^[a-z_][a-z0-9_]*$. */
@@ -155,6 +162,8 @@ export const sqliteDialect: Dialect = {
     );
     return Number(rows[0].value);
   },
+  tryLock: async () => true,
+  unlock: async () => undefined,
 };
 
 // PostgreSQL ------------------------------------------------------------------------------------------------
@@ -224,6 +233,13 @@ export const postgresDialect: Dialect = {
       [name],
     );
     return Number(rows[0].value);
+  },
+  async tryLock(db, name) {
+    const { rows } = await db.query('SELECT pg_try_advisory_lock(hashtext(?), hashtext(current_schema())) AS ok', [name]);
+    return rows[0].ok === true || rows[0].ok === 't' || rows[0].ok === 1;
+  },
+  async unlock(db, name) {
+    await db.query('SELECT pg_advisory_unlock(hashtext(?), hashtext(current_schema())) AS ok', [name]);
   },
 };
 
@@ -310,5 +326,13 @@ export const mysqlDialect: Dialect = {
     );
     const { rows } = await db.query('SELECT LAST_INSERT_ID() AS v');
     return Number(rows[0].v);
+  },
+  // Lock names are global to the MySQL server and at most 64 characters: a hash of the name and the database.
+  async tryLock(db, name) {
+    const { rows } = await db.query("SELECT GET_LOCK(CONCAT('servry:', SHA1(CONCAT(?, ':', DATABASE()))), 0) AS ok", [name]);
+    return Number(rows[0].ok) === 1;
+  },
+  async unlock(db, name) {
+    await db.query("SELECT RELEASE_LOCK(CONCAT('servry:', SHA1(CONCAT(?, ':', DATABASE())))) AS ok", [name]);
   },
 };
