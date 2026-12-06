@@ -110,7 +110,7 @@ node scripts/upgrade-test.ts <previous-tag-or-commit>
 
 The script checks out the previous release in a temporary `git worktree`, starts it on a fresh database with demo data, makes changes through the REST API and leaves one event undelivered in the outbox. It stops it, starts the current code on the same database, and checks through the REST API that:
 
-- every demo user reads the same records with the same values (new fields may be added), with the same table access;
+- every demo user reads the same records with the same values (new fields may be added), with the same table access to the fields that existed before;
 - the SLA state of every case (deadline and target) and every case timeline are intact;
 - the event left in the outbox is delivered and new changes still produce events, without duplicates;
 - `migrate-status` reports the database as up to date.

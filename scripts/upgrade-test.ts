@@ -264,6 +264,7 @@ type Row = Record<string, unknown>;
 
 interface UserView {
   access: Record<string, unknown>;
+  fields: Record<string, string[]>;
   tables: Record<string, Row[]>;
   timelines: Record<string, unknown[]>;
 }
@@ -274,11 +275,12 @@ async function snapshot(port: number, users: DevUser[]): Promise<Map<string, Use
   const out = new Map<string, UserView>();
   for (const u of users) {
     const meta = await api<{ tables: Record<string, TableMeta> }>(port, 'GET', '/api/meta', u.id);
-    const view: UserView = { access: {}, tables: {}, timelines: {} };
+    const view: UserView = { access: {}, fields: {}, tables: {}, timelines: {} };
     for (const [name, t] of Object.entries(meta.tables)) {
       const { fields, computed, name: _n, label: _l, module: _m, display: _d, search: _s, ...access } = t;
       view.access[name] = access;
       const stored = fields.map((f) => f.name);
+      view.fields[name] = stored;
       const rows: Row[] = [];
       for (let offset = 0; ; offset += 200) {
         const page = await api<{ rows: Row[]; total: number }>(port, 'GET', `/api/t/${name}?sort=id&order=asc&limit=200&offset=${offset}`, u.id);
@@ -304,6 +306,19 @@ async function snapshot(port: number, users: DevUser[]): Promise<Map<string, Use
   return out;
 }
 
+/**
+ * A table's access with the names of fields that the new code added left out of every list (readable, writable and
+ * so on): a new field may appear, but access to the fields that existed before must stay the same.
+ */
+function withoutNewFields(access: unknown, oldFields: string[], newFields: string[]): unknown {
+  if (!access || typeof access !== 'object') return access;
+  const added = new Set(newFields.filter((f) => !oldFields.includes(f)));
+  if (!added.size) return access;
+  return Object.fromEntries(
+    Object.entries(access as Record<string, unknown>).map(([k, v]) => [k, Array.isArray(v) ? v.filter((x) => !(typeof x === 'string' && added.has(x))) : v]),
+  );
+}
+
 function compare(before: Map<string, UserView>, after: Map<string, UserView>): void {
   let rows = 0;
   let timelines = 0;
@@ -314,7 +329,9 @@ function compare(before: Map<string, UserView>, after: Map<string, UserView>): v
       continue;
     }
     for (const [table, access] of Object.entries(old.access)) {
-      if (!isDeepStrictEqual(now.access[table], access)) check(false, `user ${user} has the same access to table ${table}`);
+      if (!isDeepStrictEqual(withoutNewFields(now.access[table], old.fields[table] ?? [], now.fields[table] ?? []), access)) {
+        check(false, `user ${user} has the same access to table ${table}`);
+      }
     }
     for (const [table, oldRows] of Object.entries(old.tables)) {
       const newRows = new Map((now.tables[table] ?? []).map((r) => [String(r.id), r]));
