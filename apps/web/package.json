@@ -1,6 +1,6 @@
 {
   "name": "@servry/web",
-  "version": "1.0.0-alpha.5",
+  "version": "1.0.0-alpha.6",
   "private": true,
   "description": "Simple web UI for Servry (plain JavaScript, no build step).",
   "license": "AGPL-3.0-or-later"
