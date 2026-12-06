@@ -1,0 +1,12 @@
+{
+  "event_id": "48213",
+  "event_value": "1",
+  "event_update_status": "1",
+  "event_name": "Interface eth0: Link down",
+  "event_severity": "High",
+  "event_nseverity": "4",
+  "host_name": "switch-07.example.test",
+  "event_tags": "[{\"tag\":\"component\",\"value\":\"network\"},{\"tag\":\"customer\",\"value\":\"crm-zorg-oost\"}]",
+  "message": "Noor Jansen acknowledged problem at 2026.12.06 10:05:40.\nTechnician is on the way.",
+  "url": "https://zabbix.example.test/tr_events.php?triggerid=23017&eventid=48213"
+}

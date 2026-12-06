@@ -1,0 +1,22 @@
+{
+  "version": "4",
+  "groupKey": "{}/{severity=~\"critical|warning\"}:{alertname=\"HostHighCpuLoad\"}",
+  "truncatedAlerts": 0,
+  "status": "resolved",
+  "receiver": "servry",
+  "groupLabels": { "alertname": "HostHighCpuLoad" },
+  "commonLabels": { "alertname": "HostHighCpuLoad", "instance": "web-01.example.test:9100", "job": "node", "severity": "critical", "customer": "a-bouw-zwolle" },
+  "commonAnnotations": { "summary": "High CPU load on web-01.example.test:9100" },
+  "externalURL": "http://alertmanager.example.test:9093",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": { "alertname": "HostHighCpuLoad", "instance": "web-01.example.test:9100", "job": "node", "severity": "critical", "customer": "a-bouw-zwolle" },
+      "annotations": { "summary": "High CPU load on web-01.example.test:9100", "description": "CPU load is above 95% for 10 minutes." },
+      "startsAt": "2026-12-06T09:58:30.123Z",
+      "endsAt": "2026-12-06T10:21:30.123Z",
+      "generatorURL": "http://prometheus.example.test:9090/graph?g0.expr=node_load1+%3E+0.95&g0.tab=1",
+      "fingerprint": "6f0d3b4f2c1a9e87"
+    }
+  ]
+}

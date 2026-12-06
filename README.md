@@ -114,7 +114,9 @@ others are not loaded. Each module has a setup guide.
 | Keep accounts, contacts and SLA levels in sync with your CRM | `crm-connectors` | case-management | [CRM connectors](packages/crm-connectors/README.md) |
 | Let OSS/BSS and telecom systems open and follow tickets through TM Forum Open APIs | `tmf-api` | case-management | [TM Forum Open APIs](packages/tmf-api/README.md) |
 | Write answers down once: internal procedures for staff, published articles for requesters, linked to cases | `knowledge` | case-management | [Knowledge base](packages/knowledge/README.md) |
-| Turn monitoring alarms into cases, handle cases by email, let AI agents work on cases | planned for 1.0 | | [Backlog](tasks/README.md) |
+| Turn alarms from Prometheus Alertmanager and Zabbix into cases, without duplicates | `alerts` | case-management | [Alerts](packages/alerts/README.md) |
+| Let AI agents work on cases under the same permissions | `core`: MCP server | — | [Connecting an AI agent](docs/mcp.md) |
+| Handle cases by email | planned for 1.0 | | [Backlog](tasks/README.md) |
 | Incidents, problems and changes (ITSM); from an alarm to the affected service | planned for 3.0 and 2.0 | | [Releases](docs/09-target-architecture-and-releases.md#releases) |
 
 Choose modules with `SERVRY_MODULES` (core is always on; without it, every module loads). The `modules`
@@ -134,6 +136,7 @@ selection: `docker build -f Containerfile --build-arg SERVRY_MODULES=case-manage
 | [`packages/core`](packages/core) | Data model as metadata, storage on SQLite, PostgreSQL and MySQL with migrations, the **access-control model**, SLA engine (business hours, time zones, holidays, pausing), records with an audit timeline, REST API, an MCP server for AI agents, CloudEvents outbox, Prometheus metrics and OpenTelemetry |
 | [`packages/case-management`](packages/case-management) | Accounts with a hierarchy, contacts, contracts, cases, replies and internal notes, SLA per contract, customer portal permissions |
 | [`packages/crm-connectors`](packages/crm-connectors) | Connections to external CRMs through any JSON/REST API or a webhook. The SLA level from the CRM becomes a contract, so Servry calculates the deadlines |
+| [`packages/alerts`](packages/alerts) | Webhooks for Prometheus Alertmanager and Zabbix that open cases, add notes for updates and repeats, and resolve cases on recovery |
 | [`packages/knowledge`](packages/knowledge) | Knowledge articles in Markdown for staff and requesters, with search, versions and links to cases; a safe Markdown renderer for the web interface |
 | [`packages/tmf-api`](packages/tmf-api) | TM Forum Open APIs as a translation layer over Servry records, under the same permissions as the REST API: TMF621 Trouble Ticket v5, TMF632 Party v5, TMF629 Customer v5, TMF651 Agreement v4, TMF669 Party Role v5 and TMF672 User Roles and Permissions v5 (read-only) |
 | [`apps/server`](apps/server) | Assembles the platform from the modules and starts the server, the management port and event delivery; `create-admin` command |

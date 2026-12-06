@@ -156,7 +156,7 @@ The **service model** follows the logic of ServiceNow's CSDM (business services,
 ### Exporting and importing configuration (T15)
 
 A table that holds configuration rather than operational data marks itself with `config: true` in its definition.
-Today these are **SLA policies** (`sla_policy`), **groups** (`group`) and **CRM connectors** (`crm_connector`).
+Today these are **SLA policies** (`sla_policy`), **groups** (`group`), **CRM connectors** (`crm_connector`) and **alert sources** (`alert_source`).
 Fields, forms and rules follow as they become data.
 
 ```bash
