@@ -95,7 +95,10 @@ function choiceLabel(table, field, choice) {
 
 /** Where a table's list and records live: a module page (for example #/cases) or the generic pages. */
 const listLink = (table) => ext.links.get(table)?.list ?? `#/t/${table}`;
-const recordLink = (table, id) => ext.links.get(table)?.record?.(id) ?? `#/t/${table}/${id}`;
+function recordLink(table, id) {
+  const link = ext.links.get(table)?.record;
+  return typeof link === 'function' ? link(id) : `#/t/${table}/${id}`;
+}
 const shortId = (v) => String(v).slice(0, 8);
 
 function display(t, row, f) {
@@ -309,8 +312,8 @@ async function route() {
   try {
     let view;
     const page = ext.routes.get(parts[0]);
-    if (page) view = await page(parts.slice(1), query);
-    else if (parts[0] === 't' && parts[2] && parts[2] !== 'new' && ext.links.get(parts[1])?.record) {
+    if (typeof page === 'function') view = await page(parts.slice(1), query);
+    else if (parts[0] === 't' && parts[2] && parts[2] !== 'new' && typeof ext.links.get(parts[1])?.record === 'function') {
       location.hash = recordLink(parts[1], parts[2]);
       return;
     } else if (parts[0] === 't' && parts[2]) view = await formView(parts[1], parts[2] === 'new' ? null : parts[2]);
@@ -638,7 +641,8 @@ async function formView(table, id) {
   const isNew = !id;
   if (isNew && !t.canCreate) return noAccess();
   const row = isNew ? { _refs: {}, _access: { write: t.createFields } } : await api('GET', `/api/t/${table}/${encodeURIComponent(id)}`);
-  if (isNew) ext.newDefaults.get(table)?.(row);
+  const fill = ext.newDefaults.get(table);
+  if (isNew && typeof fill === 'function') fill(row);
   const listHref = listLink(table);
   const stored = t.fields.map((f) => f.name);
   const fields = isNew
@@ -703,7 +707,9 @@ function extraActions(table, row) {
       },
       text,
     );
-  for (const add of ext.actions.get(table) ?? []) out.append(...[add(row, run, result)].flat().filter(Boolean));
+  for (const add of ext.actions.get(table) ?? []) {
+    if (typeof add === 'function') out.append(...[add(row, run, result)].flat().filter(Boolean));
+  }
   if (table === 'user' && hasRole('admin') && row.id !== 'system') {
     out.append(
       run('Issue API token', async () => {
