@@ -1,7 +1,7 @@
 # T13 — SCIM 2.0 for users and groups
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone production-ready
 depends on: T01
 

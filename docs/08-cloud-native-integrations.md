@@ -26,7 +26,7 @@ CNCF status checked on cncf.io on 2 December 2026.
 | GitOps | Argo CD, Flux | Graduated | The Helm chart works directly with both | Works |
 | Database | CloudNativePG (PostgreSQL operator) | Incubating | PostgreSQL adapter; then multiple replicas and high availability | Planned: next big step |
 | Messaging | NATS | Graduated | Dedicated NATS sink (JetStream). Until then through Knative or Dapr | Planned |
-| Sign-in and roles | Keycloak (Incubating), Dex (Sandbox), through OIDC | — | OIDC sign-in; roles and groups from the claims; later SCIM | Planned |
+| Sign-in and roles | Keycloak (Incubating), Dex (Sandbox), through OIDC and SCIM | — | OIDC sign-in; roles and groups from the claims; users and groups through SCIM 2.0. See [sign-in](sign-in.md) and [SCIM](scim.md) | **Built** |
 | Tracing, metrics and logs | OpenTelemetry (OTLP), W3C Trace Context; backends such as Jaeger and Prometheus | Graduated | Traces, metrics and logs through OTLP/HTTP with the standard `OTEL_*` variables; `traceparent` in CloudEvents; JSON logs to stdout with `trace_id`. Works with the Collector and the Operator. See [Observability](#observability-opentelemetry) | **Built** |
 | Alerts → cases | Prometheus Alertmanager | Graduated (part of Prometheus) | Webhook receiver that turns alerts into cases or incidents, deduplicated on fingerprint | Planned, with ITSM |
 | Policy | Open Policy Agent (Graduated), OpenFGA (Incubating) | — | Servry's own access engine stays authoritative, because it translates to SQL ([07](07-access-control-model.md)). Export to OPA/Rego as an extra decision point and for audit | Research |

@@ -20,3 +20,4 @@ export * from './migrations.ts';
 export * from './auth/jwt.ts';
 export * from './auth/session.ts';
 export * from './auth/oidc.ts';
+export * from './scim.ts';

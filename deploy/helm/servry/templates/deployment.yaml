@@ -191,6 +191,8 @@ spec:
             {{- end }}
             - name: SERVRY_OIDC_GROUPS_CLAIM
               value: {{ .Values.oidc.groupsClaim | quote }}
+            - name: SERVRY_OIDC_SUBJECT_CLAIM
+              value: {{ .Values.oidc.subjectClaim | quote }}
             {{- with .Values.oidc.roleMap }}
             - name: SERVRY_OIDC_ROLE_MAP
               value: {{ toJson . | quote }}

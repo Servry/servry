@@ -38,7 +38,10 @@ key rotation at the provider needs no restart.
 - **Linking.** A user signs in when their Servry user has the provider's `sub` as **OIDC subject**.
   Administrators set it on the user record (it is visible only to them), or create the first administrator
   with it: `node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.org --oidc-subject <sub>`.
-  Servry never links on email address, because an email address can change hands.
+  Servry never links on email address, because an email address can change hands. A user provisioned through
+  [SCIM](scim.md) is linked at the first sign-in when their `externalId` equals the token's subject.
+- **Subject claim** (`SERVRY_OIDC_SUBJECT_CLAIM`): the claim that identifies the user, `sub` by default. With
+  Entra ID and SCIM, use `oid`, the object id that Entra also sends as externalId.
 - **Automatic creation** (`SERVRY_OIDC_AUTO_CREATE=staff` or `customer`): an unknown `sub` gets a new user at
   its first interactive sign-in, with the name and verified email from the ID token. It is off by default.
   Access tokens on the API never create users.
@@ -69,6 +72,7 @@ timeline and is sent as CloudEvents like every other change.
 | `SERVRY_OIDC_GROUPS_CLAIM` | The claim with group or role names, default `groups`. A dotted name reaches a nested claim, such as `realm_access.roles`. |
 | `SERVRY_OIDC_ROLE_MAP` | JSON, for example `{"servry-admins":["admin"],"helpdesk":["agent"]}`. |
 | `SERVRY_OIDC_GROUP_MAP` | JSON, for example `{"helpdesk-nl":["g-support"]}`. |
+| `SERVRY_OIDC_SUBJECT_CLAIM` | The claim that identifies the user, default `sub`; `oid` for Entra ID with SCIM. |
 | `SERVRY_OIDC_NAME` | Text on the button: "Sign in with …". |
 
 In the Helm chart, set `oidc.enabled`, `oidc.issuer`, `oidc.redirectUri` and `oidc.secret.name` (an existing
@@ -118,6 +122,5 @@ ends, and API tokens keep working.
 - Front-channel and back-channel logout from the provider: a session ends at **Sign out**, when it expires or
   when the user is deactivated in Servry.
 - More than one provider at a time.
-- User provisioning ahead of the first sign-in: that is SCIM ([T13](../tasks/T13-scim.md)).
 - With more than one Servry replica (planned in T05), a reused `state` is refused by the replica that saw it
   first; the provider still refuses the reused code.

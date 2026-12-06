@@ -42,6 +42,8 @@ export interface OidcConfig {
   roleMap: Record<string, string[]> | null;
   /** Claim value -> Servry group ids. When set, memberships of the mapped groups follow the claim at every sign-in. */
   groupMap: Record<string, string[]> | null;
+  /** The claim that identifies the user (default 'sub'; 'oid' for Entra ID together with SCIM). */
+  subjectClaim: string;
   /** Name on the sign-in button. */
   displayName: string;
   /** Lifetime of the web session in seconds (default 8 hours). */
@@ -122,6 +124,7 @@ export function oidcConfigFromEnv(env: Record<string, string | undefined> = proc
     autoCreate: autoCreate === 'off' ? null : (autoCreate as 'staff' | 'customer'),
     defaultRoles: list(env.SERVRY_OIDC_DEFAULT_ROLES),
     claim: env.SERVRY_OIDC_GROUPS_CLAIM || 'groups',
+    subjectClaim: env.SERVRY_OIDC_SUBJECT_CLAIM || 'sub',
     roleMap: jsonMap(env, 'SERVRY_OIDC_ROLE_MAP'),
     groupMap: jsonMap(env, 'SERVRY_OIDC_GROUP_MAP'),
     displayName: env.SERVRY_OIDC_NAME || 'single sign-on',
@@ -362,8 +365,20 @@ function claimValues(claims: JwtClaims, name: string): string[] {
  * on the timeline and as events like every other change.
  */
 export async function linkUser(platform: Platform, cfg: OidcConfig, claims: JwtClaims, interactive: boolean): Promise<string | null> {
-  const sub = String(claims.sub);
-  const found = await platform.records.find('user', { oidc_subject: sub });
+  const sub = cfg.subjectClaim === 'sub' ? claims.sub : claims[cfg.subjectClaim];
+  if (typeof sub !== 'string' || !sub) {
+    log.warn(`OIDC sign-in refused: the token has no '${cfg.subjectClaim}' claim`);
+    return null;
+  }
+  let found = await platform.records.find('user', { oidc_subject: sub });
+  if (!found.length) {
+    // A user provisioned through SCIM carries the provider's id as externalId: link it at the first sign-in.
+    const provisioned = await platform.records.find('user', { external_id: sub });
+    if (provisioned.length === 1 && !provisioned[0]!.oidc_subject && ['staff', 'customer'].includes(String(provisioned[0]!.kind))) {
+      await platform.records.update(SYSTEM_SUBJECT, 'user', String(provisioned[0]!.id), { oidc_subject: sub });
+      found = await platform.records.find('user', { oidc_subject: sub });
+    }
+  }
   if (found.length > 1) {
     log.warn('OIDC sign-in refused: more than one Servry user is linked to the same subject');
     return null;

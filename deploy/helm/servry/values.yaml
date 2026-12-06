@@ -68,6 +68,8 @@ oidc:
   defaultRoles: []
   # Claim with group or role names; a dotted name reaches nested claims, e.g. realm_access.roles.
   groupsClaim: groups
+  # The claim that identifies a user; oid for Entra ID together with SCIM (docs/scim.md).
+  subjectClaim: sub
   # Claim value -> Servry roles, e.g. { servry-admins: [admin], helpdesk: [agent] }. Set: roles follow the claim.
   roleMap: {}
   # Claim value -> Servry group ids. Set: memberships of these groups follow the claim.

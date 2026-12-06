@@ -430,7 +430,8 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       // /api/ is the Servry REST API; /tmf-api/ holds the TM Forum Open APIs that modules add (see packages/tmf-api).
-      if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/tmf-api/')) {
+      // /scim/v2/ is SCIM 2.0 provisioning for users and groups (see scim.ts).
+      if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/tmf-api/') && !url.pathname.startsWith('/scim/')) {
         state.route = 'static';
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
         return await serveStatic(url, res);
