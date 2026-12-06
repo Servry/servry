@@ -3,6 +3,7 @@
 Servry runs with SQLite, PostgreSQL or MySQL ([database: simple or with a connector](09-target-architecture-and-releases.md#database-simple-or-with-a-connector)).
 Pick one of the ways below. After installing, create the first administrator and set up
 [sign-in](sign-in.md); [SCIM](scim.md) can then keep users and groups in step with your identity provider.
+Set up [backups](operations.md) before you rely on it.
 
 | Way | Database | For |
 |---|---|---|

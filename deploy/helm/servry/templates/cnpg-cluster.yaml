@@ -19,9 +19,38 @@ spec:
   imageName: {{ . | quote }}
   {{- end }}
   bootstrap:
+    {{- if .Values.database.simple.recovery.enabled }}
+    # Created from a backup (docs/operations.md); the operator then sets a new password for the servry user.
+    recovery:
+      source: backup
+      database: servry
+      owner: servry
+      {{- with .Values.database.simple.recovery.targetTime }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
+    {{- else }}
     initdb:
       database: servry
       owner: servry
+    {{- end }}
+  {{- if .Values.database.simple.recovery.enabled }}
+  externalClusters:
+    - name: backup
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ include "servry.dbName" . }}-recovery
+          serverName: {{ .Values.database.simple.recovery.serverName | default (include "servry.dbName" .) | quote }}
+  {{- end }}
+  {{- if .Values.database.simple.backup.enabled }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ include "servry.dbName" . }}-backup
+        serverName: {{ .Values.database.simple.backup.serverName | default (include "servry.dbName" .) | quote }}
+  {{- end }}
   storage:
     size: {{ .Values.database.simple.storage.size }}
     {{- with .Values.database.simple.storage.storageClass }}

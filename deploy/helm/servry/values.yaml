@@ -192,6 +192,32 @@ database:
       size: 8Gi
       storageClass: ""
     resources: {}
+    # CloudNativePG only: continuous backup (WAL archive plus scheduled base backups) to S3-compatible object
+    # storage through the Barman Cloud Plugin, which must be installed next to the operator. See
+    # docs/operations.md. Without CloudNativePG, back up with pg_dump.
+    backup:
+      enabled: false
+      destinationPath: ""        # s3://bucket/path
+      endpointURL: ""            # empty for AWS S3; for example https://minio.example.org for other S3 storage
+      endpointCA:                # optional: the CA of the object storage, when it is not a public CA
+        name: ""
+        key: ca.crt
+      s3Credentials:
+        secretName: ""           # an existing Secret with the access key; empty = the pod's cloud identity (IAM role)
+        accessKeyIdKey: ACCESS_KEY_ID
+        secretAccessKeyKey: ACCESS_SECRET_KEY
+        regionKey: ""            # optional key in that Secret with the region
+      serverName: ""             # folder in the destination; empty = the Cluster's name. Use a new one after a restore
+      retentionPolicy: 30d       # how long backups and WAL are kept: <n>d, <n>w or <n>m
+      schedule: "0 0 2 * * *"    # base backup schedule, with seconds first (CloudNativePG); empty = WAL archive only
+      compression: gzip          # WAL and data compression: gzip, bzip2 or snappy
+    # CloudNativePG only: create the Cluster from a backup instead of an empty database. Works only when the
+    # Cluster is created; see docs/operations.md for the restore procedure.
+    recovery:
+      enabled: false
+      serverName: ""             # the folder of the backup to restore from; empty = this Cluster's name
+      destinationPath: ""        # empty = backup.destinationPath (with the same endpoint and credentials)
+      targetTime: ""             # point in time, for example "2026-12-06 10:00:00+00"; empty = the latest state
   connector:
     # postgres://servry@db.example.org:5432/servry?sslmode=verify-full or
     # mysql://servry@db.example.org:3306/servry?ssl-mode=verify-identity

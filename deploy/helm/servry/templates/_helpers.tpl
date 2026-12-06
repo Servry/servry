@@ -65,6 +65,57 @@ true
 {{- fail "database.connector.url must not contain a password; put it in the Secret of database.connector.passwordSecret." }}
 {{- end }}
 {{- end }}
+{{- $b := .Values.database.simple.backup -}}
+{{- $r := .Values.database.simple.recovery -}}
+{{- if and (or $b.enabled $r.enabled) (not (include "servry.useCnpg" .)) }}
+{{- fail "database.simple.backup and database.simple.recovery need database.mode simple with CloudNativePG; without it, back up with pg_dump (docs/operations.md)." }}
+{{- end }}
+{{- if and $b.enabled (not $b.destinationPath) }}
+{{- fail "database.simple.backup.enabled requires database.simple.backup.destinationPath, for example s3://bucket/servry." }}
+{{- end }}
+{{- if and $r.enabled (not (or $r.destinationPath $b.destinationPath)) }}
+{{- fail "database.simple.recovery.enabled requires database.simple.recovery.destinationPath or database.simple.backup.destinationPath." }}
+{{- end }}
+{{- if and $b.enabled $r.enabled (eq ($r.destinationPath | default $b.destinationPath) $b.destinationPath) (eq ($b.serverName | default "") ($r.serverName | default "")) }}
+{{- fail "After a restore, write new backups to another folder: set database.simple.backup.serverName to a new name (for example servry-db-2), different from database.simple.recovery.serverName." }}
+{{- end }}
+{{- if and $b.retentionPolicy (not (regexMatch "^[1-9][0-9]*[dwm]$" $b.retentionPolicy)) }}
+{{- fail "database.simple.backup.retentionPolicy must look like 30d, 4w or 6m." }}
+{{- end }}
+{{- end }}
+
+{{/* The configuration of a Barman Cloud Plugin ObjectStore, for the destination given as the argument "path". */}}
+{{- define "servry.barmanConfiguration" -}}
+{{- $b := .root.Values.database.simple.backup -}}
+destinationPath: {{ .path | quote }}
+{{- with $b.endpointURL }}
+endpointURL: {{ . | quote }}
+{{- end }}
+{{- if $b.endpointCA.name }}
+endpointCA:
+  name: {{ $b.endpointCA.name | quote }}
+  key: {{ $b.endpointCA.key | quote }}
+{{- end }}
+s3Credentials:
+{{- if $b.s3Credentials.secretName }}
+  accessKeyId:
+    name: {{ $b.s3Credentials.secretName | quote }}
+    key: {{ $b.s3Credentials.accessKeyIdKey | quote }}
+  secretAccessKey:
+    name: {{ $b.s3Credentials.secretName | quote }}
+    key: {{ $b.s3Credentials.secretAccessKeyKey | quote }}
+  {{- with $b.s3Credentials.regionKey }}
+  region:
+    name: {{ $b.s3Credentials.secretName | quote }}
+    key: {{ . | quote }}
+  {{- end }}
+{{- else }}
+  inheritFromIAMRole: true
+{{- end }}
+wal:
+  compression: {{ $b.compression | quote }}
+data:
+  compression: {{ $b.compression | quote }}
 {{- end }}
 
 {{/* "<secret>|<key>" of the database CA that Servry checks the server certificate with, or empty. */}}

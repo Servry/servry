@@ -1,0 +1,59 @@
+{{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
+{{- /*
+  database.simple.backup and .recovery with CloudNativePG: object storage for the Barman Cloud Plugin (WAL archive
+  and base backups), a schedule for base backups, and the object storage a new Cluster is restored from.
+  See docs/operations.md.
+*/ -}}
+{{- if include "servry.useCnpg" . }}
+{{- $b := .Values.database.simple.backup }}
+{{- $r := .Values.database.simple.recovery }}
+{{- if $b.enabled }}
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ include "servry.dbName" . }}-backup
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  {{- with $b.retentionPolicy }}
+  retentionPolicy: {{ . | quote }}
+  {{- end }}
+  configuration:
+    {{- include "servry.barmanConfiguration" (dict "root" . "path" $b.destinationPath) | nindent 4 }}
+{{- if $b.schedule }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ include "servry.dbName" . }}
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+spec:
+  cluster:
+    name: {{ include "servry.dbName" . }}
+  schedule: {{ $b.schedule | quote }}
+  immediate: true
+  backupOwnerReference: self
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+{{- end }}
+{{- end }}
+{{- if $r.enabled }}
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ include "servry.dbName" . }}-recovery
+  labels:
+    {{- include "servry.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+spec:
+  configuration:
+    {{- include "servry.barmanConfiguration" (dict "root" . "path" ($r.destinationPath | default $b.destinationPath)) | nindent 4 }}
+{{- end }}
+{{- end }}

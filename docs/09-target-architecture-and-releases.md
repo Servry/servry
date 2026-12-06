@@ -128,7 +128,7 @@ This is the target design: Servry will offer two ways to set up the database, bo
 | For whom | Anyone who just wants to run Servry | Anyone who already has a database or wants to use another one |
 | Database | PostgreSQL, shipped with Servry | An existing database of your choice from a supported family |
 | Setup | No database choices: Compose starts a PostgreSQL container; Helm creates a cluster through CloudNativePG if that operator is present, otherwise one simple PostgreSQL pod | A short setup (`servry setup`) with a few choices, see below |
-| Operations | Backup and restore according to the Servry documentation | Backup and operation of the database itself stay with the owner of that database |
+| Operations | Backup and restore according to the [Servry documentation](operations.md) | Backup and operation of the database itself stay with the owner of that database |
 
 SQLite stays built in to **try Servry on one machine** and for the tests, but it is not a production variant.
 
