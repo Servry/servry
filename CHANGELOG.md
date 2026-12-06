@@ -10,6 +10,22 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.2] - 2026-12-06
+
+### Added
+
+- Choose which modules an installation loads with `SERVRY_MODULES` (Helm: `servry.modules`), for example `case-management,tmf-api`; core is always on and without the variable every module loads as before. `node apps/server/src/main.ts modules` shows what each module solves, what it needs and whether it is on, `/api/meta` lists the same per module, and every package has a setup guide. Modules can now bring background services, so the TM Forum `/hub` dispatcher only runs when the TM Forum module is loaded. ([#52](https://github.com/Servry/servry/pull/52))
+- Build a container image with only the modules you need: `docker build -f Containerfile --build-arg SERVRY_MODULES=case-management,tmf-api .` leaves the code of the other modules out of the image and makes the selection the image's default. `node apps/server/src/main.ts modules` lists modules that are not in the image as not installed, and selecting one stops the start with a clear message. ([#54](https://github.com/Servry/servry/pull/54))
+- Sign-in through OpenID Connect with any standard provider, such as Keycloak, Dex, Authentik or Microsoft Entra ID: Authorization Code with PKCE in the web interface, a signed session cookie, and optionally access tokens (JWT) from the provider on the REST API next to Servry API tokens. Users are linked on the new `oidc_subject` field; they can be created at the first sign-in, and roles and group memberships can follow a claim. Configure it with the `SERVRY_OIDC_*` variables or `oidc` in the Helm chart; see docs/sign-in.md. ([#57](https://github.com/Servry/servry/pull/57))
+
+### Changed
+
+- Modules now bring their own pages to the web workspace: the case list and case page come with Case Management and the connector buttons with CRM connectors, so an installation without those modules shows no pages for them. Module pages are served at `/modules/<name>/` and listed in `/api/meta`; see `apps/web/README.md` to add pages to your own module. ([#53](https://github.com/Servry/servry/pull/53))
+
+### Fixed
+
+- The case list and the generic record lists in the web interface now page through all results: they show the range and total, with First, Previous and Next controls, instead of stopping after the first 100 (cases) or 200 (other tables). A new search or tab starts at the first page. ([#56](https://github.com/Servry/servry/pull/56))
+
 ## [1.0.0-alpha.1] - 2026-12-05
 
 ### Added
