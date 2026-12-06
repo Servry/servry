@@ -5,6 +5,9 @@ ODA Canvas CRD (components.oda.tmforum.org). Only rendered when oda.enabled is s
 with `helm template`, pass --api-versions oda.tmforum.org/v1/Component. See docs/oda-canvas.md.
 */ -}}
 {{- if and .Values.oda.enabled (.Capabilities.APIVersions.Has "oda.tmforum.org/v1/Component") }}
+{{- if and .Values.servry.modules (not (has "tmf-api" .Values.servry.modules)) }}
+{{- fail "oda.enabled exposes the TM Forum Open APIs: add tmf-api (and case-management) to servry.modules, or leave servry.modules empty" }}
+{{- end }}
 {{- $name := include "servry.fullname" . }}
 apiVersion: oda.tmforum.org/v1
 kind: Component

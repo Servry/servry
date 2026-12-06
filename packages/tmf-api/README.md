@@ -23,7 +23,7 @@ dispatcher (`tmf-hub` in the start-up log), which delivers TMF621 notifications 
   permissions as the REST API.
 - `/hub` callbacks must use `https` and a public address. `SERVRY_TMF_HUB_ALLOW_PRIVATE=1` allows private
   addresses, for example inside one cluster; in development mode, `http` to a loopback address is allowed too. See [`/hub`](#tmf621-notifications-hub).
-- On the ODA Canvas, see [Installing on the ODA Canvas](../../docs/oda-canvas.md).
+- On the ODA Canvas, see [Installing on the ODA Canvas](../../docs/oda-canvas.md). The ODA Component exposes these APIs, so the chart refuses `oda.enabled` with a module selection that leaves out `tmf-api`.
 
 ## Check that it works
 
