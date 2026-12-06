@@ -277,7 +277,8 @@ async function snapshot(port: number, users: DevUser[]): Promise<Map<string, Use
     const meta = await api<{ tables: Record<string, TableMeta> }>(port, 'GET', '/api/meta', u.id);
     const view: UserView = { access: {}, fields: {}, tables: {}, timelines: {} };
     for (const [name, t] of Object.entries(meta.tables)) {
-      const { fields, computed, name: _n, label: _l, module: _m, display: _d, search: _s, ...access } = t;
+      // Everything but access is a description of the table (task: the work-item mapping since T17), not access.
+      const { fields, computed, name: _n, label: _l, module: _m, display: _d, search: _s, task: _t, ...access } = t;
       view.access[name] = access;
       const stored = fields.map((f) => f.name);
       view.fields[name] = stored;
