@@ -1,6 +1,6 @@
 {
   "name": "@servry/core",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "description": "Servry Core: data model, access model, SLA engine, timeline and API. The shared foundation for all Servry modules.",
   "license": "AGPL-3.0-or-later",
   "type": "module",

@@ -10,6 +10,16 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.3] - 2026-12-06
+
+### Added
+
+- User provisioning with SCIM 2.0 at `/scim/v2`: identity providers such as Microsoft Entra ID create, change, deactivate and delete users and groups, including group members. Create the token with `node apps/server/src/cli.ts create-scim-token`; it can only manage people and groups, never roles or tokens. Users get the new fields `user_name` and `external_id`, groups get `external_id`. A provisioned user is linked at the first OIDC sign-in when their externalId equals the token's subject, and the new `SERVRY_OIDC_SUBJECT_CLAIM` (Helm: `oidc.subjectClaim`) chooses that claim, for example `oid` for Entra ID. See docs/scim.md. ([#59](https://github.com/Servry/servry/pull/59))
+- Ready-made installations with PostgreSQL: `compose.yaml` runs Servry with PostgreSQL on one host (password in `.env`, TLS between them with a generated certificate), and the Helm chart has `database.mode`: `simple` runs PostgreSQL in the chart (through CloudNativePG when its operator is installed, otherwise a StatefulSet with a generated password and TLS certificate), `connector` uses an existing PostgreSQL or MySQL with the password from a Secret. `sqlite` stays the default, so existing installations keep their data. See docs/installation.md. ([#60](https://github.com/Servry/servry/pull/60))
+- `servry setup` (`node apps/server/src/setup.ts`) connects Servry to an existing PostgreSQL or MySQL database: with a few questions or with options for CI, it checks the connection, TLS, version and permissions, prepares the tables and writes Helm values, a `.env` for the new `compose.connector.yaml`, or an environment file, never with the password in it. Database connection errors now keep the underlying network or certificate error code, so the setup can explain a refused connection or an untrusted certificate. ([#61](https://github.com/Servry/servry/pull/61))
+- Backup and restore for every installation, described in the new operations chapter (`docs/operations.md`). With CloudNativePG, the Helm chart can archive WAL and take scheduled base backups to S3-compatible object storage through the Barman Cloud Plugin (`database.simple.backup`), and create the database from such a backup at a chosen point in time (`database.simple.recovery`). `node apps/server/src/cli.ts backup <file>` makes a consistent copy of a SQLite database. After a restore, events can be delivered again with the same CloudEvents `id`, so consumers should deduplicate on it. ([#62](https://github.com/Servry/servry/pull/62))
+- Several Servry replicas can run on PostgreSQL or MySQL. Replicas that start together migrate one at a time under a database lock. One replica at a time delivers CloudEvents and TM Forum notifications, holding a lease that another replica takes over when it stops or after 30 seconds without renewal. The Helm chart allows `replicaCount` above 1 when `database.mode` is not `sqlite`, and then uses a rolling update and a PodDisruptionBudget. ([#64](https://github.com/Servry/servry/pull/64))
+
 ## [1.0.0-alpha.2] - 2026-12-06
 
 ### Added
