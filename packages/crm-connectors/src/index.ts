@@ -67,6 +67,7 @@ export const crmConnectorsModule: ServryModule = {
       name: 'crm_connector',
       label: 'CRM connectors',
       display: 'name',
+      config: true,
       fields: [
         { name: 'name', type: 'string', label: 'Name', required: true },
         {
