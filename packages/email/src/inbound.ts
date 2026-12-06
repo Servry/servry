@@ -25,10 +25,11 @@ export function replyText(text: string): string {
   let t = text;
   const at = t.indexOf(REPLY_MARKER);
   if (at >= 0) t = t.slice(0, at);
-  const lines = t.replace(/\s+$/, '').split('\n');
-  while (lines.length && /^\s*>/.test(lines.at(-1)!)) lines.pop();
+  const lines = t.trimEnd().split('\n');
+  while (lines.length && lines.at(-1)!.trimStart().startsWith('>')) lines.pop();
   // The "On <date>, <name> wrote:" line that introduces the quote.
-  if (lines.length && /\b(wrote|schreef|écrit|schrieb)\b[^\n]*:\s*$/i.test(lines.at(-1)!)) lines.pop();
+  const intro = lines.at(-1)?.trimEnd() ?? '';
+  if (intro.endsWith(':') && /\b(wrote|schreef|écrit|schrieb)\b/i.test(intro)) lines.pop();
   t = lines.join('\n').trim();
   return t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT)}\n[…]` : t;
 }

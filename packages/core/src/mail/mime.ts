@@ -209,9 +209,11 @@ export function parseAddressList(value: string | undefined): Address[] {
   }
   items.push(buf);
   for (let item of items) {
+    // RFC 5322 lines are at most 998 characters; longer items are not addresses and would only cost time.
+    if (item.length > 998) continue;
     item = item.replace(/^[^:<"]*:/, '').trim(); // group name
     const angled = /<([^<>]+)>\s*$/.exec(item);
-    let address = (angled ? angled[1] : item.replace(/\([^)]*\)/g, '')).trim();
+    let address = (angled ? angled[1] : withoutComments(item)).trim();
     address = address.replace(/^mailto:/i, '');
     if (!isEmailAddress(address)) continue;
     const name = angled ? decodeEncodedWords(item.slice(0, angled.index).trim().replace(/^"|"$/g, '').replace(/\\(.)/g, '$1')).trim() : '';
@@ -234,23 +236,67 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 /** Plain text from HTML: no markup, scripts or styles survive; block elements become line breaks. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|head|title)\b[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|tr|h[1-6]|blockquote|table)\s*>/gi, '\n')
-    .replace(/<li\b[^>]*>/gi, '- ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (m, e: string) => {
-      if (e[0] === '#') {
-        const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-        return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : '';
-      }
-      return ENTITIES[e.toLowerCase()] ?? m;
-    })
-    .replace(/[ \t]+\n/g, '\n')
+  // A single pass over the input (no backtracking regular expressions): markup is dropped, the contents of
+  // script, style, head and title elements too, and an unclosed tag or comment drops the rest of the input.
+  const lower = html.toLowerCase();
+  let out = '';
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt < 0) {
+      out += html.slice(i);
+      break;
+    }
+    out += html.slice(i, lt);
+    if (lower.startsWith('<!--', lt)) {
+      const end = lower.indexOf('-->', lt + 4);
+      if (end < 0) break;
+      i = end + 3;
+      continue;
+    }
+    const gt = html.indexOf('>', lt + 1);
+    if (gt < 0) break;
+    const tag = /^\/?([a-z][a-z0-9]*)/.exec(lower.slice(lt + 1, Math.min(gt, lt + 20)));
+    const name = tag?.[1] ?? '';
+    const closing = lower[lt + 1] === '/';
+    i = gt + 1;
+    if (!closing && SKIPPED.has(name)) {
+      const end = lower.indexOf(`</${name}`, i);
+      if (end < 0) break;
+      const after = html.indexOf('>', end);
+      if (after < 0) break;
+      i = after + 1;
+    } else if (name === 'br' || (closing && BLOCKS.has(name))) out += '\n';
+    else if (!closing && name === 'li') out += '- ';
+  }
+  const decoded = out.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (m, e: string) => {
+    if (e[0] === '#') {
+      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : '';
+    }
+    return ENTITIES[e.toLowerCase()] ?? m;
+  });
+  return decoded
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+const SKIPPED = new Set(['script', 'style', 'head', 'title']);
+const BLOCKS = new Set(['p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'table']);
+
+/** Removes RFC 5322 comments, such as "(work)", in one pass. */
+function withoutComments(value: string): string {
+  let out = '';
+  let depth = 0;
+  for (const c of value) {
+    if (c === '(') depth++;
+    else if (c === ')' && depth > 0) depth--;
+    else if (depth === 0) out += c;
+  }
+  return out;
 }
 
 interface Collected {

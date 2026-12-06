@@ -93,7 +93,7 @@ test('a message from a known contact opens a case and gets a confirmation that a
   assert.equal(mail.subject, `[${c!.number}] We received your request: ${c!.subject}`);
   assert.deepEqual(mail.inReplyTo, ['a1b2c3@mail.lindewaard.test'], 'answers the customer');
   assert.equal(mail.headers.get('auto-submitted')?.[0], 'auto-generated');
-  assert.match(mail.text, new RegExp(`^${REPLY_MARKER.replace(/[#-]/g, '\\$&')}`));
+  assert.ok(mail.text.startsWith(REPLY_MARKER));
   assert.match(mail.text, /Dear Mark de Boer/);
   assert.equal((await p.records.load('mail_message', queued.id))!.status, 'sent');
 
@@ -241,4 +241,8 @@ test('replyText keeps the new part of a reply', () => {
   assert.equal(replyText('Nieuw\n\nOp 6 dec. 2026 schreef Support:\n> oud\n> ouder'), 'Nieuw');
   assert.equal(replyText('> alleen geciteerd'), '');
   assert.equal(replyText('x'.repeat(200_000)).length, 100_000 + 4);
+  const started = Date.now();
+  replyText(`a${' '.repeat(200_000)}`);
+  replyText(`${'wrote'.repeat(50_000)}${' :'.repeat(50_000)}x`);
+  assert.ok(Date.now() - started < 1000);
 });

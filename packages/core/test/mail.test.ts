@@ -158,6 +158,19 @@ test('fuzzing: mutated and random messages never crash the parser or take long',
   assert.ok(Date.now() - started < 20_000, 'fuzzing finished in time');
 });
 
+test('hostile input stays fast: no backtracking on long runs of the same character', () => {
+  const started = Date.now();
+  const n = 200_000;
+  parseAddressList('('.repeat(n));
+  parseAddressList(`"x" <${'<'.repeat(n)}`);
+  assert.equal(htmlToText('<!--'.repeat(n)), '');
+  assert.equal(htmlToText('<script>'.repeat(n / 8)), '');
+  htmlToText(`a${' '.repeat(n)}b`);
+  htmlToText('&#'.repeat(n));
+  parseMail(Buffer.from(`From: ${'('.repeat(n)}\r\nSubject: ${'=?'.repeat(n)}\r\nContent-Type: text/html; ${'a='.repeat(n)}\r\n\r\n${'<p '.repeat(n)}`));
+  assert.ok(Date.now() - started < 3000, `took ${Date.now() - started} ms`);
+});
+
 test('SMTP configuration comes from the environment and refuses a password without TLS', () => {
   assert.equal(smtpFromEnv({}), null);
   assert.deepEqual(smtpFromEnv({ SERVRY_SMTP_HOST: 'relay.test' }), { host: 'relay.test', port: 587, security: 'starttls', user: undefined, password: undefined, heloName: undefined, ca: undefined });
