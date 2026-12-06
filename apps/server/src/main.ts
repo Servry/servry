@@ -17,6 +17,8 @@
 //   SERVRY_EVENTS_SOURCE  CloudEvents 'source' of this installation (default urn:servry:default)
 //   SERVRY_LOG_FORMAT     text or json (default json when NODE_ENV=production, otherwise text)
 //   SERVRY_LOG_LEVEL      debug, info (default), warn or error
+//   SERVRY_MODULES        modules to load, e.g. case-management,tmf-api (core is always on; default every module;
+//                         'core' alone runs only the engine). See `modules` below and docs/10-modules-and-packaging.md
 //
 // OpenTelemetry through the standard variables from the OTel specification (see docs/08), among others:
 //   OTEL_EXPORTER_OTLP_ENDPOINT   base URL of the Collector (OTLP/HTTP, e.g. http://otel-collector:4318);
@@ -27,22 +29,38 @@
 //   OTEL_{TRACES,METRICS,LOGS}_EXPORTER (otlp/none), OTEL_SDK_DISABLED
 //
 // Commands:
+//   node apps/server/src/main.ts modules [--json]          available modules, what each solves, what it needs, on or off
 //   node apps/server/src/main.ts migrate-status [--json]   applied and pending migrations; read-only (see docs/migrations.md)
 
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EventDispatcher, MigrationError, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
-import { HubDispatcher } from '@servry/tmf-api';
-import { DEFAULT_MODULES, createPlatform } from './app.ts';
+import type { ServryModule } from '@servry/core';
+import { ModuleSelectionError, createPlatform, describeModules, formatModules, loadModules } from './app.ts';
 import { migrateStatus } from './migrate-status.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(readFileSync(resolve(here, '../../../package.json'), 'utf8')) as { version: string };
+if (process.argv[2] === 'modules') {
+  const overview = await describeModules(process.env.SERVRY_MODULES);
+  console.log(process.argv.slice(3).includes('--json') ? JSON.stringify(overview, null, 2) : formatModules(overview));
+  process.exit(overview.error ? 1 : 0);
+}
+async function selectedModules(): Promise<ServryModule[]> {
+  try {
+    return await loadModules(process.env.SERVRY_MODULES);
+  } catch (err) {
+    if (!(err instanceof ModuleSelectionError)) throw err;
+    console.error(err.message);
+    process.exit(1);
+  }
+}
+const modules = await selectedModules();
 if (process.argv[2] === 'migrate-status') {
   const target = dbConfigFromEnv(process.env, resolve(here, '../../../data/servry.db'));
   const json = process.argv.slice(3).includes('--json');
-  process.exit(await migrateStatus({ db: target.db, dbOptions: target.options, modules: DEFAULT_MODULES, version, json }));
+  process.exit(await migrateStatus({ db: target.db, dbOptions: target.options, modules, version, json }));
 }
 // First: logging and OpenTelemetry, so that the startup messages are handled too.
 const telemetry = setupTelemetry({ serviceVersion: version });
@@ -57,6 +75,7 @@ const sink = sinkFromEnv();
 const platform = await createPlatform({
   db: database.db,
   dbOptions: database.options,
+  modules,
   version,
   events: { enabled: !!sink, source: process.env.SERVRY_EVENTS_SOURCE || undefined },
 }).catch(async (err: unknown) => {
@@ -91,14 +110,14 @@ function safeUrl(url: string): string {
 
 const dispatcher = sink ? new EventDispatcher(platform, sink) : null;
 dispatcher?.start();
-// TMF621 notifications to /hub subscribers (packages/tmf-api/src/hub.ts). Independent of the CloudEvents sink.
-const hubDispatcher = new HubDispatcher(platform);
-hubDispatcher.start();
+// Background services of the selected modules, such as TMF621 notifications to /hub subscribers.
+const services = await platform.startServices();
 
 let ready = true;
 const server = createServer(platform, { dev, webRoot: resolve(here, '../../web') }).listen(port, host, () => {
   log.info(`Servry ${version} is running at ${show(host, port)}${dev ? ' (development mode)' : ''}`);
   log.info(`Modules: ${platform.modules.map((m) => `${m.label} ${m.version}`).join(', ')}`);
+  if (services.length) log.info(`Background services: ${services.join(', ')}`);
   if (sink) log.info(`Events (CloudEvents) via ${sink.kind} to ${safeUrl(sink.target)}`);
   for (const line of telemetry.describe()) log.info(line);
 });
@@ -126,7 +145,7 @@ async function shutdown(signal: string): Promise<void> {
   log.info(`${signal} received, Servry is shutting down...`);
   setTimeout(() => process.exit(1), 25_000).unref();
   await new Promise<void>((done) => server.close(() => done()));
-  await hubDispatcher.stop();
+  await platform.stopServices();
   if (dispatcher) {
     await dispatcher.stop();
     await Promise.race([dispatcher.flush(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);

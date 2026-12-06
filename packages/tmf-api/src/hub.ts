@@ -392,6 +392,8 @@ export interface HubFlushResult {
 export const listenerPath = (type: string): string => `listener/${type.charAt(0).toLowerCase()}${type.slice(1)}`;
 
 export class HubDispatcher {
+  /** Service name in logs (see ModuleService). */
+  readonly name = 'tmf-hub';
   private p: Platform;
   private opts: HubDispatcherOptions;
   private timer: ReturnType<typeof setInterval> | null = null;

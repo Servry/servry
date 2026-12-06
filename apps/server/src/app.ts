@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Assembles the platform from the modules. Each installation chooses which modules it enables.
+// Assembles the platform from the modules. Each installation chooses which modules it enables (SERVRY_MODULES,
+// see modules.ts); without a choice every module of the distribution loads.
 
-import { Platform, coreModule } from '@servry/core';
+import { Platform } from '@servry/core';
 import type { DbOptions, EventsOptions, ServryModule } from '@servry/core';
-import { caseManagementModule } from '@servry/case-management';
-import { crmConnectorsModule } from '@servry/crm-connectors';
-import { tmfApiModule } from '@servry/tmf-api';
+import { loadModules } from './modules.ts';
 
-export const DEFAULT_MODULES: ServryModule[] = [coreModule, caseManagementModule, crmConnectorsModule, tmfApiModule];
+export { AVAILABLE_MODULES, ModuleSelectionError, describeModules, formatModules, loadAllModules, loadModules, parseSelection } from './modules.ts';
 
-export function createPlatform(
+export async function createPlatform(
   opts: { db?: string; dbOptions?: DbOptions; clock?: () => Date; modules?: ServryModule[]; events?: EventsOptions; version?: string } = {},
 ): Promise<Platform> {
   return Platform.create({
     db: opts.db ?? ':memory:',
     dbOptions: opts.dbOptions,
     clock: opts.clock,
-    modules: opts.modules ?? DEFAULT_MODULES,
+    modules: opts.modules ?? (await loadModules()),
     events: opts.events,
     version: opts.version,
   });

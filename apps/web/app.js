@@ -266,8 +266,16 @@ function renderNav(parts) {
   );
 }
 
+/** Start page: cases when Case Management is loaded, otherwise the first table this user can open. */
+function homePath() {
+  const tables = state.meta?.tables ?? {};
+  if (tables.case) return '/cases';
+  const first = NAV_ORDER.find((t) => tables[t] && !NAV_HIDDEN.includes(t)) ?? Object.keys(tables)[0];
+  return first ? `/t/${first}` : '/policies';
+}
+
 function parseHash() {
-  const raw = location.hash.slice(1) || '/cases';
+  const raw = location.hash.slice(1) || homePath();
   const [path, qs] = raw.split('?');
   return { parts: path.split('/').filter(Boolean), query: new URLSearchParams(qs || '') };
 }
@@ -280,7 +288,9 @@ async function route() {
   app.replaceChildren(h('div', { class: 'loading' }, 'Loading…'));
   try {
     let view;
-    if (parts[0] === 'cases' && parts[1] === 'new') view = await formView('case', null);
+    if ((parts[0] === 'cases' || parts[1] === 'case') && !state.meta.tables.case) {
+      view = h('div', { class: 'empty' }, 'Cases are not available: the Case Management module is not loaded, or you may not see cases.');
+    } else if (parts[0] === 'cases' && parts[1] === 'new') view = await formView('case', null);
     else if (parts[0] === 'cases' && parts[1]) view = await caseDetail(parts[1]);
     else if (parts[0] === 'cases') view = await caseList(query);
     else if (parts[0] === 't' && parts[1] === 'case' && parts[2] && parts[2] !== 'new') {

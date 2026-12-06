@@ -7,7 +7,7 @@ import { tmf621Routes } from './tmf621.ts';
 import { partyRoutes } from './party.ts';
 import { customerRoutes } from './customer.ts';
 import { agreementRoutes } from './agreement.ts';
-import { hubModulePart } from './hub.ts';
+import { HubDispatcher, hubModulePart } from './hub.ts';
 
 export * from './base.ts';
 export * from './paths.ts';
@@ -22,9 +22,13 @@ export const tmfApiModule: ServryModule = {
   label: 'TM Forum Open APIs',
   version: '0.1.0',
   description: 'TMF621 Trouble Ticket, TMF632 Party, TMF629 Customer and TMF651 Agreement, with /hub notifications, under the same permissions as the REST API',
+  summary: 'Let OSS/BSS and other telecom systems open, follow and subscribe to tickets and customer data through TM Forum Open APIs.',
+  docs: 'packages/tmf-api/README.md',
   dependsOn: ['core', 'case-management'],
   tables: hubModulePart.tables,
   policies: hubModulePart.policies,
   hooks: hubModulePart.hooks,
+  // Delivers TMF621 notifications to /hub subscribers; independent of the CloudEvents sink.
+  services: (platform) => [new HubDispatcher(platform)],
   routes: [...tmf621Routes(), ...hubModulePart.routes!, ...partyRoutes(), ...customerRoutes(), ...agreementRoutes()],
 };

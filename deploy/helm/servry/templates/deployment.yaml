@@ -131,6 +131,10 @@ spec:
             - name: SERVRY_DEV
               value: "1"
             {{- end }}
+            {{- with .Values.servry.modules }}
+            - name: SERVRY_MODULES
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- if .Values.servry.seed }}
             - name: SERVRY_SEED
               value: "1"

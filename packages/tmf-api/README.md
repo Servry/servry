@@ -2,6 +2,42 @@
 
 TM Forum Open APIs for Servry ([decision 9](../../docs/06-risks-and-decisions.md): TM Forum at the edge). Each API is a translation of Servry records and goes through `RecordService` with the signed-in user: what someone may not see or change in Servry, they cannot see or change through a TMF API either. Login works as for the REST API (Bearer token; the `x-servry-user` header only in development mode).
 
+## Problem it solves
+
+Telecom and OSS/BSS systems already speak TM Forum Open APIs. With this module they open, follow and subscribe to
+tickets, and read customer organisations, contacts and agreements, without a Servry-specific integration.
+
+## Needs
+
+Core and [Case Management](../case-management/README.md).
+
+## Switch it on
+
+It is on by default. In a selection: `SERVRY_MODULES=case-management,tmf-api`. In Helm:
+`--set 'servry.modules={case-management,tmf-api}'`. The module brings its own background service, the `/hub`
+dispatcher (`tmf-hub` in the start-up log), which delivers TMF621 notifications to subscribers.
+
+## Configure
+
+- Give the calling system a user with an API token and the roles it needs; the TMF APIs apply the same
+  permissions as the REST API.
+- `/hub` callbacks must use `https` and a public address. `SERVRY_TMF_HUB_ALLOW_PRIVATE=1` allows private
+  addresses, for example inside one cluster; in development mode, `http` to a loopback address is allowed too. See [`/hub`](#tmf621-notifications-hub).
+- On the ODA Canvas, see [Installing on the ODA Canvas](../../docs/oda-canvas.md). The ODA Component exposes these APIs, so the chart refuses `oda.enabled` with a module selection that leaves out `tmf-api`.
+
+## Check that it works
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:4310/tmf-api/troubleTicket/v5/troubleTicket?limit=1
+```
+
+A `200` with a list (possibly empty) means the module is on; `404` means it is not loaded.
+
+## Switch it off
+
+Leave it out of `SERVRY_MODULES`. The TMF routes and the `/hub` dispatcher are then gone; subscriptions and
+pending deliveries stay in the database and continue when the module is switched on again.
+
 ## Shared basis (`src/base.ts`)
 
 Every API in this package gets the same behaviour:

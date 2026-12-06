@@ -103,6 +103,13 @@ The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-conn
 - **Where NoSQL fits:** full-text search (for example OpenSearch), reporting over large volumes (for example ClickHouse), caching (for example Valkey) and further distribution of events (Kafka through Strimzi).
 - **Permissions still apply:** whatever comes from a supplementary store (for example a search result) goes through the access-control model again when it is opened.
 
+### 12. Repository layout for modules — *decided: A (one repository, separate packages)*
+- **A.** One repository with separate packages; modules selectable at run time, later published per package and built into images per selection ← *chosen by the project owner*
+- **B.** A repository per module
+- **C.** Core and Case Management in one repository, other modules in their own repositories
+
+See [10 – Modules and packaging](10-modules-and-packaging.md#repository-layout--decided-a).
+
 ## Decision log
 
 | Date | Decision | By | Notes |
@@ -120,3 +127,4 @@ The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-conn
 | 2026-12-03 | **NoSQL only as a supplement**: the SQL database is the source of truth; search, analytics and cache get a copy through the CloudEvents | Project owner | See [decision 11](#11-nosql--decided-only-as-a-supplement) |
 | 2026-12-05 | **Release policy**: SemVer with one version for all packages (lockstep); a release is a tag `vX.Y.Z` on `main` after a release pull request; change files per pull request bundled into `CHANGELOG.md`; signed image and Helm chart on ghcr.io; numbered migrations with a registry and an upgrade test as release gate; security fixes for the previous minor for 3 months and the previous major for 6 months | Project owner | Built in [T28](../tasks/T28-release-pipeline.md) and [T29](../tasks/T29-migration-registry.md). Each release needs the project owner's go-ahead; the reviewer may ship a security-only patch and reports it straight away |
 | 2026-12-05 | **Releases without a go-ahead per release**: the reviewer decides when a release ships and reports it straight away; this replaces "each release needs the project owner's go-ahead" in the release policy | Project owner | See [releasing](releasing.md#release-flow). The release button (`release-tag.yml`) still runs every gate before it creates a tag |
+| 2026-12-06 | **Modules in one repository, as separate packages**: an installation chooses its modules at run time (`SERVRY_MODULES`); packages are published and images built per module selection later; a module moves to its own repository only when the module contract is stable, it has its own maintainers or it needs its own release rhythm | Project owner | See [decision 12](#12-repository-layout-for-modules--decided-a-one-repository-separate-packages) and [10 – Modules and packaging](10-modules-and-packaging.md) |
