@@ -107,6 +107,12 @@ export interface ServryModule {
   migrations?: Migration[];
   /** The module's own Prometheus metrics; runs on every scrape of /metrics. */
   metrics?: (platform: Platform) => MetricFamily[] | Promise<MetricFamily[]>;
+  /**
+   * The module's part of the web workspace: an absolute folder path. The server serves its files at
+   * /modules/<name>/; the workspace imports /modules/<name>/index.js and calls its default export with the
+   * workspace kit (see apps/web/README.md).
+   */
+  web?: { dir: string };
   /** Background services; created and started by Platform.startServices(), stopped by stopServices(). */
   services?: (platform: Platform) => ModuleService[];
 }

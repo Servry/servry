@@ -122,11 +122,11 @@ off keeps its data. How the modules are cut and why: [10 – Modules and packagi
 | [`packages/crm-connectors`](packages/crm-connectors) | Connections to external CRMs through any JSON/REST API or a webhook. The SLA level from the CRM becomes a contract, so Servry calculates the deadlines |
 | [`packages/tmf-api`](packages/tmf-api) | TM Forum Open APIs as a translation layer over Servry records, under the same permissions as the REST API: TMF621 Trouble Ticket v5, TMF632 Party v5, TMF629 Customer v5 and TMF651 Agreement v4 |
 | [`apps/server`](apps/server) | Assembles the platform from the modules and starts the server, the management port and event delivery; `create-admin` command |
-| [`apps/web`](apps/web) | Web interface in plain JavaScript without a framework: cases, conversation, timeline, SLA and permission explanations |
+| [`apps/web`](apps/web) | Web interface in plain JavaScript without a framework: generic lists and forms, timeline and permission explanations; modules add their own pages, such as the cases, conversation and SLA views of Case Management |
 | [`deploy/helm/servry`](deploy/helm/servry) | Helm chart with probes, a hardened pod, ServiceMonitor and alerts, events to Knative or Strimzi, OpenTelemetry to a Collector |
 
 A module provides tables, permission rules, hooks for business logic, derived user attributes, API routes,
-background services, metrics and sample data. See [`packages/case-management/src/index.ts`](packages/case-management/src/index.ts)
+background services, metrics, sample data and its own pages in the web workspace. See [`packages/case-management/src/index.ts`](packages/case-management/src/index.ts)
 for the pattern.
 
 ### What Case Management does today

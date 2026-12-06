@@ -85,7 +85,7 @@ These rules apply to every module, existing and new:
 1. **One package, one module.** `@servry/<name>` exports one `ServryModule`. `dependsOn` names every module whose
    tables it uses. A module imports from `@servry/core` and from the modules it declares, nothing else.
 2. **A module brings everything it needs:** tables, policies, hooks, routes, migrations, metrics, sample data,
-   background services (G2) and, later, its part of the workspace (G3).
+   background services (G2) and its part of the workspace (G3, see [apps/web](../apps/web/README.md)).
 3. **Modules talk through the engine:** records through `RecordService` with the access-control model, and
    events. Never through another module's internals.
 4. **A module can be switched off.** Its tables and data stay; nothing is deleted. Switching it on again
@@ -152,7 +152,7 @@ what you install and run: run-time selection now, published packages and per-sel
 | 1 | This document | — | alpha.2 |
 | 2 | Module selection, background services in the contract, `modules` help command, Helm value | G1, G2 | alpha.2, done |
 | 3 | README with the problem → module map; a setup guide per module | G8 | alpha.2, done |
-| 4 | Workspace follows the loaded modules. Done: the start page and case views work without Case Management. Still to do: modules contribute their own views and navigation | G3 | alpha.2 and alpha.3 |
+| 4 | Workspace follows the loaded modules: modules bring their own pages, menu entries and buttons ([apps/web](../apps/web/README.md)) | G3 | alpha.2, done |
 | 5 | Publish packages and build images per module selection | G4, G5 | before 1.0 |
 | 6 | Revisit the split of customer data and case handling when the next domain module needs accounts | G6, G7 | with ITSM or service assurance |
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Case Management module (CSM): customer cases with contracts, SLAs and a customer-portal access model.
 
+import { fileURLToPath } from 'node:url';
 import type { ServryModule } from '@servry/core';
 import { tables } from './tables.ts';
 import { policies } from './policies.ts';
@@ -21,6 +22,7 @@ export const caseManagementModule: ServryModule = {
   description: 'Accounts, contacts, contracts, cases with SLAs and a customer portal',
   summary: 'Handle customer questions and complaints, with SLAs per contract and a customer portal where everyone sees only what they may.',
   docs: 'packages/case-management/README.md',
+  web: { dir: fileURLToPath(new URL('../web/', import.meta.url)) },
   dependsOn: ['core'],
   tables,
   migrations,

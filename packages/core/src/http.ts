@@ -151,6 +151,7 @@ function coreRoutes(opts: ServerOptions): Route[] {
             summary: m.summary ?? '',
             docs: m.docs ?? null,
             dependsOn: m.dependsOn ?? [],
+            web: m.web ? `/modules/${m.name}/index.js` : null,
           })),
           tables,
         };
@@ -307,6 +308,9 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
     return null;
   };
 
+  // The web parts of the loaded modules, served at /modules/<name>/ (only when the web UI is served at all).
+  const moduleWeb = new Map(platform.modules.filter((m) => m.web).map((m) => [m.name, resolve(m.web!.dir)]));
+
   const serveStatic = async (url: URL, res: ServerResponse): Promise<void> => {
     if (!webRoot) return send(res, 404, { error: 'Not found' });
     let rel: string;
@@ -316,15 +320,25 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
       return send(res, 400, { error: 'Invalid path' });
     }
     if (rel.includes('\0')) return send(res, 400, { error: 'Invalid path' });
-    let file = resolve(join(webRoot, normalize(rel)));
-    if (file !== webRoot && !file.startsWith(webRoot + sep)) return send(res, 403, { error: 'Access denied' });
+    let root = webRoot;
+    let spa = true;
+    const mod = /^\/modules\/([a-z0-9-]+)(\/.*)?$/.exec(rel);
+    if (mod) {
+      const dir = moduleWeb.get(mod[1]!);
+      if (!dir) return send(res, 404, { error: 'Not found' });
+      root = dir;
+      rel = mod[2] ?? '/';
+      spa = false;
+    }
+    let file = resolve(join(root, normalize(rel)));
+    if (file !== root && !file.startsWith(root + sep)) return send(res, 403, { error: 'Access denied' });
     let info = await stat(file).catch(() => null);
     if (info?.isDirectory()) {
       file = join(file, 'index.html');
       info = await stat(file).catch(() => null);
     }
-    if (!info) {
-      if (extname(rel)) return send(res, 404, { error: 'Not found' });
+    if (!info?.isFile()) {
+      if (!spa || extname(rel)) return send(res, 404, { error: 'Not found' });
       file = join(webRoot, 'index.html');
     }
     const content = await readFile(file).catch(() => null);

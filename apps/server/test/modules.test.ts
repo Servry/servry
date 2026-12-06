@@ -136,3 +136,50 @@ test('main.ts modules prints the overview and fails on a selection that cannot l
   assert.equal(bad.status, 1);
   assert.match(bad.stdout, /Problem: tmf-api needs case-management/);
 });
+
+test('modules bring their part of the workspace, served only for loaded modules and only from their own folder', async (t) => {
+  const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../web');
+  const serve = async (selection: string) => {
+    const p = await createPlatform({ ...(await testDb()), modules: await loadModules(selection) });
+    t.after(() => p.close());
+    const server = createServer(p, { dev: true, webRoot });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    t.after(() => server.close());
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+  const full = await serve('case-management,crm-connectors');
+  const js = await fetch(`${full}/modules/case-management/index.js`);
+  assert.equal(js.status, 200);
+  assert.match(js.headers.get('content-type') ?? '', /^text\/javascript/);
+  assert.match(await js.text(), /export default function register\(kit\)/);
+  assert.equal((await fetch(`${full}/modules/crm-connectors/index.js`)).status, 200);
+  // No single-page fallback and no way out of the module's folder.
+  assert.equal((await fetch(`${full}/modules/case-management/missing.js`)).status, 404);
+  assert.equal((await fetch(`${full}/modules/case-management/`)).status, 404);
+  assert.equal((await fetch(`${full}/modules/case-management/..%2f..%2fpackage.json`)).status, 404);
+  assert.equal((await fetch(`${full}/modules/case-management/..%2fsrc%2findex.ts`)).status, 404);
+  assert.equal((await fetch(`${full}/modules/tmf-api/index.js`)).status, 404, 'a module without a web part');
+
+  const engine = await serve('core');
+  assert.equal((await fetch(`${engine}/modules/case-management/index.js`)).status, 404, 'a module that is not loaded');
+  assert.equal((await fetch(`${engine}/app.js`)).status, 200);
+});
+
+test('/api/meta says which modules have a web part', async (t) => {
+  const p = await createPlatform({ ...(await testDb()), modules: await loadModules('case-management') });
+  t.after(() => p.close());
+  await p.seed();
+  const server = createServer(p, { dev: true });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const meta = (await (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/meta`, { headers: { 'x-servry-user': 'u-fatima' } })).json()) as {
+    modules: { name: string; web: string | null }[];
+  };
+  assert.deepEqual(
+    meta.modules.map((m) => [m.name, m.web]),
+    [
+      ['core', null],
+      ['case-management', '/modules/case-management/index.js'],
+    ],
+  );
+});

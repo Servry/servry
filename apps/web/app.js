@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Servry web UI: plain JavaScript, no build step. All data comes through the API, which also enforces all permissions;
 // the UI only shows what the API returns (fields, permissions and explanations).
+//
+// The workspace itself is generic: lists and forms for every table, permission explanations and the rules.
+// Modules bring their own pages (for example the case list and case page of Case Management): the workspace imports
+// /modules/<name>/index.js for every loaded module that has a web part and passes it the kit at the bottom of this
+// file. See apps/web/README.md.
 
-const OPEN = ['new', 'in_progress', 'awaiting_customer'];
-const NAV_ORDER = ['case', 'account', 'contact', 'contract', 'sla_policy', 'user', 'group', 'group_member', 'crm_connector'];
-const NAV_HIDDEN = ['case_note'];
-/** Customers may read e.g. staff names and SLA names (for display), but do not need a menu item for them. */
-const STAFF_ONLY_NAV = ['user', 'sla_policy', 'group', 'group_member'];
-const REF_FILTERS = { 'case.assigned_to': { kind: 'staff' }, 'group.manager': { kind: 'staff' } };
+/** What the loaded modules added to the workspace (see the kit at the bottom). */
+const ext = {
+  routes: new Map(), // first hash segment -> async (parts, query) => view
+  nav: new Map(), // table -> { order, href, label, hidden, staffOnly }
+  homes: [], // { path, table, priority }
+  links: new Map(), // table -> { list, record, newTitle }
+  actions: new Map(), // table -> [(row, run, result) => nodes]
+  refFilters: new Map(), // 'table.field' -> filter
+  newDefaults: new Map(), // table -> (row) => void
+  loaded: new Set(),
+};
 
 const state = {
   user: localStorage.getItem('servry.user'),
@@ -75,30 +85,19 @@ const roles = () => state.me?.subject.roles ?? [];
 const hasRole = (r) => roles().includes(r);
 const tableMeta = (t) => state.meta?.tables[t];
 const fieldMeta = (t, f) => tableMeta(t)?.fields.find((x) => x.name === f) || tableMeta(t)?.computed.find((x) => x.name === f);
-const CASE_FIELD_LABELS = {
-  number: 'Number', subject: 'Subject', description: 'Description', account: 'Account',
-  contact: 'Contact', contract: 'Contract', priority: 'Priority', status: 'Status',
-  channel: 'Channel', category: 'Category', assignment_group: 'Assignment group',
-  assigned_to: 'Assigned to', confidential: 'Confidential', resolution_notes: 'Resolution notes',
-  sla_policy: 'SLA policy', response_due: 'Response due', resolution_due: 'Resolution due',
-  first_response_at: 'First response', resolved_at: 'Resolved at', closed_at: 'Closed at',
-  sla_paused_at: 'SLA paused since', sla_paused_minutes: 'SLA paused (working minutes)',
-  response_sla: 'Response SLA', resolution_sla: 'Resolution SLA', updated_at: 'Updated at',
-  created_at: 'Created at', created_by: 'Created by', updated_by: 'Updated by',
-};
-const CASE_CHOICE_LABELS = {
-  status: { new: 'New', in_progress: 'In progress', awaiting_customer: 'Awaiting customer', resolved: 'Resolved', closed: 'Closed', cancelled: 'Cancelled' },
-  priority: { 1: '1 - Critical', 2: '2 - High', 3: '3 - Normal', 4: '4 - Low' },
-  channel: { portal: 'Portal', email: 'Email', phone: 'Phone', chat: 'Chat', api: 'API' },
-  category: { question: 'Question', incident: 'Incident', request: 'Request', billing: 'Billing', complaint: 'Complaint' },
-};
-
 function label(table, field) {
-  return (table === 'case' && CASE_FIELD_LABELS[field]) || fieldMeta(table, field)?.label || field;
+  return fieldMeta(table, field)?.label || field;
 }
 
 function choiceLabel(table, field, choice) {
-  return (table === 'case' && CASE_CHOICE_LABELS[field]?.[choice.value]) || choice.label;
+  return choice.label;
+}
+
+/** Where a table's list and records live: a module page (for example #/cases) or the generic pages. */
+const listLink = (table) => ext.links.get(table)?.list ?? `#/t/${table}`;
+function recordLink(table, id) {
+  const link = ext.links.get(table)?.record;
+  return typeof link === 'function' ? link(id) : `#/t/${table}/${id}`;
 }
 const shortId = (v) => String(v).slice(0, 8);
 
@@ -196,6 +195,21 @@ async function boot() {
 async function loadSession() {
   refCache.clear();
   [state.me, state.meta] = await Promise.all([api('GET', '/api/me'), api('GET', '/api/meta')]);
+  await loadModuleParts();
+}
+
+/** Imports the web part of every loaded module once; a module whose part fails to load does not stop the rest. */
+async function loadModuleParts() {
+  for (const m of state.meta.modules ?? []) {
+    if (!m.web || ext.loaded.has(m.name)) continue;
+    ext.loaded.add(m.name);
+    try {
+      const part = await import(m.web);
+      await part.default(kit);
+    } catch (e) {
+      console.error(`The web part of module ${m.name} could not be loaded`, e);
+    }
+  }
 }
 
 function renderLogin() {
@@ -254,28 +268,37 @@ function renderWho() {
   }
 }
 
+/** Tables in the menu for this user, in the order the modules asked for (tables without an order come last). */
+function navTables() {
+  const staff = hasRole('staff');
+  const visible = Object.keys(state.meta.tables).filter((t) => {
+    const n = ext.nav.get(t);
+    return !n?.hidden && (staff || !n?.staffOnly);
+  });
+  return visible.sort((a, b) => (ext.nav.get(a)?.order ?? 1000) - (ext.nav.get(b)?.order ?? 1000));
+}
+
 function renderNav(parts) {
-  const hidden = hasRole('staff') ? NAV_HIDDEN : [...NAV_HIDDEN, ...STAFF_ONLY_NAV];
-  const tables = Object.keys(state.meta.tables).filter((t) => !hidden.includes(t));
-  tables.sort((a, b) => (NAV_ORDER.indexOf(a) + 1 || 99) - (NAV_ORDER.indexOf(b) + 1 || 99));
-  const current = parts[0] === 'cases' ? 'case' : parts[0] === 't' ? parts[1] : parts[0];
-  const link = (href, text, key) => h('a', { href, class: current === key ? 'active' : '' }, text);
+  const current = `#/${parts.join('/')}`;
+  const link = (href, text) => h('a', { href, class: current === href || current.startsWith(`${href}/`) ? 'active' : '' }, text);
   document.getElementById('nav').replaceChildren(
-    ...tables.map((t) => link(t === 'case' ? '#/cases' : `#/t/${t}`, t === 'case' ? 'Cases' : tableMeta(t).label, t)),
-    link('#/policies', 'Permissions', 'policies'),
+    ...navTables().map((t) => link(ext.nav.get(t)?.href ?? `#/t/${t}`, ext.nav.get(t)?.label ?? tableMeta(t).label)),
+    link('#/policies', 'Permissions'),
   );
 }
 
-/** Start page: cases when Case Management is loaded, otherwise the first table this user can open. */
+/** Start page: the home page of a loaded module whose table this user can see, otherwise the first menu item. */
 function homePath() {
   const tables = state.meta?.tables ?? {};
-  if (tables.case) return '/cases';
-  const first = NAV_ORDER.find((t) => tables[t] && !NAV_HIDDEN.includes(t)) ?? Object.keys(tables)[0];
-  return first ? `/t/${first}` : '/policies';
+  const home = ext.homes.filter((x) => !x.table || tables[x.table]).sort((a, b) => b.priority - a.priority)[0];
+  if (home) return home.path;
+  const first = state.meta ? navTables()[0] : null;
+  return first ? listLink(first).slice(1) : '/policies';
 }
 
 function parseHash() {
-  const raw = location.hash.slice(1) || homePath();
+  let raw = location.hash.slice(1);
+  if (!raw || raw === '/') raw = homePath();
   const [path, qs] = raw.split('?');
   return { parts: path.split('/').filter(Boolean), query: new URLSearchParams(qs || '') };
 }
@@ -288,18 +311,15 @@ async function route() {
   app.replaceChildren(h('div', { class: 'loading' }, 'Loading…'));
   try {
     let view;
-    if ((parts[0] === 'cases' || parts[1] === 'case') && !state.meta.tables.case) {
-      view = h('div', { class: 'empty' }, 'Cases are not available: the Case Management module is not loaded, or you may not see cases.');
-    } else if (parts[0] === 'cases' && parts[1] === 'new') view = await formView('case', null);
-    else if (parts[0] === 'cases' && parts[1]) view = await caseDetail(parts[1]);
-    else if (parts[0] === 'cases') view = await caseList(query);
-    else if (parts[0] === 't' && parts[1] === 'case' && parts[2] && parts[2] !== 'new') {
-      location.hash = `#/cases/${parts[2]}`;
+    const page = ext.routes.get(parts[0]);
+    if (typeof page === 'function') view = await page(parts.slice(1), query);
+    else if (parts[0] === 't' && parts[2] && parts[2] !== 'new' && typeof ext.links.get(parts[1])?.record === 'function') {
+      location.hash = recordLink(parts[1], parts[2]);
       return;
     } else if (parts[0] === 't' && parts[2]) view = await formView(parts[1], parts[2] === 'new' ? null : parts[2]);
     else if (parts[0] === 't' && parts[1]) view = await genericList(parts[1], query);
     else if (parts[0] === 'policies') view = await policiesView();
-    else view = h('div', { class: 'empty' }, 'Page not found.');
+    else view = h('div', { class: 'empty' }, 'Page not found. The module that provides this page may not be loaded.');
     app.replaceChildren(view);
   } catch (e) {
     app.replaceChildren(errorBox(e));
@@ -319,136 +339,6 @@ function searchBox(value) {
   return h('form', { class: 'search', onsubmit: (ev) => (ev.preventDefault(), setQuery('q', input.value.trim())) }, input);
 }
 
-// ---------- cases ----------
-
-async function caseList(query) {
-  const t = tableMeta('case');
-  if (!t) return noAccess();
-  const staff = hasRole('staff');
-  const view = query.get('view') || 'open';
-  const q = query.get('q') || '';
-  const tabs = [['open', 'Open'], ...(staff ? [['mine', 'My cases'], ['groups', 'My groups']] : []), ['all', 'All']];
-  const filters = {
-    open: { status: { $in: OPEN } },
-    mine: { assigned_to: '$user.id', status: { $in: OPEN } },
-    groups: { assignment_group: { $in: '$user.groups' }, status: { $in: OPEN } },
-    all: null,
-  };
-  const params = new URLSearchParams({ limit: '100', sort: 'updated_at', order: 'desc' });
-  if (filters[view]) params.set('filter', JSON.stringify(filters[view]));
-  if (q) params.set('q', q);
-  const data = await api('GET', `/api/t/case?${params}`);
-  const cols = ['number', 'subject', 'account', 'priority', 'status', 'assigned_to', 'response_sla', 'resolution_sla', 'updated_at'].filter(
-    (f) => t.readable.includes(f),
-  );
-
-  const cell = (row, f) => {
-    if (f === 'status') return statusBadge('case', row);
-    if (f === 'response_sla' || f === 'resolution_sla') return slaBadge(row[f], true);
-    if (f === 'priority') return h('span', { class: `prio prio-${row.priority}` }, display('case', row, f));
-    if (f === 'updated_at') return h('span', { class: 'muted', title: fmtDate(row.updated_at) }, fmtRelative(row.updated_at));
-    if (f === 'subject') return h('span', {}, row.subject, row.confidential ? h('span', { class: 'badge conf' }, 'confidential') : null);
-    return display('case', row, f);
-  };
-
-  return h(
-    'section',
-    {},
-    h(
-      'div',
-      { class: 'page-head' },
-      h('h1', {}, staff ? 'Cases' : 'My cases', h('span', { class: 'count' }, data.total)),
-      t.canCreate ? h('a', { class: 'button primary', href: '#/cases/new' }, 'New case') : null,
-    ),
-    h(
-      'div',
-      { class: 'toolbar' },
-      h('div', { class: 'tabs' }, tabs.map(([key, text]) => h('button', { class: key === view ? 'tab active' : 'tab', onclick: () => setQuery('view', key) }, text))),
-      searchBox(q),
-    ),
-    data.rows.length
-      ? h(
-          'table',
-          { class: 'list' },
-          h('thead', {}, h('tr', {}, cols.map((f) => h('th', {}, label('case', f))))),
-          h(
-            'tbody',
-            {},
-            data.rows.map((row) =>
-              h('tr', { class: 'clickable', onclick: () => (location.hash = `#/cases/${row.id}`) }, cols.map((f) => h('td', { class: `c-${f}` }, cell(row, f)))),
-            ),
-          ),
-        )
-      : h('div', { class: 'empty' }, 'No cases found.'),
-  );
-}
-
-async function caseDetail(id) {
-  const noteMeta = tableMeta('case_note');
-  const [row, notes, timeline] = await Promise.all([
-    api('GET', `/api/t/case/${encodeURIComponent(id)}`),
-    noteMeta
-      ? api('GET', `/api/t/case_note?${new URLSearchParams({ filter: JSON.stringify({ case: id }), sort: 'created_at', order: 'asc', limit: '200' })}`)
-      : { rows: [] },
-    api('GET', `/api/t/case/${encodeURIComponent(id)}/timeline`),
-  ]);
-  const t = tableMeta('case');
-  const sideFields = ['status', 'priority', 'category', 'channel', 'account', 'contact', 'contract', 'assignment_group', 'assigned_to', 'confidential', 'sla_policy'].filter(
-    (f) => f in row,
-  );
-  // Customers can only change the status to close or reopen a resolved case (the API enforces this).
-  const sideWritable = !hasRole('staff') && row.status !== 'resolved' ? row._access.write.filter((f) => f !== 'status') : row._access.write;
-  const form = await recordForm('case', row, sideFields, sideWritable, async (changes) => {
-    await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
-    toast('Saved');
-    route();
-  });
-  const mainForm = await recordForm('case', row, ['subject', 'description', 'resolution_notes'].filter((f) => f in row), row._access.write, async (changes) => {
-    await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
-    toast('Saved');
-    route();
-  });
-
-  return h(
-    'section',
-    {},
-    h('a', { class: 'back', href: '#/cases' }, '← Cases'),
-    h(
-      'div',
-      { class: 'page-head' },
-      h('h1', {}, h('span', { class: 'mono' }, row.number), ' ', row.subject),
-      h('div', { class: 'head-badges' }, statusBadge('case', row), row.confidential ? h('span', { class: 'badge conf' }, 'confidential') : null),
-    ),
-    h(
-      'div',
-      { class: 'detail' },
-      h(
-        'div',
-        { class: 'main-col' },
-        h('div', { class: 'card' }, h('h2', {}, 'Case'), mainForm),
-        h('div', { class: 'card' }, h('h2', {}, 'Conversation'), notesView(id, notes.rows)),
-        h('div', { class: 'card' }, h('h2', {}, 'Timeline'), timelineView('case', row, timeline)),
-      ),
-      h(
-        'aside',
-        { class: 'side-col' },
-        'response_sla' in row || 'resolution_sla' in row
-          ? h(
-              'div',
-              { class: 'card' },
-              h('h2', {}, 'SLA'),
-              slaMeter('Response', row.response_sla),
-              slaMeter('Resolution', row.resolution_sla),
-              row.sla_policy && row._refs.sla_policy ? h('p', { class: 'muted small' }, `Policy: ${row._refs.sla_policy}`) : null,
-            )
-          : null,
-        h('div', { class: 'card' }, h('h2', {}, 'Details'), form),
-        h('div', { class: 'card' }, h('h2', {}, 'Access'), explainPanel('case', id)),
-      ),
-    ),
-  );
-}
-
 function slaMeter(name, s) {
   const pct = s && s.percent !== null ? Math.min(100, s.percent) : 0;
   const bar = h('div', { class: `meter-fill sla-${s?.status ?? 'none'}` });
@@ -460,58 +350,6 @@ function slaMeter(name, s) {
     h('div', { class: 'meter' }, bar),
     s?.due ? h('div', { class: 'muted small' }, `Deadline ${fmtDate(s.due)}`) : null,
   );
-}
-
-function notesView(caseId, notes) {
-  const meta = tableMeta('case_note');
-  const list = h(
-    'div',
-    { class: 'notes' },
-    notes.length
-      ? notes.map((n) =>
-          h(
-            'div',
-            { class: `note ${n.kind === 'work_note' ? 'work' : ''}` },
-            h(
-              'div',
-              { class: 'note-head' },
-              h('strong', {}, n._refs?.created_by || 'Unknown'),
-              n.kind === 'work_note' ? h('span', { class: 'badge work' }, 'Internal note') : null,
-              h('span', { class: 'muted', title: fmtDate(n.created_at) }, fmtRelative(n.created_at)),
-            ),
-            h('div', { class: 'note-body' }, n.body),
-          ),
-        )
-      : h('p', { class: 'muted' }, 'No messages yet.'),
-  );
-  if (!meta?.canCreate) return list;
-  const canKind = meta.createFields.includes('kind');
-  const body = h('textarea', { rows: 3, placeholder: canKind ? 'Write a reply to the customer or an internal note…' : 'Write a reply…' });
-  const kind = canKind
-    ? h('select', {}, h('option', { value: 'comment' }, 'Reply (visible to customer)'), h('option', { value: 'work_note' }, 'Internal note'))
-    : null;
-  const err = h('div');
-  const form = h(
-    'form',
-    {
-      class: 'composer',
-      onsubmit: async (ev) => {
-        ev.preventDefault();
-        if (!body.value.trim()) return;
-        try {
-          await api('POST', '/api/t/case_note', { case: caseId, body: body.value, ...(kind ? { kind: kind.value } : {}) });
-          toast('Posted');
-          route();
-        } catch (e) {
-          err.replaceChildren(errorBox(e));
-        }
-      },
-    },
-    body,
-    h('div', { class: 'composer-actions' }, kind, h('button', { class: 'primary' }, 'Post')),
-    err,
-  );
-  return h('div', {}, list, form);
 }
 
 function timelineView(table, row, entries) {
@@ -530,7 +368,7 @@ function timelineView(table, row, entries) {
       .map((e) => {
         const who = e.actor_name || (e.actor === 'system' ? 'System' : 'Someone');
         let what;
-        if (e.kind === 'created') what = 'created this case';
+        if (e.kind === 'created') what = 'created this record';
         else if (e.kind === 'updated') {
           what = h(
             'ul',
@@ -705,7 +543,7 @@ async function fieldInput(table, f, row) {
     return { el, get: () => el.value || null };
   }
   if (f.type === 'reference') {
-    const opts = await refOptions(f.ref, REF_FILTERS[`${table}.${f.name}`]);
+    const opts = await refOptions(f.ref, ext.refFilters.get(`${table}.${f.name}`));
     if (!opts) {
       const el = h('input', { type: 'text', value: v ?? '', placeholder: 'ID' });
       return { el, get: () => el.value.trim() || null };
@@ -803,8 +641,9 @@ async function formView(table, id) {
   const isNew = !id;
   if (isNew && !t.canCreate) return noAccess();
   const row = isNew ? { _refs: {}, _access: { write: t.createFields } } : await api('GET', `/api/t/${table}/${encodeURIComponent(id)}`);
-  if (isNew && table === 'case' && hasRole('customer')) row.priority = '3';
-  const listHref = table === 'case' ? '#/cases' : `#/t/${table}`;
+  const fill = ext.newDefaults.get(table);
+  if (isNew && typeof fill === 'function') fill(row);
+  const listHref = listLink(table);
   const stored = t.fields.map((f) => f.name);
   const fields = isNew
     ? stored.filter((f) => t.createFields.includes(f))
@@ -814,7 +653,7 @@ async function formView(table, id) {
     if (isNew) {
       const created = await api('POST', `/api/t/${table}`, changes);
       toast('Created');
-      location.hash = table === 'case' ? `#/cases/${created.id}` : `#/t/${table}/${created.id}`;
+      location.hash = recordLink(table, created.id);
     } else {
       await api('PATCH', `/api/t/${table}/${encodeURIComponent(id)}`, changes);
       toast('Saved');
@@ -822,11 +661,11 @@ async function formView(table, id) {
     }
   });
   const systemFields = isNew ? [] : stored.filter((f) => f in row && fieldMeta(table, f).system && row[f] !== null);
-  const title = isNew ? (table === 'case' ? 'New case' : `${t.label}: new`) : (t.display && row[t.display]) || shortId(row.id);
+  const title = isNew ? (ext.links.get(table)?.newTitle ?? `${t.label}: new`) : (t.display && row[t.display]) || shortId(row.id);
   return h(
     'section',
     {},
-    h('a', { class: 'back', href: listHref }, `← ${table === 'case' ? 'Cases' : t.label}`),
+    h('a', { class: 'back', href: listHref }, `← ${ext.nav.get(table)?.label ?? t.label}`),
     h('div', { class: 'page-head' }, h('h1', {}, title), isNew ? null : extraActions(table, row)),
     h(
       'div',
@@ -868,36 +707,14 @@ function extraActions(table, row) {
       },
       text,
     );
+  for (const add of ext.actions.get(table) ?? []) {
+    if (typeof add === 'function') out.append(...[add(row, run, result)].flat().filter(Boolean));
+  }
   if (table === 'user' && hasRole('admin') && row.id !== 'system') {
     out.append(
       run('Issue API token', async () => {
         const r = await api('POST', `/api/users/${row.id}/token`);
         result.replaceChildren(h('div', { class: 'card notice' }, h('strong', {}, 'New token: '), h('code', {}, r.token), h('p', { class: 'small' }, r.note)));
-      }),
-    );
-  }
-  if (table === 'crm_connector' && hasRole('admin')) {
-    if (row.kind === 'json_rest') {
-      out.append(
-        run('Sync now', async () => {
-          const r = await api('POST', `/api/connectors/${row.id}/sync`);
-          toast(`Done: ${r.created} created, ${r.updated} updated`);
-          route();
-        }),
-      );
-    }
-    out.append(
-      run('New push token', async () => {
-        const r = await api('POST', `/api/connectors/${row.id}/push-token`);
-        result.replaceChildren(
-          h(
-            'div',
-            { class: 'card notice' },
-            h('strong', {}, 'Push token: '),
-            h('code', {}, r.token),
-            h('p', { class: 'small' }, `${r.note} The CRM posts to ${location.origin}/api/connectors/${row.id}/push with the header Authorization: Bearer <token>.`),
-          ),
-        );
       }),
     );
   }
@@ -907,7 +724,7 @@ function extraActions(table, row) {
         if (!confirm('Delete this record? This cannot be undone.')) return;
         await api('DELETE', `/api/t/${table}/${encodeURIComponent(row.id)}`);
         toast('Deleted');
-        location.hash = table === 'case' ? '#/cases' : `#/t/${table}`;
+        location.hash = listLink(table);
       }),
     );
   }
@@ -959,5 +776,61 @@ async function policiesView() {
     ),
   );
 }
+
+
+// ---------- the kit for module web parts ----------
+
+/**
+ * What a module's web part gets: building blocks of the workspace and ways to add to it. A part never talks to the
+ * database or bypasses the API; everything goes through api(), so the access-control model applies as everywhere.
+ */
+const kit = Object.freeze({
+  // Add to the workspace.
+  /** A page under #/<segment>/...; the handler gets the remaining segments and the query, and returns a node. */
+  page: (segment, handler) => void ext.routes.set(segment, handler),
+  /** How a table appears in the menu: order (lower first), href, label, hidden, staffOnly. */
+  nav: (table, opts) => void ext.nav.set(table, { ...ext.nav.get(table), ...opts }),
+  /** A start page; the one with the highest priority whose table the user can see wins. */
+  home: (path, { table = null, priority = 0 } = {}) => void ext.homes.push({ path, table, priority }),
+  /** Where a table's list and records live, and the title of its "new" form. */
+  links: (table, opts) => void ext.links.set(table, { ...ext.links.get(table), ...opts }),
+  /** Extra buttons on a record page: (row, run, result) => nodes; run(text, fn) makes a button that shows errors. */
+  actions: (table, fn) => void ext.actions.set(table, [...(ext.actions.get(table) ?? []), fn]),
+  /** Limit the options of a reference field, for example { kind: 'staff' }. */
+  refFilter: (tableField, filter) => void ext.refFilters.set(tableField, filter),
+  /** Fill in defaults on a new record before the form shows. */
+  newDefaults: (table, fn) => void ext.newDefaults.set(table, fn),
+  // Building blocks.
+  h,
+  api,
+  toast,
+  errorBox,
+  noAccess,
+  rerender: () => route(),
+  setQuery,
+  searchBox,
+  hasRole,
+  tableMeta,
+  fieldMeta,
+  label,
+  display,
+  shortId,
+  fmtDate,
+  fmtRelative,
+  statusBadge,
+  slaBadge,
+  slaMeter,
+  recordForm,
+  formView,
+  timelineView,
+  explainPanel,
+});
+
+// Core tables: SLA policies, users and groups are for staff; customers only read names from them.
+kit.nav('sla_policy', { order: 100, staffOnly: true });
+kit.nav('user', { order: 110, staffOnly: true });
+kit.nav('group', { order: 120, staffOnly: true });
+kit.nav('group_member', { order: 130, staffOnly: true });
+kit.refFilter('group.manager', { kind: 'staff' });
 
 boot().catch((e) => document.getElementById('app').replaceChildren(errorBox(e)));
