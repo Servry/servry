@@ -11,6 +11,9 @@
 {{- if not (has .Values.otel.protocol (list "http/protobuf" "http/json")) }}
 {{- fail "otel.protocol must be 'http/protobuf' or 'http/json' (OTLP over gRPC is not supported; use port 4318 of the Collector)." }}
 {{- end }}
+{{- if and .Values.oidc.enabled (or (not .Values.oidc.issuer) (not .Values.oidc.redirectUri) (not .Values.oidc.secret.name)) }}
+{{- fail "oidc.enabled requires oidc.issuer, oidc.redirectUri and oidc.secret.name (a Secret with the session key)." }}
+{{- end }}
 {{- if not (has .Values.logs.format (list "json" "text")) }}
 {{- fail "logs.format must be 'json' or 'text'." }}
 {{- end }}
@@ -155,6 +158,53 @@ spec:
                   name: {{ .Values.events.tokenSecret.name }}
                   key: {{ .Values.events.tokenSecret.key }}
             {{- end }}
+            {{- end }}
+            {{- if .Values.oidc.enabled }}
+            - name: SERVRY_OIDC_ISSUER
+              value: {{ .Values.oidc.issuer | quote }}
+            - name: SERVRY_OIDC_CLIENT_ID
+              value: {{ .Values.oidc.clientId | quote }}
+            - name: SERVRY_OIDC_REDIRECT_URI
+              value: {{ .Values.oidc.redirectUri | quote }}
+            - name: SERVRY_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.oidc.secret.name }}
+                  key: {{ .Values.oidc.secret.clientSecretKey }}
+                  optional: true
+            - name: SERVRY_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.oidc.secret.name }}
+                  key: {{ .Values.oidc.secret.sessionSecretKey }}
+            - name: SERVRY_OIDC_SCOPES
+              value: {{ join " " .Values.oidc.scopes | quote }}
+            {{- with .Values.oidc.audience }}
+            - name: SERVRY_OIDC_AUDIENCE
+              value: {{ join " " . | quote }}
+            {{- end }}
+            - name: SERVRY_OIDC_AUTO_CREATE
+              value: {{ .Values.oidc.autoCreate | quote }}
+            {{- with .Values.oidc.defaultRoles }}
+            - name: SERVRY_OIDC_DEFAULT_ROLES
+              value: {{ join " " . | quote }}
+            {{- end }}
+            - name: SERVRY_OIDC_GROUPS_CLAIM
+              value: {{ .Values.oidc.groupsClaim | quote }}
+            {{- with .Values.oidc.roleMap }}
+            - name: SERVRY_OIDC_ROLE_MAP
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- with .Values.oidc.groupMap }}
+            - name: SERVRY_OIDC_GROUP_MAP
+              value: {{ toJson . | quote }}
+            {{- end }}
+            {{- with .Values.oidc.name }}
+            - name: SERVRY_OIDC_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            - name: SERVRY_SESSION_HOURS
+              value: {{ .Values.oidc.sessionHours | quote }}
             {{- end }}
             {{- with .Values.servry.extraEnv }}
             {{- toYaml . | nindent 12 }}

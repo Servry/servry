@@ -11,6 +11,8 @@ import { ACTIONS } from './access/policy.ts';
 import { ServryError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from './errors.ts';
 import { tracer, type Span } from './otel/trace.ts';
 import { log } from './otel/log.ts';
+import { looksLikeJwt } from './auth/jwt.ts';
+import { subjectForJwt, type OidcProvider } from './auth/oidc.ts';
 
 export interface ServerOptions {
   /** Development mode: sign in with the x-servry-user header (use locally only!). */
@@ -19,6 +21,8 @@ export interface ServerOptions {
   webRoot?: string;
   /** Maximum size of a request body in bytes. */
   maxBody?: number;
+  /** Sign-in through OpenID Connect: web sessions and bearer JWTs (see auth/oidc.ts). */
+  oidc?: OidcProvider | null;
 }
 
 interface CompiledRoute extends Route {
@@ -99,6 +103,19 @@ async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
   }
 }
 
+/** True when the browser says the request comes from this site (Sec-Fetch-Site, or else Origin against Host). */
+function sameOrigin(req: IncomingMessage): boolean {
+  const site = req.headers['sec-fetch-site'];
+  if (typeof site === 'string') return site === 'same-origin';
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string') return false;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 const isAdmin = (s: Subject): boolean => s.roles.includes('admin');
 
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
@@ -113,6 +130,14 @@ function coreRoutes(opts: ServerOptions): Route[] {
       auth: 'none',
       handler: () => ({ ok: true }),
     },
+    {
+      method: 'GET',
+      path: '/api/auth/config',
+      auth: 'none',
+      // What the sign-in page offers. Says nothing about users or the provider beyond its display name.
+      handler: () => ({ oidc: opts.oidc ? { name: opts.oidc.config.displayName, login: '/api/auth/oidc/login' } : null }),
+    },
+    ...(opts.oidc ? opts.oidc.routes() : []),
     {
       method: 'GET',
       path: '/api/me',
@@ -292,12 +317,21 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
   const requests = platform.metrics.counter('servry_http_requests_total', 'HTTP requests by method, route and status', ['method', 'route', 'status']);
   const duration = platform.metrics.histogram('servry_http_request_duration_seconds', 'Duration of HTTP requests in seconds', ['method', 'route']);
 
+  const oidc = opts.oidc ?? null;
   const authenticate = async (req: IncomingMessage): Promise<Subject | null> => {
     const auth = req.headers.authorization;
     if (auth?.startsWith('Bearer ')) {
-      const s = await platform.subjectForToken(auth.slice(7).trim());
+      const token = auth.slice(7).trim();
+      // A JWT from the OIDC provider (only with SERVRY_OIDC_AUDIENCE), otherwise a Servry API token.
+      const s = (oidc && looksLikeJwt(token) ? await subjectForJwt(platform, oidc, token) : null) ?? (await platform.subjectForToken(token));
       if (!s) throw new UnauthorizedError('Invalid or expired token');
       return s;
+    }
+    const sessionUser = oidc?.sessionUser(req);
+    if (sessionUser) {
+      // A cookie travels with every request the browser makes, so a change must come from Servry's own pages.
+      if (req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req)) throw new ForbiddenError('Cross-site request refused');
+      return platform.subjectFor(sessionUser);
     }
     const devUser = req.headers['x-servry-user'];
     if (opts.dev && typeof devUser === 'string' && devUser) {

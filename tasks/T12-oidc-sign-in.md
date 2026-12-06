@@ -1,7 +1,7 @@
 # T12 — Sign-in through OIDC (Keycloak, Dex, Entra)
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone production-ready
 depends on: T01
 

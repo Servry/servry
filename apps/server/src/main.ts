@@ -17,6 +17,9 @@
 //   SERVRY_EVENTS_SOURCE  CloudEvents 'source' of this installation (default urn:servry:default)
 //   SERVRY_LOG_FORMAT     text or json (default json when NODE_ENV=production, otherwise text)
 //   SERVRY_LOG_LEVEL      debug, info (default), warn or error
+//   SERVRY_OIDC_ISSUER    sign-in through OpenID Connect (Keycloak, Dex, Entra ID, ...); with SERVRY_OIDC_CLIENT_ID,
+//                         SERVRY_OIDC_CLIENT_SECRET(_FILE), SERVRY_OIDC_REDIRECT_URI and SERVRY_SESSION_SECRET(_FILE).
+//                         All SERVRY_OIDC_* variables are described in docs/sign-in.md
 //   SERVRY_MODULES        modules to load, e.g. case-management,tmf-api (core is always on; default every module;
 //                         'core' alone runs only the engine). See `modules` below and docs/10-modules-and-packaging.md
 //
@@ -35,7 +38,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EventDispatcher, MigrationError, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
+import { EventDispatcher, MigrationError, OidcConfigError, OidcProvider, oidcConfigFromEnv, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
 import type { ServryModule } from '@servry/core';
 import { ModuleSelectionError, createPlatform, describeModules, formatModules, loadModules } from './app.ts';
 import { migrateStatus } from './migrate-status.ts';
@@ -70,6 +73,17 @@ if (dbKind(database.db) === 'sqlite') {
   const path = database.db.replace(/^sqlite:/, '');
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
 }
+
+let oidc: OidcProvider | null = null;
+try {
+  const config = oidcConfigFromEnv(process.env);
+  oidc = config ? new OidcProvider(config) : null;
+} catch (err) {
+  if (!(err instanceof OidcConfigError)) throw err;
+  log.error(err.message);
+  process.exit(1);
+}
+if (oidc && !oidc.secureCookies) log.warn('SERVRY_OIDC_REDIRECT_URI is not https: session cookies are sent without the Secure flag. Use this only locally.');
 
 const sink = sinkFromEnv();
 const platform = await createPlatform({
@@ -112,12 +126,15 @@ const dispatcher = sink ? new EventDispatcher(platform, sink) : null;
 dispatcher?.start();
 // Background services of the selected modules, such as TMF621 notifications to /hub subscribers.
 const services = await platform.startServices();
+// Check the provider once at start-up; sign-in retries on its own, so an unreachable provider does not stop Servry.
+if (oidc) await oidc.discovery().catch((err: Error) => log.warn(`The OIDC provider is not reachable yet: ${err.message}`));
 
 let ready = true;
-const server = createServer(platform, { dev, webRoot: resolve(here, '../../web') }).listen(port, host, () => {
+const server = createServer(platform, { dev, oidc, webRoot: resolve(here, '../../web') }).listen(port, host, () => {
   log.info(`Servry ${version} is running at ${show(host, port)}${dev ? ' (development mode)' : ''}`);
   log.info(`Modules: ${platform.modules.map((m) => `${m.label} ${m.version}`).join(', ')}`);
   if (services.length) log.info(`Background services: ${services.join(', ')}`);
+  if (oidc) log.info(`Sign-in through OpenID Connect at ${new URL(oidc.config.issuer).origin}${oidc.config.audience.length ? ', also for bearer JWTs on the API' : ''}`);
   if (sink) log.info(`Events (CloudEvents) via ${sink.kind} to ${safeUrl(sink.target)}`);
   for (const line of telemetry.describe()) log.info(line);
 });

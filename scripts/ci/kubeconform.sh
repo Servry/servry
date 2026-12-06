@@ -36,7 +36,11 @@ validate \
   --set metrics.prometheusRule.enabled=true \
   --set events.enabled=true --set events.sink=http://broker.example.org \
   --set otel.endpoint=http://otel-collector.example.org:4318 \
-  --set servry.crmSecretName=servry-crm
+  --set servry.crmSecretName=servry-crm \
+  --set oidc.enabled=true --set oidc.issuer=https://sso.example.org/realms/servry \
+  --set oidc.redirectUri=https://servry.example.org/api/auth/oidc/callback --set oidc.secret.name=servry-oidc \
+  --set 'oidc.audience[0]=servry-api' --set 'oidc.defaultRoles[0]=agent' \
+  --set 'oidc.roleMap.servry-admins[0]=admin' --set 'oidc.groupMap.helpdesk[0]=g-support'
 KUBECONFORM_SKIP=Component validate \
   --set oda.enabled=true \
   --api-versions oda.tmforum.org/v1/Component

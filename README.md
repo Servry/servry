@@ -53,11 +53,11 @@ permission rules gave access. All data in the video is fictional demo data from 
 - **A platform first, then apps.** Every module shares the same data model, permissions, timeline, SLA engine
   and events from [Servry Core](projects/core.md). A new module follows the same pattern and can be built and
   tested on its own.
-- **Open standards at every integration point.** CloudEvents, OpenTelemetry, Prometheus, TM Forum Open APIs
-  and Helm today; sign-in with OIDC and user provisioning with SCIM are planned for 1.0. No proprietary
+- **Open standards at every integration point.** CloudEvents, OpenTelemetry, Prometheus, TM Forum Open APIs,
+  OpenID Connect sign-in and Helm today; user provisioning with SCIM is planned for 1.0. No proprietary
   protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-integrations.md).
 - **What works today and what is next.** Servry Core, Case Management, CRM connectors and the first TM Forum
-  Open APIs work on SQLite, PostgreSQL and MySQL. Email, OIDC sign-in, a knowledge base and more are listed
+  Open APIs work on SQLite, PostgreSQL and MySQL, with sign-in through OpenID Connect. Email, a knowledge base and more are listed
   under [Not built yet](#not-built-yet); the [roadmap](docs/09-target-architecture-and-releases.md) shows
   what Servry 1.0, 2.0 and 3.0 will contain.
 
@@ -81,8 +81,9 @@ npm test        # runs the project tests
 In the demo, pick a user in the top-right corner (an agent or a customer) to see how permissions work. That
 user switcher only exists in development mode and is not authentication; keep the demo local.
 
-`npm run dev` keeps data in `data/servry.db` and restarts on changes. Outside development mode, users sign in
-with an API token issued by an administrator. Create the first administrator with:
+`npm run dev` keeps data in `data/servry.db` and restarts on changes. Outside development mode, people sign in
+through an OpenID Connect provider such as Keycloak, Dex or Entra ID, or with an API token issued by an
+administrator; see [sign-in](docs/sign-in.md). Create the first administrator with:
 
 ```bash
 node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.org
@@ -155,7 +156,7 @@ for the pattern.
 
 ### Not built yet
 
-Email in and out, sign-in with OIDC, SCIM, knowledge base, notifications, attachments, reporting, an MCP server
+Email in and out, SCIM, knowledge base, notifications, attachments, reporting, an MCP server
 for AI agents, translations of the user interface into other languages, and an admin UI for permission rules. Most of
 these are planned for Servry 1.0 in [the backlog](tasks/README.md).
 
@@ -183,6 +184,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [09 – Target architecture and releases](docs/09-target-architecture-and-releases.md) | Target architecture, TM Forum at the edge, Servry 1.0, 2.0 and 3.0 |
 | [10 – Modules and packaging](docs/10-modules-and-packaging.md) | Building blocks, the module contract, problem → module map, choosing modules, repository layout |
 | [Installing on the ODA Canvas](docs/oda-canvas.md) | Servry as an ODA Component: the chart's `Component` resource, values and licence |
+| [Sign-in](docs/sign-in.md) | OpenID Connect (Keycloak, Dex, Entra ID), API tokens and access tokens on the API |
 | [Database migrations](docs/migrations.md) | How migrations and upgrades work |
 | [Releasing](docs/releasing.md) | Versioning, changelog and signed release artifacts |
 | [Issue intake](docs/issue-intake.md) | How an issue moves forward |
