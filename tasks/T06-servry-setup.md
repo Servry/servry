@@ -1,6 +1,6 @@
 # T06 — `servry setup`: choosing a database with a short setup
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone production-ready
 depends on: T04
