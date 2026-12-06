@@ -79,6 +79,8 @@ export interface TableDef {
    * Maps the table's own fields to the shared work-item fields.
    */
   task?: TaskDef;
+  /** Extra fields to index, for fields that are looked up often but are not references (references always are). */
+  index?: string[];
 }
 
 /** How a table's records map to work items. Each name is a stored field of that table. */
@@ -143,7 +145,7 @@ export class SchemaRegistry {
           throw new Error(`'${t.name}.${f.name}' refers to unknown table '${f.ref}'`);
         }
       }
-      for (const name of [t.display, ...(t.search ?? [])]) {
+      for (const name of [t.display, ...(t.search ?? []), ...(t.index ?? [])]) {
         if (name && !this.storedField(t.name, name)) throw new Error(`Table '${t.name}' names unknown field '${name}'`);
       }
       if (t.task) this.validateTask(t);

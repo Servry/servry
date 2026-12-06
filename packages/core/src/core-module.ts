@@ -95,6 +95,23 @@ export const coreModule: ServryModule = {
         { name: 'active', type: 'boolean', label: 'Active', default: true },
       ],
     },
+    {
+      // Files on any record. Access follows the parent record (attachments/routes.ts); the contents are in object
+      // storage or on disk, never in the database.
+      name: 'attachment',
+      label: 'Attachments',
+      display: 'file_name',
+      index: ['parent_id'],
+      fields: [
+        { name: 'parent_table', type: 'string', label: 'Parent table', required: true, system: true },
+        { name: 'parent_id', type: 'string', label: 'Parent record', required: true, system: true },
+        { name: 'file_name', type: 'string', label: 'File name', required: true, system: true },
+        { name: 'content_type', type: 'string', label: 'Type', system: true },
+        { name: 'size', type: 'integer', label: 'Size (bytes)', system: true },
+        { name: 'sha256', type: 'string', label: 'SHA-256', system: true },
+        { name: 'storage_key', type: 'string', label: 'Storage key', secret: true },
+      ],
+    },
   ],
   routes: scimRoutes(),
   policies: [

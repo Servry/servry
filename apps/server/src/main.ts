@@ -23,6 +23,11 @@
 //                         /scim/v2 needs a token from `cli.ts create-scim-token` (docs/scim.md)
 //   SERVRY_MODULES        modules to load, e.g. case-management,tmf-api (core is always on; default every module;
 //                         'core' alone runs only the engine). See `modules` below and docs/10-modules-and-packaging.md
+//   SERVRY_ATTACHMENTS_DIR  folder for attachment contents (default: an attachments folder next to a SQLite file;
+//                         none for PostgreSQL and MySQL). SERVRY_ATTACHMENTS_S3_BUCKET with SERVRY_ATTACHMENTS_S3_ENDPOINT,
+//                         _REGION, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY(_FILE) stores them in S3-compatible storage
+//                         instead. SERVRY_ATTACHMENTS_MAX_BYTES is the largest upload (default 25 MiB). See
+//                         docs/attachments.md.
 //
 // OpenTelemetry through the standard variables from the OTel specification (see docs/08), among others:
 //   OTEL_EXPORTER_OTLP_ENDPOINT   base URL of the Collector (OTLP/HTTP, e.g. http://otel-collector:4318);
@@ -39,7 +44,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EventDispatcher, MigrationError, OidcConfigError, OidcProvider, oidcConfigFromEnv, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
+import { AttachmentsConfigError, EventDispatcher, MigrationError, attachmentsFromEnv, OidcConfigError, OidcProvider, oidcConfigFromEnv, createOpsServer, createServer, dbConfigFromEnv, dbKind, log, setupTelemetry, sinkFromEnv } from '@servry/core';
 import type { ServryModule } from '@servry/core';
 import { ModuleSelectionError, createPlatform, describeModules, formatModules, loadModules } from './app.ts';
 import { migrateStatus } from './migrate-status.ts';
@@ -86,6 +91,17 @@ try {
 }
 if (oidc && !oidc.secureCookies) log.warn('SERVRY_OIDC_REDIRECT_URI is not https: session cookies are sent without the Secure flag. Use this only locally.');
 
+// Attachments: S3 or a folder; a single machine with SQLite keeps them next to the database file by default.
+let attachments: ReturnType<typeof attachmentsFromEnv> = null;
+try {
+  const sqliteFile = dbKind(database.db) === 'sqlite' ? database.db.replace(/^sqlite:/, '') : ':memory:';
+  attachments = attachmentsFromEnv(process.env, sqliteFile !== ':memory:' ? resolve(dirname(sqliteFile), 'attachments') : undefined);
+} catch (err) {
+  if (!(err instanceof AttachmentsConfigError)) throw err;
+  log.error(err.message);
+  process.exit(1);
+}
+
 const sink = sinkFromEnv();
 const platform = await createPlatform({
   db: database.db,
@@ -131,12 +147,13 @@ const services = await platform.startServices();
 if (oidc) await oidc.discovery().catch((err: Error) => log.warn(`The OIDC provider is not reachable yet: ${err.message}`));
 
 let ready = true;
-const server = createServer(platform, { dev, oidc, webRoot: resolve(here, '../../web') }).listen(port, host, () => {
+const server = createServer(platform, { dev, oidc, attachments, webRoot: resolve(here, '../../web') }).listen(port, host, () => {
   log.info(`Servry ${version} is running at ${show(host, port)}${dev ? ' (development mode)' : ''}`);
   log.info(`Modules: ${platform.modules.map((m) => `${m.label} ${m.version}`).join(', ')}`);
   if (services.length) log.info(`Background services: ${services.join(', ')}`);
   if (oidc) log.info(`Sign-in through OpenID Connect at ${new URL(oidc.config.issuer).origin}${oidc.config.audience.length ? ', also for bearer JWTs on the API' : ''}`);
   if (sink) log.info(`Events (CloudEvents) via ${sink.kind} to ${safeUrl(sink.target)}`);
+  log.info(attachments ? `Attachments in ${attachments.store.describe}` : 'Attachments are off: set SERVRY_ATTACHMENTS_DIR or SERVRY_ATTACHMENTS_S3_BUCKET');
   for (const line of telemetry.describe()) log.info(line);
 });
 
