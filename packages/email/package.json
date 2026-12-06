@@ -1,6 +1,6 @@
 {
   "name": "@servry/email",
-  "version": "1.0.0-alpha.5",
+  "version": "1.0.0-alpha.6",
   "description": "Email for Servry: incoming mail opens and updates cases; replies and resolutions go out through SMTP.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@servry/core": "1.0.0-alpha.5",
-    "@servry/case-management": "1.0.0-alpha.5"
+    "@servry/core": "1.0.0-alpha.6",
+    "@servry/case-management": "1.0.0-alpha.6"
   }
 }
