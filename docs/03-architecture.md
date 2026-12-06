@@ -118,6 +118,16 @@ Apps (examples)
  └─ Field: WorkOrder, Appointment, Technician, PartUsage
 ```
 
+### Work items: "my work" and queues (T17)
+
+`TaskIndex` is not a copied table. A table that holds work items declares how its own fields map to the shared ones:
+
+```ts
+task: { assignedTo: 'assigned_to', group: 'assignment_group', status: 'status', open: ['new', 'in_progress'], priority: 'priority', due: 'resolution_due' }
+```
+
+`GET /api/work?view=mine|unassigned|group:<id>` (with `offset`, `limit` and `order=asc|desc`) builds one `UNION ALL` over those tables. Each part carries that table's own read filter, the same SQL filter as `GET /api/t/:table`, so the list only ever holds open records the user may open. The list is sorted by deadline, and items without one come last. A shared field the user may not filter on is left out: a table whose view fields are hidden from the user drops out of the list, and a hidden deadline does not count for sorting. Each item has `table`, `id`, `display`, `assignedTo`, `group`, `status`, `priority` and `due`, plus `record`, the record as `GET /api/t/:table/:id` presents it. The fields get an index automatically. The web workspace shows the list under "My work", with a tab per group of the user. Cases are the first such table; incidents and work orders will follow the same declaration.
+
 The **service model** follows the logic of ServiceNow's CSDM (business services, application services, technical services). It is published as an open specification so that other tools can use it too.
 
 ## Integration: Connect and Bridge

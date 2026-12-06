@@ -74,6 +74,26 @@ export interface TableDef {
    * configuration as code: exported and imported by `cli.ts config` (see config-io.ts).
    */
   config?: boolean;
+  /**
+   * The table holds work items: they appear in "my work" and the group queues (GET /api/work, see work.ts).
+   * Maps the table's own fields to the shared work-item fields.
+   */
+  task?: TaskDef;
+}
+
+/** How a table's records map to work items. Each name is a stored field of that table. */
+export interface TaskDef {
+  /** Reference to 'user': who works on the item. */
+  assignedTo: string;
+  /** Reference to 'group': the queue the item is in. */
+  group: string;
+  /** Status field, and the values in which an item is still open work. */
+  status: string;
+  open: string[];
+  /** Optional priority field. */
+  priority?: string;
+  /** Optional datetime field: the deadline the lists sort on (for example the SLA resolution due). */
+  due?: string;
 }
 
 export const SYSTEM_FIELDS: FieldDef[] = [
@@ -126,6 +146,26 @@ export class SchemaRegistry {
       for (const name of [t.display, ...(t.search ?? [])]) {
         if (name && !this.storedField(t.name, name)) throw new Error(`Table '${t.name}' names unknown field '${name}'`);
       }
+      if (t.task) this.validateTask(t);
+    }
+  }
+
+  private validateTask(t: TableDef): void {
+    const task = t.task!;
+    const field = (name: string | undefined, role: string, ok: (f: FieldDef) => boolean, want: string) => {
+      if (name === undefined) return;
+      const f = this.storedField(t.name, name);
+      if (!f || !ok(f)) throw new Error(`Table '${t.name}': task.${role} must name a ${want} field, not '${name}'`);
+    };
+    field(task.assignedTo, 'assignedTo', (f) => f.type === 'reference' && f.ref === 'user', "reference to 'user'");
+    field(task.group, 'group', (f) => f.type === 'reference' && f.ref === 'group', "reference to 'group'");
+    field(task.status, 'status', (f) => f.type === 'choice' || f.type === 'string', 'choice or string');
+    field(task.priority, 'priority', (f) => f.type !== 'json', 'stored');
+    field(task.due, 'due', (f) => f.type === 'datetime' || f.type === 'date', 'datetime or date');
+    if (!Array.isArray(task.open) || !task.open.length) throw new Error(`Table '${t.name}': task.open must list the open statuses`);
+    const status = this.storedField(t.name, task.status)!;
+    for (const v of task.open) {
+      if (status.choices && !status.choices.some((c) => c.value === v)) throw new Error(`Table '${t.name}': task.open names unknown status '${v}'`);
     }
   }
 

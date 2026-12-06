@@ -13,6 +13,7 @@ import { tracer, type Span } from './otel/trace.ts';
 import { log } from './otel/log.ts';
 import { looksLikeJwt } from './auth/jwt.ts';
 import { subjectForJwt, type OidcProvider } from './auth/oidc.ts';
+import { listWork, parseWorkView } from './work.ts';
 
 export interface ServerOptions {
   /** Development mode: sign in with the x-servry-user header (use locally only!). */
@@ -164,6 +165,7 @@ function coreRoutes(opts: ServerOptions): Route[] {
               .filter((f) => !f.secret)
               .map((f) => ({ name: f.name, type: f.type, label: f.label ?? f.name, required: !!f.required, ref: f.ref ?? null, choices: f.choices ?? null, system: !!f.system })),
             computed: (t.computed ?? []).map((c) => ({ name: c.name, type: c.type, label: c.label ?? c.name })),
+            task: t.task ?? null,
             ...access,
           };
         }
@@ -230,6 +232,20 @@ function coreRoutes(opts: ServerOptions): Route[] {
       handler: async ({ subject, platform, params, res }) => {
         await platform.records.delete(subject!, params.table, params.id);
         send(res, 204, undefined);
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/work',
+      // "My work" and group queues across all tables with work items (work.ts), sorted by deadline.
+      handler: ({ subject, platform, query }) => {
+        const order = query.get('order');
+        return listWork(platform, subject!, {
+          view: parseWorkView(query.get('view')),
+          order: order === 'desc' ? 'desc' : 'asc',
+          limit: query.has('limit') ? Number(query.get('limit')) : undefined,
+          offset: query.has('offset') ? Number(query.get('offset')) : undefined,
+        });
       },
     },
     {

@@ -301,6 +301,7 @@ function renderNav(parts) {
   const current = `#/${parts.join('/')}`;
   const link = (href, text) => h('a', { href, class: current === href || current.startsWith(`${href}/`) ? 'active' : '' }, text);
   document.getElementById('nav').replaceChildren(
+    ...(hasRole('staff') && taskTables().length ? [link('#/work', 'My work')] : []),
     ...navTables().map((t) => link(ext.nav.get(t)?.href ?? `#/t/${t}`, ext.nav.get(t)?.label ?? tableMeta(t).label)),
     link('#/policies', 'Permissions'),
   );
@@ -338,6 +339,7 @@ async function route() {
     } else if (parts[0] === 't' && parts[2]) view = await formView(parts[1], parts[2] === 'new' ? null : parts[2]);
     else if (parts[0] === 't' && parts[1]) view = await genericList(parts[1], query);
     else if (parts[0] === 'policies') view = await policiesView();
+    else if (parts[0] === 'work') view = await workView(query);
     else view = h('div', { class: 'empty' }, 'Page not found. The module that provides this page may not be loaded.');
     app.replaceChildren(view);
   } catch (e) {
@@ -496,6 +498,72 @@ function renderExplain(table, e, isRead) {
 }
 
 // ---------- generic lists and forms ----------
+
+// ---------- my work and group queues ----------
+
+/** Tables that hold work items (TableDef.task) and that this user can read. */
+const taskTables = () => Object.values(state.meta?.tables ?? {}).filter((t) => t.task);
+
+/** "My work", unassigned work and one queue per group of the user, across all tables with work items (GET /api/work). */
+async function workView(query) {
+  if (!taskTables().length) return noAccess();
+  const view = query.get('view') || 'mine';
+  const groups = state.me?.subject.groups ?? [];
+  let names = {};
+  if (groups.length && tableMeta('group')) {
+    const params = new URLSearchParams({ filter: JSON.stringify({ id: { $in: groups } }), limit: '200' });
+    const res = await api('GET', `/api/t/group?${params}`).catch(() => ({ rows: [] }));
+    names = Object.fromEntries(res.rows.map((g) => [g.id, g.name]));
+  }
+  const tabs = [['mine', 'My work'], ['unassigned', 'Unassigned'], ...groups.map((g) => [`group:${g}`, names[g] || shortId(g)])];
+  if (!tabs.some(([key]) => key === view)) tabs.push([view, view.startsWith('group:') ? shortId(view.slice(6)) : view]);
+  const data = await api('GET', `/api/work?${new URLSearchParams({ view, ...pageParams(query, 50) })}`);
+  const several = taskTables().length > 1;
+
+  const row = (item) => {
+    const t = tableMeta(item.table);
+    const task = t.task;
+    const rec = item.record;
+    const sla = Object.values(rec).find((v) => v && typeof v === 'object' && 'status' in v && 'due' in v && v.due === item.due);
+    const cell = (field) => (field && field in rec ? display(item.table, rec, field) : '—');
+    // A second line of text, such as a case subject: the first search field that is not the display field.
+    const title = (t.search ?? []).find((f) => f !== t.display && rec[f]);
+    return h(
+      'tr',
+      { class: 'clickable', onclick: () => (location.hash = recordLink(item.table, item.id)) },
+      h('td', {}, h('strong', {}, item.display ?? shortId(item.id)), title ? h('span', { class: 'muted' }, ` ${rec[title]}`) : null),
+      several ? h('td', { class: 'muted' }, t.label) : null,
+      h('td', {}, task.priority && task.priority in rec ? h('span', { class: `prio prio-${rec[task.priority]}` }, cell(task.priority)) : '—'),
+      h('td', {}, cell(task.status)),
+      h('td', {}, view === 'mine' ? cell(task.group) : cell(task.assignedTo)),
+      h('td', {}, item.due ? h('span', { title: fmtDate(item.due) }, sla ? slaBadge(sla, true) : fmtDate(item.due)) : '—'),
+    );
+  };
+
+  return h(
+    'section',
+    {},
+    h('div', { class: 'page-head' }, h('h1', {}, 'My work', h('span', { class: 'count' }, data.total))),
+    h(
+      'div',
+      { class: 'toolbar' },
+      h('div', { class: 'tabs' }, tabs.map(([key, text]) => h('button', { class: key === view ? 'tab active' : 'tab', onclick: () => setQuery('view', key) }, text))),
+    ),
+    data.items.length
+      ? h(
+          'table',
+          { class: 'list' },
+          h(
+            'thead',
+            {},
+            h('tr', {}, h('th', {}, 'Item'), several ? h('th', {}, 'Type') : null, h('th', {}, 'Priority'), h('th', {}, 'Status'), h('th', {}, view === 'mine' ? 'Group' : 'Assigned to'), h('th', {}, 'Deadline')),
+          ),
+          h('tbody', {}, data.items.map(row)),
+        )
+      : h('div', { class: 'empty' }, view === 'mine' ? 'Nothing assigned to you.' : 'This queue is empty.'),
+    pager({ ...data, rows: data.items }),
+  );
+}
 
 function pickColumns(t) {
   const cand = t.fields.filter((f) => !f.system && f.type !== 'json' && f.type !== 'text' && t.readable.includes(f.name)).map((f) => f.name);

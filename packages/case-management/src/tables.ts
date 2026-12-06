@@ -90,6 +90,15 @@ export const tables: TableDef[] = [
     label: 'Cases',
     display: 'number',
     search: ['number', 'subject'],
+    // Cases are work items: they appear in "my work" and the group queues, earliest resolution deadline first.
+    task: {
+      assignedTo: 'assigned_to',
+      group: 'assignment_group',
+      status: 'status',
+      open: OPEN_STATUSES,
+      priority: 'priority',
+      due: 'resolution_due',
+    },
     fields: [
       { name: 'number', type: 'string', label: 'Number', system: true },
       { name: 'subject', type: 'string', label: 'Subject', required: true },
