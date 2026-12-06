@@ -55,7 +55,7 @@ kubectl -n components get exposedapis
 | Section | Content |
 |---|---|
 | `componentMetadata` | `id` (value `oda.id`, default `servry`), name, chart `appVersion`, description, optional `functionalBlock` and `status` |
-| `coreFunction.exposedAPIs` | TMF621 Trouble Ticket v5, TMF632 Party Management v5, TMF629 Customer Management v5, TMF651 Agreement Management v4, TMF669 Party Role Management v5 and TMF672 User Roles and Permissions v5, each with its specification URL, its path under `/tmf-api/` and the service port |
+| `coreFunction.exposedAPIs` | TMF621 Trouble Ticket v5, TMF632 Party Management v5, TMF629 Customer Management v5, TMF651 Agreement Management v4, TMF669 Party Role Management v5, TMF672 User Roles and Permissions v5, TMF681 Communication Management v4 and TMF683 Party Interaction Management v5, each with its specification URL, its path under `/tmf-api/` and the service port |
 | `eventNotification.publishedEvents` | TMF621 trouble ticket events, delivered through the hub at `/tmf-api/troubleTicket/v5/hub` (see [cloud-native integrations](08-cloud-native-integrations.md)) |
 | `managementFunction.exposedAPIs` | Prometheus metrics at `/metrics` on the ops port (`service.opsPort`, default 9464) |
 | `securityFunction.componentRole` | Servry's roles (admin, case_manager, agent, customer); what each role may do is defined by the [access-control model](07-access-control-model.md) |
@@ -83,6 +83,8 @@ still checked against the same permissions as the REST API.
   does not register TMF669 as the `securityFunction` party role API: the Canvas identity service expects to create
   roles and subscribe to role events there, and Servry has no `/hub` for TMF669 and keeps roles in its own
   access-control model. Roles are announced, not synchronised.
+- Servry also serves TMF623 SLA Management v2 (`/tmf-api/slaManagement/v2`), but it is not in `exposedAPIs`: TM
+  Forum publishes TMF623 only as a specification document, without the OpenAPI file the Canvas expects per API.
 - The CRD catalog that `scripts/ci/kubeconform.sh` uses has no schema for the Component, so CI renders the Component
   but skips schema validation for it. The template was checked against the CRD schema by hand when it was written.
 - The manifest has not yet been tested on a live Canvas: admission by the Canvas operators and routing through its

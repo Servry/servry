@@ -23,7 +23,7 @@ spec:
     version: {{ .Chart.AppVersion | quote }}
     description: >-
       Servry: open-source service management. Cases as TMF621 Trouble Tickets, accounts and contacts as
-      TMF632 parties, TMF629 customers and TMF651 agreements, roles and permissions as TMF669 and TMF672, under the same access-control model as the REST API.
+      TMF632 parties, TMF629 customers and TMF651 agreements, roles and permissions as TMF669 and TMF672, messages as TMF681 and interactions as TMF683, under the same access-control model as the REST API.
     {{- with .Values.oda.functionalBlock }}
     functionalBlock: {{ . | quote }}
     {{- end }}

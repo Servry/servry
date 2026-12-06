@@ -5,7 +5,8 @@ TM Forum Open APIs for Servry ([decision 9](../../docs/06-risks-and-decisions.md
 ## Problem it solves
 
 Telecom and OSS/BSS systems already speak TM Forum Open APIs. With this module they open, follow and subscribe to
-tickets, and read customer organisations, contacts and agreements, and the roles and permissions of users, without a Servry-specific integration.
+tickets, and read customer organisations, contacts and agreements, the roles and permissions of users, the messages
+and interactions with customers, and SLAs and their violations, without a Servry-specific integration.
 
 ## Needs
 
@@ -180,6 +181,74 @@ Checked against [`TMF669-Party_Role_Management-v5.0.0.oas.yaml`](https://github.
 - Not offered: `POST`, `PATCH` and `DELETE`, `checkPermission`, `/hub` and sorting. Lists are computed in memory
   and paged with `offset` and `limit`; filter on `engagedParty.id` or `user.securityPrincipal.id` to read one user
   without computing every user.
+
+## TMF681 Communication Management v4
+
+Base path: `/tmf-api/communicationManagement/v4/communicationMessage`, read-only (`GET` list and `GET` one). Version 4
+because it is the release in the official mirror; TM Forum has not published a v5 OpenAPI file for TMF681. Checked
+against [`TMF681-Communication-v4.0.0.swagger.json`](https://github.com/tmforum-apis/TMF681_Communication/blob/master/TMF681-Communication-v4.0.0.swagger.json)
+(SHA-256 `6c97c723110b6cc167d34de16936775619c920e07ad4012969fb95dd5b5dec8c`).
+
+One collection over two sources, replies first and then email, each newest first:
+
+| CommunicationMessage | Reply on a case (`case_note`, kind `comment`) | Email (`mail_message`, email module) |
+|---|---|---|
+| `id` | `note-<note id>` | `email-<message id>` |
+| `messageType` | `caseReply` | `email` |
+| `subject`, `content` | —, the text | the subject, the text |
+| `state` | `completed` | `received`/`sent` → `completed`, `pending` → `initial`, `failed` → `inProgress`, `ignored` → `cancelled`, `dead` → `failed` |
+| `sendTime`, `sendTimeComplete` | when it was posted | when it was sent or received |
+| `scheduledSendTime`, `tryTimes` | — | next attempt and attempts of outgoing mail |
+| `sender`, `receiver` | the author (user id and name) | email addresses |
+| `characteristic` | `troubleTicketId`, `troubleTicketHref` | `direction` (`inbound`/`outbound`), `troubleTicketId`, `troubleTicketHref`, `messageId` |
+
+Internal notes are never communication, so they are not shown, not even to staff. Email is staff-only, as in the REST
+API (policy `email.message.staff.read`); the raw message never leaves Servry. Filters: `messageType` (`caseReply`,
+`email`) and `state`. Sending messages through TMF681 (`POST`) is not supported: post a reply on the case
+(REST API or TMF621 `note`), and Servry emails it.
+
+## TMF683 Party Interaction Management v5
+
+Base path: `/tmf-api/partyInteraction/v5/partyInteraction`, read-only. Checked against
+[`TMF683-Party_Interaction-v5.0.0.oas.yaml`](https://github.com/tmforum-apis/TMF683_PartyInteraction/blob/master/TMF683-Party_Interaction-v5.0.0.oas.yaml)
+(SHA-256 `e9a22119793701f1c83d167f80d4fd3c6e612eddaceed2d59ac56a552dc0415d`).
+
+Every case is one interaction: the customer reached out through a channel. The `id` is the case number, as in TMF621.
+
+| PartyInteraction | Servry `case` |
+|---|---|
+| `direction` | always `inbound` |
+| `reason`, `description` | `subject`, `description` |
+| `status` | `new` → `opened`; `in_progress`, `awaiting_customer` → `inProgress`; `resolved`, `closed`, `cancelled` → `completed` |
+| `interactionDate` | start = created; end = closed or resolved, once completed |
+| `creationDate`, `lastUpdate` | `created_at`, `updated_at` |
+| `relatedChannel` | role `interactionChannel`, channel = `channel` (`portal`, `email`, `phone`, `chat`, `api`) |
+| `relatedParty` | the account (role `customer`, TMF632 organization) and the contact (role `reporter`, TMF632 individual) |
+| `interactionItem` | one item whose entity is the TMF621 trouble ticket |
+
+Filters: `id`, `status`, `direction`, `relatedChannel.channel.id`, and `creationDate`/`lastUpdate` with `.gt`, `.gte`,
+`.lt`, `.lte`. Sort: `id`, `creationDate`, `lastUpdate`.
+
+## TMF623 SLA Management v2
+
+Base path: `/tmf-api/slaManagement/v2`, read-only. TMF623 v2.0.0 is the latest release; TM Forum publishes it as a
+specification document (R14.5) without an OpenAPI file, so this follows the resource model in that document. For the
+same reason it is not listed in the ODA Component's `exposedAPIs`.
+
+**`sla`** is an SLA policy (`sla_policy`): `id`, `name`, `description`, `state` (`active`/`inactive`) and a `rule` per
+priority and deadline: `id` `p<priority>-response` or `p<priority>-resolution`, `metric` `responseTime` or
+`resolutionTime`, `unit` `businessMinutes` (or `minutes` for a 24x7 policy), `referenceValue` the target time,
+`operator` `.le`. Filters: `id`, `name`.
+
+**`slaViolation`** is a deadline of an open case that has passed: `<case number>-response` while there is no first
+response, `<case number>-resolution` while the case is not resolved and not waiting for the customer (waiting pauses
+the SLA). This is the same rule as the Prometheus metric `servry_cases_sla_breached`. A violation has `date` (the
+deadline), `sla` (the policy, only for users who may see it), `relatedParty` (account and contact) and `violation`
+(`rule`, `referenceValue`, `operator`, `actualValue` = minutes used, and a `comment` with the TMF621 ticket). Response
+violations come first, then resolution violations, earliest deadline first. Filter: `sla.id`.
+
+Limit: deadlines missed by cases that are resolved or closed by now are not listed. They show as `missed` in the
+`response_sla` and `resolution_sla` fields of a case in the REST API.
 
 ## TMF621 notifications: `/hub`
 

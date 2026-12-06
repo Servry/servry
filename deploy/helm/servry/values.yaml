@@ -166,6 +166,18 @@ oda:
       path: /tmf-api/rolesAndPermissionsManagement/v5
       version: "5.1.0"
       specification: https://raw.githubusercontent.com/tmforum-apis/TMF672_UserRolesPermissions/master/TMF672-User_Role_Permission_Management_API-v5.1.0.oas.yaml
+    - name: communicationmanagement
+      id: TMF681
+      path: /tmf-api/communicationManagement/v4
+      version: "4.0.0"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF681_Communication/master/TMF681-Communication-v4.0.0.swagger.json
+    - name: partyinteraction
+      id: TMF683
+      path: /tmf-api/partyInteraction/v5
+      version: "5.0.0"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF683_PartyInteraction/master/TMF683-Party_Interaction-v5.0.0.oas.yaml
+  # TMF623 SLA Management (/tmf-api/slaManagement/v2) is served too, but TM Forum publishes no OpenAPI file for it,
+  # and the Canvas needs one per exposed API; so it is not listed here.
   # Events that subscribers receive through a hub (POST <hub> with a callback).
   publishedEvents:
     - name: troubleticket

@@ -5,7 +5,7 @@
 
 import { STATUS_CODES } from 'node:http';
 import type { Platform, Route, RouteContext, Row, Subject } from '@servry/core';
-import { ForbiddenError, ServryError, UnauthorizedError, ValidationError, sendJson } from '@servry/core';
+import { ForbiddenError, NotFoundError, ServryError, UnauthorizedError, ValidationError, sendJson } from '@servry/core';
 
 export const TMF_ROOT = '/tmf-api';
 
@@ -199,6 +199,8 @@ export interface ResourceDef {
   /** Collection path, for example '/tmf-api/partyManagement/v5/organization'. */
   path: string;
   table: string;
+  /** The field that holds the TMF id, when it is not the record id (for example the case number). */
+  idField?: string;
   filters: Record<string, FilterSpec>;
   sortable: Record<string, string>;
   /** Translates a row as RecordService presented it (hidden fields already removed). */
@@ -208,8 +210,17 @@ export interface ResourceDef {
 }
 
 /** Reads a record by id as the user sees it; unknown and invisible records are both 404. */
-async function readRow(ctx: TmfContext, table: string, id: string): Promise<Row> {
-  return ctx.platform.records.get(ctx.subject, table, id);
+async function readRow(ctx: TmfContext, table: string, id: string, idField?: string): Promise<Row> {
+  if (!idField) return ctx.platform.records.get(ctx.subject, table, id);
+  let rows: Row[];
+  try {
+    rows = (await ctx.platform.records.list(ctx.subject, table, { filter: { [idField]: id }, limit: 1 })).rows;
+  } catch (err) {
+    if (err instanceof ForbiddenError) throw new NotFoundError();
+    throw err;
+  }
+  if (!rows.length) throw new NotFoundError();
+  return rows[0];
 }
 
 /** GET list and GET one, plus POST and PATCH when the resource can be written. All through RecordService. */
@@ -231,7 +242,7 @@ export function resourceRoutes(def: ResourceDef): Route[] {
     }),
     tmfRoute('GET', `${def.path}/:id`, async (ctx) => {
       const fields = parseFields(ctx.query);
-      return selectFields(await def.toResource(ctx, await readRow(ctx, def.table, ctx.params.id), fields), fields);
+      return selectFields(await def.toResource(ctx, await readRow(ctx, def.table, ctx.params.id, def.idField), fields), fields);
     }),
   ];
   const fromInput = def.fromInput;
@@ -248,7 +259,7 @@ export function resourceRoutes(def: ResourceDef): Route[] {
       tmfRoute('PATCH', `${def.path}/:id`, async (ctx) => {
         requireMergePatch(ctx);
         const data = fromInput(bodyObject(ctx.body), 'update');
-        const current = await readRow(ctx, def.table, ctx.params.id);
+        const current = await readRow(ctx, def.table, ctx.params.id, def.idField);
         const row = Object.keys(data).length ? await ctx.platform.records.update(ctx.subject, def.table, String(current.id), data) : current;
         return answer(ctx, row);
       }),
@@ -277,4 +288,34 @@ export async function listAll(p: Platform, s: Subject, table: string, filter: Re
     throw err;
   }
   return rows;
+}
+
+/** One part of a collection that is made of several Servry lists (see listParts). */
+export interface ListPart<T> {
+  fetch: (offset: number, limit: number) => Promise<{ rows: Row[]; total: number }>;
+  map: (row: Row) => T;
+}
+
+/**
+ * Pages over several lists as if they were one, in the given order: offset and limit run over the first list, then
+ * the next. Every list is still asked for its total, so X-Total-Count is exact. A list the user may not read at all
+ * (ForbiddenError) counts as empty.
+ */
+export async function listParts<T>(parts: ListPart<T>[], offset: number, limit: number): Promise<{ items: T[]; total: number }> {
+  const items: T[] = [];
+  let total = 0;
+  for (const part of parts) {
+    const room = limit - items.length;
+    let page: { rows: Row[]; total: number };
+    try {
+      page = await part.fetch(Math.max(0, offset - total), Math.max(room, 1));
+    } catch (err) {
+      if (err instanceof ForbiddenError) continue;
+      throw err;
+    }
+    // Rows count only when this list reaches into the requested window.
+    if (room > 0 && offset < total + page.total) for (const row of page.rows) items.push(part.map(row));
+    total += page.total;
+  }
+  return { items: items.slice(0, limit), total };
 }
