@@ -6,7 +6,7 @@
 const OPEN = ['new', 'in_progress', 'awaiting_customer'];
 
 export default function register(kit) {
-  const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, hasRole, tableMeta, label, display } = kit;
+  const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, label, display } = kit;
   const { fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel } = kit;
 
   kit.nav('case', { order: 10, href: '#/cases', label: 'Cases' });
@@ -41,7 +41,7 @@ export default function register(kit) {
       groups: { assignment_group: { $in: '$user.groups' }, status: { $in: OPEN } },
       all: null,
     };
-    const params = new URLSearchParams({ limit: '100', sort: 'updated_at', order: 'desc' });
+    const params = new URLSearchParams({ ...pageParams(query, 100), sort: 'updated_at', order: 'desc' });
     if (filters[view]) params.set('filter', JSON.stringify(filters[view]));
     if (q) params.set('q', q);
     const data = await api('GET', `/api/t/case?${params}`);
@@ -87,6 +87,7 @@ export default function register(kit) {
             ),
           )
         : h('div', { class: 'empty' }, 'No cases found.'),
+      pager(data),
     );
   }
 
