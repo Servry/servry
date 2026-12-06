@@ -13,6 +13,15 @@ AGPL-3.0-or-later; there is no closed enterprise edition.
 yet. **Try it** with the [quickstart](docs/quickstart.md), and share what you find in an
 [issue](https://github.com/Servry/servry/issues/new/choose).
 
+## See it in action
+
+[![A 2½-minute tour of Servry: an agent logs a case, the SLA starts, a customer sees only what they may see, and the permission rules explain why](docs/media/servry-demo-preview.gif)](docs/media/servry-demo.mp4)
+
+**[▶ Watch the full product tour (2½ min, no sound, English captions)](docs/media/servry-demo.mp4)**: an agent
+logs a case, the SLA clocks start from the customer's contract, a reply goes to the customer and an internal
+note stays with staff, the customer sees only their own organisation's cases, and Servry explains which
+permission rules gave access. All data in the video is fictional demo data from `npm run demo`.
+
 ## The problems Servry solves
 
 | The problem | What Servry does about it |
