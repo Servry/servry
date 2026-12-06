@@ -10,7 +10,8 @@
 /** What the loaded modules added to the workspace (see the kit at the bottom). */
 const ext = {
   routes: new Map(), // first hash segment -> async (parts, query) => view
-  nav: new Map(), // table -> { order, href, label, hidden, staffOnly }
+  // Notifications have the bell in the top bar, so they need no menu item.
+  nav: new Map([['notification', { hidden: true }]]), // table -> { order, href, label, hidden, staffOnly }
   homes: [], // { path, table, priority }
   links: new Map(), // table -> { list, record, newTitle }
   actions: new Map(), // table -> [(row, run, result) => nodes]
@@ -196,6 +197,7 @@ async function loadSession() {
   refCache.clear();
   [state.me, state.meta] = await Promise.all([api('GET', '/api/me'), api('GET', '/api/meta')]);
   await loadModuleParts();
+  startNotifications();
 }
 
 /** Imports the web part of every loaded module once; a module whose part fails to load does not stop the rest. */
@@ -253,6 +255,113 @@ async function signOut() {
   else location.assign('/');
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Notifications (T20): a bell with the number of unread notifications; the panel lists the latest ones.
+
+const bell = { unread: 0, items: [], open: false, timer: null, email: null };
+
+async function refreshNotifications() {
+  if (!state.me) return;
+  try {
+    const r = await api('GET', '/api/notifications');
+    bell.items = r.items;
+    bell.unread = r.unread;
+  } catch {
+    return;
+  }
+  renderBell();
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && bell.open) {
+    bell.open = false;
+    renderBell();
+    document.querySelector('.bell')?.focus();
+  }
+});
+
+function startNotifications() {
+  if (bell.timer) clearInterval(bell.timer);
+  bell.open = false;
+  bell.email = null;
+  void refreshNotifications();
+  bell.timer = setInterval(() => void refreshNotifications(), 60_000);
+}
+
+async function openNotification(n) {
+  bell.open = false;
+  if (!n.read_at) await api('POST', `/api/notifications/${encodeURIComponent(n.id)}/read`).catch(() => null);
+  location.hash = recordLink(n.record_table, n.record_id);
+  await refreshNotifications();
+}
+
+function renderBell() {
+  const slot = document.getElementById('bell');
+  if (!slot) return;
+  const label = bell.unread ? `Notifications, ${bell.unread} unread` : 'Notifications';
+  const button = h(
+    'button',
+    {
+      class: 'bell link',
+      'aria-label': label,
+      'aria-expanded': String(bell.open),
+      'aria-controls': 'bell-panel',
+      title: label,
+      onclick: async () => {
+        bell.open = !bell.open;
+        if (bell.open && bell.email === null) bell.email = (await api('GET', '/api/notifications/preferences').catch(() => ({ email: false }))).email;
+        renderBell();
+      },
+    },
+    '🔔',
+    bell.unread ? h('span', { class: 'bell-count', 'aria-hidden': 'true' }, bell.unread > 99 ? '99+' : String(bell.unread)) : null,
+  );
+  const panel = bell.open
+    ? h(
+        'div',
+        { id: 'bell-panel', class: 'bell-panel card', role: 'region', 'aria-label': 'Notifications' },
+        h(
+          'div',
+          { class: 'bell-head' },
+          h('strong', {}, 'Notifications'),
+          bell.unread
+            ? h('button', { class: 'link', onclick: async () => { await api('POST', '/api/notifications/read-all'); await refreshNotifications(); } }, 'Mark all as read')
+            : null,
+        ),
+        bell.items.length
+          ? h(
+              'ul',
+              { class: 'bell-list' },
+              bell.items.map((n) =>
+                h(
+                  'li',
+                  { class: n.read_at ? '' : 'unread' },
+                  h('button', { class: 'link', onclick: () => openNotification(n) }, n.title),
+                  h('div', { class: 'muted' }, new Date(n.created_at).toLocaleString()),
+                ),
+              ),
+            )
+          : h('p', { class: 'muted' }, 'No notifications yet.'),
+        hasRole('staff')
+          ? h(
+              'label',
+              { class: 'bell-pref' },
+              h('input', {
+                type: 'checkbox',
+                checked: bell.email === true,
+                onchange: async (ev) => {
+                  bell.email = (await api('PUT', '/api/notifications/preferences', { email: ev.target.checked })).email;
+                  toast(bell.email ? 'Notifications will also be emailed to you' : 'Notifications are no longer emailed');
+                },
+              }),
+              ' Also email my notifications',
+            )
+          : null,
+      )
+    : null;
+  slot.replaceChildren(button, panel ?? '');
+}
+
 function renderWho() {
   const who = document.getElementById('who');
   const roleChips = roles()
@@ -277,14 +386,16 @@ function renderWho() {
       h('optgroup', { label: 'Staff' }, staff.map(opt)),
       h('optgroup', { label: 'Customers' }, customers.map(opt)),
     );
-    who.replaceChildren(h('span', { class: 'dev-flag', title: 'Development mode' }, 'dev'), select, ...roleChips);
+    who.replaceChildren(h('span', { id: 'bell', class: 'bell-slot' }), h('span', { class: 'dev-flag', title: 'Development mode' }, 'dev'), select, ...roleChips);
   } else {
     who.replaceChildren(
+      h('span', { id: 'bell', class: 'bell-slot' }),
       h('span', {}, state.me.subject.name),
       ...roleChips,
       h('button', { class: 'link', onclick: signOut }, 'Sign out'),
     );
   }
+  renderBell();
 }
 
 /** Tables in the menu for this user, in the order the modules asked for (tables without an order come last). */

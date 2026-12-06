@@ -57,7 +57,7 @@ permission rules gave access. All data in the video is fictional demo data from 
   OpenID Connect sign-in, SCIM provisioning and Helm today. No proprietary
   protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-integrations.md).
 - **What works today and what is next.** Servry Core, Case Management, CRM connectors and the first TM Forum
-  Open APIs work on SQLite, PostgreSQL and MySQL, with sign-in through OpenID Connect, email in and out, and a knowledge base. Notifications and more are listed
+  Open APIs work on SQLite, PostgreSQL and MySQL, with sign-in through OpenID Connect, email in and out, notifications and a knowledge base. The requester portal and more are listed
   under [Not built yet](#not-built-yet); the [roadmap](docs/09-target-architecture-and-releases.md) shows
   what Servry 1.0, 2.0 and 3.0 will contain.
 
@@ -116,7 +116,8 @@ others are not loaded. Each module has a setup guide.
 | Write answers down once: internal procedures for staff, published articles for requesters, linked to cases | `knowledge` | case-management | [Knowledge base](packages/knowledge/README.md) |
 | Turn alarms from Prometheus Alertmanager and Zabbix into cases, without duplicates | `alerts` | case-management | [Alerts](packages/alerts/README.md) |
 | Let AI agents work on cases under the same permissions | `core`: MCP server | — | [Connecting an AI agent](docs/mcp.md) |
-| Let customers open and answer cases by email, and email them replies and resolutions | `email` | case-management | [Email](docs/email.md) |
+| Let customers open and answer cases by email, and email them replies and resolutions | `email` | case-management | [Notifications](docs/notifications.md) | Who is notified of what, the bell, the API and notifications by email |
+| [Email](docs/email.md) |
 | Incidents, problems and changes (ITSM); from an alarm to the affected service | planned for 3.0 and 2.0 | | [Releases](docs/09-target-architecture-and-releases.md#releases) |
 
 Choose modules with `SERVRY_MODULES` (core is always on; without it, every module loads). The `modules`
@@ -164,7 +165,7 @@ for the pattern.
 
 ### Not built yet
 
-Notifications, reporting, translations of the user interface into other
+Reporting, a dedicated requester portal, translations of the user interface into other
 languages, and an admin UI for permission rules. Most of these are planned for Servry 1.0 in [the backlog](tasks/README.md).
 
 ## Contributing

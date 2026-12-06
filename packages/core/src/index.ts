@@ -32,3 +32,4 @@ export * from './attachments/routes.ts';
 export * from './mail/message.ts';
 export * from './mail/mime.ts';
 export * from './mail/smtp.ts';
+export * from './notifications.ts';

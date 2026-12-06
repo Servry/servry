@@ -53,7 +53,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T17](T17-task-index-and-queues.md) | Queues and "my work" across modules | milestone workspace and channels | T01 | done |
 | [T18](T18-email.md) | Email in and out | milestone workspace and channels | T01 | done |
 | [T19](T19-requester-portal.md) | Portal for requesters | milestone workspace and channels | T17 | open |
-| [T20](T20-notifications.md) | Notifications | milestone workspace and channels | T18 | open |
+| [T20](T20-notifications.md) | Notifications | milestone workspace and channels | T18 | done |
 | [T21](T21-knowledge-base.md) | Knowledge base | milestone workspace and channels | T01 | done |
 | [T22](T22-attachments.md) | Attachments in object storage | milestone workspace and channels | T01 | done |
 | [T23](T23-alert-to-case.md) | Alarm to case (Alertmanager and Zabbix) | milestone workspace and channels | T01 | done |

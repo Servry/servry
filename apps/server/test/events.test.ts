@@ -88,14 +88,15 @@ test('Changes arrive in the outbox as CloudEvents, in the same transaction, with
 
   await p.records.update(fatima, 'case', String(created.id), { status: 'in_progress' });
   events = (await outbox(p));
-  assert.deepEqual(events.map((x) => x.type), ['io.servry.case.created', 'io.servry.case.updated', 'io.servry.case.status_changed']);
+  // The requester (Eva) is notified of the status change (T20); notifications are records and emit events too.
+  assert.deepEqual(events.map((x) => x.type), ['io.servry.case.created', 'io.servry.case.updated', 'io.servry.notification.created', 'io.servry.case.status_changed']);
   const changes = (events[1].event.data as { changes: Record<string, { from: unknown; to: unknown }> }).changes;
   assert.deepEqual(changes.status, { from: 'new', to: 'in_progress' });
-  assert.deepEqual((events[2].event.data as { from: string; to: string }).to, 'in_progress');
+  assert.deepEqual((events[3].event.data as { from: string; to: string }).to, 'in_progress');
 
   // A failed change (resolving without a resolution) leaves no event behind.
   await assert.rejects(async () => await p.records.update(fatima, 'case', String(created.id), { status: 'resolved' }), /Fill in the resolution notes first/);
-  assert.equal((await outbox(p)).length, 3);
+  assert.equal((await outbox(p)).length, 4);
 
   // Secret fields (token hashes) are never included.
   await p.records.create(SYSTEM_SUBJECT, 'user', { name: 'New colleague', email: 'new@example.test', kind: 'staff', roles: ['agent'], active: true });
