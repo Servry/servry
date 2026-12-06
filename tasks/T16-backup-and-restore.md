@@ -1,6 +1,6 @@
 # T16 — Backup and restore
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone production-ready
 depends on: T07
