@@ -122,5 +122,5 @@ ends, and API tokens keep working.
 - Front-channel and back-channel logout from the provider: a session ends at **Sign out**, when it expires or
   when the user is deactivated in Servry.
 - More than one provider at a time.
-- With more than one Servry replica (planned in T05), a reused `state` is refused by the replica that saw it
-  first; the provider still refuses the reused code.
+- With more than one Servry replica, a reused `state` is only refused by the replica that saw it first. The
+  provider still refuses the reused authorization code, so the sign-in fails anyway.

@@ -1,7 +1,10 @@
 {{- /* SPDX-License-Identifier: AGPL-3.0-or-later */ -}}
 {{- include "servry.checkDatabase" . }}
-{{- if ne (int .Values.replicaCount) 1 }}
-{{- fail "Set replicaCount to 1. This chart currently supports one Servry replica; running more replicas is planned (T05)." }}
+{{- if lt (int .Values.replicaCount) 1 }}
+{{- fail "replicaCount must be at least 1." }}
+{{- end }}
+{{- if and (gt (int .Values.replicaCount) 1) (eq .Values.database.mode "sqlite") }}
+{{- fail "More than one replica needs PostgreSQL or MySQL (database.mode simple or connector); SQLite allows one writer. Set replicaCount to 1." }}
 {{- end }}
 {{- if and .Values.events.enabled (not .Values.events.sink) }}
 {{- fail "events.enabled requires events.sink (the URL of the broker or the Strimzi Kafka Bridge)." }}
@@ -25,10 +28,20 @@ metadata:
   labels:
     {{- include "servry.labels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicaCount }}
+  {{- if eq .Values.database.mode "sqlite" }}
   # One writer on the SQLite volume: stop the old pod first, then start the new one.
   strategy:
     type: Recreate
+  {{- else }}
+  # PostgreSQL or MySQL: start a new pod before an old one stops. Migrations run one pod at a time (a database
+  # lock) and one pod at a time delivers events (a lease), see docs/operations.md.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  {{- end }}
   selector:
     matchLabels:
       {{- include "servry.selectorLabels" . | nindent 6 }}

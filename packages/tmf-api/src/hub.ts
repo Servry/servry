@@ -16,7 +16,7 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { HookContext, Platform, Row, ServryModule, Subject, TableDef, TableHooks } from '@servry/core';
-import { NotFoundError, SYSTEM_SUBJECT, ValidationError, backoffMs, log, sendJson } from '@servry/core';
+import { Lease, NotFoundError, SYSTEM_SUBJECT, ValidationError, backoffMs, log, sendJson } from '@servry/core';
 import { bodyObject, tmfRoute, type TmfContext } from './base.ts';
 import { TMF621_BASE, toTicket } from './tmf621.ts';
 
@@ -378,6 +378,10 @@ export interface HubDispatcherOptions {
   batchSize?: number;
   /** Delivered and skipped notifications are removed after this many days. */
   retentionDays?: number;
+  /** With several Servry processes, only the holder of the 'tmf.hub' lease delivers; its duration (default 30 s). */
+  leaseMs?: number;
+  /** Id of this process for the lease; default processId(). */
+  owner?: string;
 }
 
 export interface HubFlushResult {
@@ -398,10 +402,12 @@ export class HubDispatcher {
   private opts: HubDispatcherOptions;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running: Promise<HubFlushResult> | null = null;
+  readonly lease: Lease;
 
   constructor(p: Platform, opts: HubDispatcherOptions = {}) {
     this.p = p;
     this.opts = opts;
+    this.lease = new Lease(p.store, 'tmf.hub', { durationMs: opts.leaseMs, owner: opts.owner, now: () => p.now() });
   }
 
   start(): void {
@@ -413,13 +419,15 @@ export class HubDispatcher {
     this.timer.unref();
   }
 
+  /** Stops delivering and gives up the lease, so another process takes over at once. */
   async stop(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     await this.running?.catch(() => undefined);
+    await this.lease.release().catch((err: unknown) => log.warn('Releasing the TMF hub lease failed', { error: err }));
   }
 
-  /** Delivers every notification that is due. Concurrent calls wait for the same round. */
+  /** Delivers every notification that is due, when this process holds the lease. Concurrent calls wait for the same round. */
   flush(): Promise<HubFlushResult> {
     if (!this.running) this.running = this.deliver().finally(() => (this.running = null));
     return this.running;
@@ -427,6 +435,8 @@ export class HubDispatcher {
 
   private async deliver(): Promise<HubFlushResult> {
     const result: HubFlushResult = { delivered: 0, failed: 0, dead: 0, skipped: 0 };
+    // One process at a time delivers, so notifications per subscription stay in order.
+    if (!(await this.lease.acquire())) return result;
     const store = this.p.store;
     const now = this.p.now();
     const stamp = now.toISOString();
@@ -441,9 +451,15 @@ export class HubDispatcher {
     );
     // Per subscription in order: once one notification fails, later ones for that subscription wait too.
     const blocked = new Set<string>();
+    let renewed = Date.now();
     for (const r of rows) {
       const sub = String(r.subscription);
       if (blocked.has(sub)) continue;
+      // A long round renews the lease on the way; when it was lost, the rest is left to the new holder.
+      if (Date.now() - renewed > this.lease.durationMs / 3) {
+        if (!(await this.lease.acquire())) break;
+        renewed = Date.now();
+      }
       const outcome = await this.deliverOne(r);
       if (outcome === 'skipped') {
         await store.run(`UPDATE "tmf_hub_delivery" SET "status" = 'skipped', "updated_at" = ? WHERE "id" = ?`, [stamp, String(r.id)]);

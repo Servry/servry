@@ -208,6 +208,35 @@ export class Store {
     await this.get('SELECT 1 AS ok');
   }
 
+  /**
+   * Runs fn while holding a named lock in the database, so that several Servry processes on the same database do
+   * fn one at a time (for example migrations at start-up). The lock lives on one dedicated connection, so the
+   * pool needs at least two connections; fn uses the others. Waits up to timeoutMs for the lock, polling, and
+   * calls onWait once when it has to wait. SQLite runs fn directly: one process writes to a SQLite file.
+   */
+  async withLock<T>(name: string, fn: () => Promise<T>, opts: { timeoutMs?: number; pollMs?: number; onWait?: () => void } = {}): Promise<T> {
+    if (this.dialect.name === 'sqlite') return fn();
+    const conn = await this.driver.acquire();
+    const db = { query: (sql: string, params: SqlValue[] = []) => conn.query(this.dialect.sql(sql), params) };
+    try {
+      const deadline = Date.now() + (opts.timeoutMs ?? 600_000);
+      let waited = false;
+      while (!(await this.dialect.tryLock(db, name))) {
+        if (!waited) opts.onWait?.();
+        waited = true;
+        if (Date.now() > deadline) throw new Error(`Timed out waiting for the database lock '${name}'`);
+        await new Promise((done) => setTimeout(done, opts.pollMs ?? 500));
+      }
+      try {
+        return await fn();
+      } finally {
+        await this.dialect.unlock(db, name);
+      }
+    } finally {
+      conn.release();
+    }
+  }
+
   async close(): Promise<void> {
     await this.driver.close();
   }

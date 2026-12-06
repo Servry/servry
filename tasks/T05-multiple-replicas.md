@@ -1,7 +1,7 @@
 # T05 — Multiple replicas: locking for the outbox and migrations
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone production-ready
 depends on: T04, T29
 

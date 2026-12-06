@@ -183,20 +183,28 @@ export class Platform {
     try {
       p = new Platform(opts, store);
       const modules = p.modules.map((m) => ({ name: m.name, migrations: m.migrations ?? [] }));
-      // Check first, read-only: a database that is newer than the code is refused before anything is written to it.
-      await checkRegistry(store, modules, p.version);
-      await store.prepareForWrites();
-      await ensureRegistry(store);
-      await store.migrate(p.schema, p.access.referencedFields());
-      await runPendingMigrations(store, modules, p.version, {
-        now: () => p.now(),
-        onApplied: (module, m, ms) => log.info(`Migration ${module} ${String(m.number).padStart(4, '0')} (${m.name}) applied in ${Math.round(ms)} ms`),
-      });
+      // One process at a time: replicas that start together migrate one after the other (T05). The next one
+      // finds the database up to date.
+      await store.withLock(
+        'servry.migrate',
+        async () => {
+          // Check first, read-only: a database that is newer than the code is refused before anything is written to it.
+          await checkRegistry(store, modules, p.version);
+          await store.prepareForWrites();
+          await ensureRegistry(store);
+          await store.migrate(p.schema, p.access.referencedFields());
+          await runPendingMigrations(store, modules, p.version, {
+            now: () => p.now(),
+            onApplied: (module, m, ms) => log.info(`Migration ${module} ${String(m.number).padStart(4, '0')} (${m.name}) applied in ${Math.round(ms)} ms`),
+          });
+          await p.ensureSystemUser();
+        },
+        { onWait: () => log.info('Another Servry process is migrating the database; waiting for it to finish') },
+      );
     } catch (err) {
       await store.close();
       throw err;
     }
-    await p.ensureSystemUser();
     for (const m of p.modules) await m.onReady?.(p);
     return p;
   }

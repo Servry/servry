@@ -164,10 +164,8 @@ async function shutdown(signal: string): Promise<void> {
   setTimeout(() => process.exit(1), 25_000).unref();
   await new Promise<void>((done) => server.close(() => done()));
   await platform.stopServices();
-  if (dispatcher) {
-    await dispatcher.stop();
-    await Promise.race([dispatcher.flush(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);
-  }
+  // One last delivery round (what fails stays in the outbox), then give up the lease so another replica takes over.
+  if (dispatcher) await dispatcher.stop(5000);
   // Telemetry before the database: the last metrics export still reads from the database (e.g. open cases).
   log.info('Servry has stopped.');
   await Promise.race([telemetry.shutdown(), new Promise((done) => setTimeout(done, 5000))]).catch(() => undefined);

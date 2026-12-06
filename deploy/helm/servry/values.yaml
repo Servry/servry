@@ -12,9 +12,13 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# This chart currently supports one Servry replica (the chart enforces it). Running more replicas, with
-# PostgreSQL or MySQL, is planned (T05).
+# Number of Servry pods. More than one needs PostgreSQL or MySQL (database.mode simple or connector); with SQLite
+# the chart refuses. With more than one, a PodDisruptionBudget keeps at least one pod running during node drains.
 replicaCount: 1
+
+podDisruptionBudget:
+  # Created when replicaCount is more than 1.
+  minAvailable: 1
 
 servry:
   # Demos only: sign in without a password through the user switcher. Never in production.
