@@ -49,7 +49,8 @@ export default function register(kit) {
 
 | Building blocks | |
 |---|---|
-| `h`, `api`, `toast`, `errorBox`, `noAccess`, `rerender`, `setQuery`, `searchBox` | DOM, API calls and page helpers |
+| `h`, `api`, `toast`, `errorBox`, `noAccess`, `rerender`, `setQuery`, `searchBox` | DOM, API calls and page helpers (`setQuery` goes back to the first page for any key other than `page`) |
+| `pageParams(query, size)`, `pager(data)` | Paging for a list: `limit` and `offset` for the REST API from `?page=`, and the range, total and First/Previous/Next controls for its response |
 | `hasRole`, `tableMeta`, `fieldMeta`, `label`, `display`, `shortId` | The signed-in user and the table metadata from `/api/meta` |
 | `fmtDate`, `fmtRelative`, `statusBadge`, `slaBadge`, `slaMeter` | Formatting, status and SLA display |
 | `recordForm`, `formView`, `timelineView`, `explainPanel` | Forms, the timeline and the access explanation |
