@@ -113,7 +113,8 @@ node apps/server/src/main.ts modules
 ```
 
 In Helm, set `servry.modules`, for example `--set 'servry.modules={case-management,tmf-api}'`. Switching a module
-off keeps its data. How the modules are cut and why: [10 – Modules and packaging](docs/10-modules-and-packaging.md).
+off keeps its data. To leave the code of other modules out of the container image altogether, build it with a
+selection: `docker build -f Containerfile --build-arg SERVRY_MODULES=case-management,tmf-api -t servry-slim .` How the modules are cut and why: [10 – Modules and packaging](docs/10-modules-and-packaging.md).
 
 | Package | What it does |
 |---|---|

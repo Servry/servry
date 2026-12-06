@@ -3,37 +3,57 @@
 // A module that is not selected is not imported: its routes, hooks and background services don't exist.
 // See docs/10-modules-and-packaging.md.
 
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { coreModule } from '@servry/core';
 import type { ServryModule } from '@servry/core';
 
 export interface ModuleEntry {
   name: string;
+  /** The package folder, relative to the repository root; a slim image leaves the folders of other modules out. */
+  dir: string;
   load: () => Promise<ServryModule>;
 }
 
-/** Every module in this distribution, in a sensible loading order. Core is always loaded. */
+/** Root of the repository or of the image (/app). */
+export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+/** Every module of the distribution, in a sensible loading order. Core is always loaded. */
 export const AVAILABLE_MODULES: ModuleEntry[] = [
-  { name: 'core', load: async () => coreModule },
-  { name: 'case-management', load: async () => (await import('@servry/case-management')).caseManagementModule },
-  { name: 'crm-connectors', load: async () => (await import('@servry/crm-connectors')).crmConnectorsModule },
-  { name: 'tmf-api', load: async () => (await import('@servry/tmf-api')).tmfApiModule },
+  { name: 'core', dir: 'packages/core', load: async () => coreModule },
+  { name: 'case-management', dir: 'packages/case-management', load: async () => (await import('@servry/case-management')).caseManagementModule },
+  { name: 'crm-connectors', dir: 'packages/crm-connectors', load: async () => (await import('@servry/crm-connectors')).crmConnectorsModule },
+  { name: 'tmf-api', dir: 'packages/tmf-api', load: async () => (await import('@servry/tmf-api')).tmfApiModule },
 ];
+
+/** Whether a module's code is present: a slim image (Containerfile, SERVRY_MODULES build argument) leaves some out. */
+export function isInstalled(entry: ModuleEntry, root: string = ROOT): boolean {
+  return existsSync(join(root, entry.dir, 'package.json'));
+}
 
 /** A selection that cannot be loaded; the message is safe to show and says what to change. */
 export class ModuleSelectionError extends Error {}
 
 /**
- * Turns the value of SERVRY_MODULES into module names. Undefined or empty means every module; 'core' alone means
- * only the engine. Names are separated by commas or spaces; core is always included.
+ * Turns the value of SERVRY_MODULES into module names. Undefined or empty means every installed module; 'core' alone
+ * means only the engine. Names are separated by commas or spaces; core is always included.
  */
-export function parseSelection(value: string | undefined): string[] {
+export function parseSelection(value: string | undefined, root: string = ROOT): string[] {
   const all = AVAILABLE_MODULES.map((m) => m.name);
-  if (value === undefined || !value.trim()) return all;
+  const installed = AVAILABLE_MODULES.filter((m) => isInstalled(m, root)).map((m) => m.name);
+  if (value === undefined || !value.trim()) return installed;
   const names = value.split(/[\s,]+/).map((n) => n.trim()).filter(Boolean);
   const unknown = names.filter((n) => !all.includes(n));
   if (unknown.length) {
     throw new ModuleSelectionError(
       `Unknown module ${unknown.map((n) => JSON.stringify(n.slice(0, 64))).join(', ')} in SERVRY_MODULES. Available: ${all.join(', ')}.`,
+    );
+  }
+  const missing = names.filter((n) => !installed.includes(n));
+  if (missing.length) {
+    throw new ModuleSelectionError(
+      `Module ${missing.join(', ')} is not installed here: this image was built without it. Installed: ${installed.join(', ')}.`,
     );
   }
   // Keep the catalogue order, so the same selection always loads in the same order.
@@ -53,9 +73,9 @@ export async function loadModules(selection?: string): Promise<ServryModule[]> {
   return modules;
 }
 
-/** Every module of the distribution, for the help command. */
+/** Every installed module, for the help command. */
 export function loadAllModules(): Promise<ServryModule[]> {
-  return Promise.all(AVAILABLE_MODULES.map((e) => e.load()));
+  return Promise.all(AVAILABLE_MODULES.filter((e) => isInstalled(e)).map((e) => e.load()));
 }
 
 export interface ModuleDescription {
@@ -63,6 +83,7 @@ export interface ModuleDescription {
   label: string;
   version: string;
   enabled: boolean;
+  installed: boolean;
   summary: string;
   needs: string[];
   docs: string | null;
@@ -78,20 +99,25 @@ export async function describeModules(selection: string | undefined): Promise<{ 
     if (!(err instanceof ModuleSelectionError)) throw err;
     error = err.message;
   }
-  const modules = (await loadAllModules()).map((m) => ({
-    name: m.name,
-    label: m.label,
-    version: m.version,
-    enabled: enabled.includes(m.name),
-    summary: m.summary ?? m.description ?? '',
-    needs: (m.dependsOn ?? []).filter((d) => d !== 'core'),
-    docs: m.docs ?? null,
-  }));
+  const loaded = new Map((await loadAllModules()).map((m) => [m.name, m]));
+  const modules: ModuleDescription[] = AVAILABLE_MODULES.map((e) => {
+    const m = loaded.get(e.name);
+    return {
+      name: e.name,
+      label: m?.label ?? e.name,
+      version: m?.version ?? '',
+      enabled: !!m && enabled.includes(e.name),
+      installed: !!m,
+      summary: m ? (m.summary ?? m.description ?? '') : 'Not installed: this image was built without this module.',
+      needs: (m?.dependsOn ?? []).filter((d) => d !== 'core'),
+      docs: m?.docs ?? null,
+    };
+  });
   if (!error) {
     const missing = modules.filter((m) => m.enabled).flatMap((m) => m.needs.filter((n) => !enabled.includes(n)).map((n) => `${m.name} needs ${n}`));
     if (missing.length) error = `${missing.join('; ')}: add the missing modules to SERVRY_MODULES.`;
   }
-  return { selection: selection?.trim() ? selection.trim() : '(not set: every module loads)', error, modules };
+  return { selection: selection?.trim() ? selection.trim() : '(not set: every installed module loads)', error, modules };
 }
 
 export function formatModules(d: Awaited<ReturnType<typeof describeModules>>): string {
@@ -99,9 +125,9 @@ export function formatModules(d: Awaited<ReturnType<typeof describeModules>>): s
   if (d.error) lines.push(`Problem: ${d.error}`);
   lines.push('');
   for (const m of d.modules) {
-    lines.push(`${m.enabled ? '[on] ' : '[off]'} ${m.name} (${m.label} ${m.version})`);
+    lines.push(m.installed ? `${m.enabled ? '[on] ' : '[off]'} ${m.name} (${m.label} ${m.version})` : `[n/a] ${m.name}`);
     if (m.summary) lines.push(`      ${m.summary}`);
-    lines.push(`      Needs: ${m.needs.length ? m.needs.join(', ') : m.name === 'core' ? 'nothing else' : 'core only'}`);
+    if (m.installed) lines.push(`      Needs: ${m.needs.length ? m.needs.join(', ') : m.name === 'core' ? 'nothing else' : 'core only'}`);
     if (m.docs) lines.push(`      Setup guide: ${m.docs}`);
     lines.push('');
   }

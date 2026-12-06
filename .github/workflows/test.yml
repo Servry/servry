@@ -101,6 +101,13 @@ jobs:
       - run: scripts/ci/smoke-test.sh http://127.0.0.1:4310 http://127.0.0.1:9464 docker exec servry-ci
       - if: failure()
         run: docker logs servry-ci
+      # A slim image with only the engine: the other modules' code must be gone and the server must say so.
+      - run: docker build -f Containerfile --build-arg SERVRY_MODULES=core -t servry:ci-core .
+      - run: |
+          docker run --rm servry:ci-core sh -c '! ls packages/case-management packages/tmf-api packages/crm-connectors 2>/dev/null'
+          docker run --rm servry:ci-core node apps/server/src/main.ts modules | tee modules.txt
+          grep -q '^\[on\]  core' modules.txt
+          grep -q '^\[n/a\] case-management' modules.txt
 
   # The hard rules from AGENTS.md that a machine can check: no npm dependencies,
   # TypeScript without a build step and the SPDX header. See scripts/check-rules.ts.

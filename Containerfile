@@ -4,6 +4,10 @@
 #
 #   docker build -f Containerfile -t servry .        or        podman build -t servry .
 #   docker run -p 4310:4310 -p 9464:9464 -v servry-data:/data servry
+#
+# A slim image with only some modules: the code of the other modules is not in the image at all.
+#   docker build -f Containerfile --build-arg SERVRY_MODULES=case-management,tmf-api -t servry-slim .
+# Core is always included; a missing dependency stops the build. See docs/10-modules-and-packaging.md.
 
 # Pinned to a version and digest so a release can be rebuilt and verified; Dependabot proposes updates.
 FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
@@ -12,6 +16,9 @@ LABEL org.opencontainers.image.title="Servry" \
       org.opencontainers.image.description="Servry — service you own. Open-source service management." \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.source="https://github.com/Servry/servry"
+
+# Modules to include; empty = every module.
+ARG SERVRY_MODULES=""
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -27,8 +34,12 @@ COPY apps ./apps
 # Only the links between the project's own packages; nothing is downloaded from the internet.
 RUN npm ci --offline --omit=dev --no-audit --no-fund \
  && npm cache clean --force \
+ && node apps/server/src/slim.ts "$SERVRY_MODULES" \
  && mkdir -p /data \
  && chown node:node /data
+
+# The image's own selection is the default; set SERVRY_MODULES at run time to load fewer of the included modules.
+ENV SERVRY_MODULES=${SERVRY_MODULES}
 
 USER node
 VOLUME ["/data"]
