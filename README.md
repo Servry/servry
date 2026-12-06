@@ -92,6 +92,29 @@ Bridge with `SERVRY_EVENTS_SINK`; OpenTelemetry traces, metrics and logs over OT
 
 ## Modules
 
+Servry is a set of modules on one engine. Pick the modules for your problem and switch on only those; the
+others are not loaded. Each module has a setup guide.
+
+| Your problem | Module | Needs | Setup guide |
+|---|---|---|---|
+| Handle customer questions and complaints, with SLAs per contract and a customer portal where everyone sees only what they may | `case-management` | core | [Case Management](packages/case-management/README.md) |
+| Drive the service desk from a workflow or automation tool (Temporal, Flowable, Operaton, n8n) or a script | `core`: REST API and CloudEvents | — | [Core](packages/core/README.md#drive-it-from-a-workflow-or-automation-tool) |
+| Keep accounts, contacts and SLA levels in sync with your CRM | `crm-connectors` | case-management | [CRM connectors](packages/crm-connectors/README.md) |
+| Let OSS/BSS and telecom systems open and follow tickets through TM Forum Open APIs | `tmf-api` | case-management | [TM Forum Open APIs](packages/tmf-api/README.md) |
+| Turn monitoring alarms into cases, handle cases by email, let AI agents work on cases | planned for 1.0 | | [Backlog](tasks/README.md) |
+| Incidents, problems and changes (ITSM); from an alarm to the affected service | planned for 3.0 and 2.0 | | [Releases](docs/09-target-architecture-and-releases.md#releases) |
+
+Choose modules with `SERVRY_MODULES` (core is always on; without it, every module loads). The `modules`
+command shows what each module solves, what it needs and whether it is on:
+
+```sh
+SERVRY_MODULES=case-management,tmf-api npm start
+node apps/server/src/main.ts modules
+```
+
+In Helm, set `servry.modules`, for example `--set 'servry.modules={case-management,tmf-api}'`. Switching a module
+off keeps its data. How the modules are cut and why: [10 – Modules and packaging](docs/10-modules-and-packaging.md).
+
 | Package | What it does |
 |---|---|
 | [`packages/core`](packages/core) | Data model as metadata, storage on SQLite, PostgreSQL and MySQL with migrations, the **access-control model**, SLA engine (business hours, time zones, holidays, pausing), records with an audit timeline, REST API, CloudEvents outbox, Prometheus metrics and OpenTelemetry |
@@ -103,7 +126,7 @@ Bridge with `SERVRY_EVENTS_SINK`; OpenTelemetry traces, metrics and logs over OT
 | [`deploy/helm/servry`](deploy/helm/servry) | Helm chart with probes, a hardened pod, ServiceMonitor and alerts, events to Knative or Strimzi, OpenTelemetry to a Collector |
 
 A module provides tables, permission rules, hooks for business logic, derived user attributes, API routes,
-metrics and sample data. See [`packages/case-management/src/index.ts`](packages/case-management/src/index.ts)
+background services, metrics and sample data. See [`packages/case-management/src/index.ts`](packages/case-management/src/index.ts)
 for the pattern.
 
 ### What Case Management does today

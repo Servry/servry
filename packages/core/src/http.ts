@@ -143,7 +143,15 @@ function coreRoutes(opts: ServerOptions): Route[] {
           };
         }
         return {
-          modules: platform.modules.map((m) => ({ name: m.name, label: m.label, version: m.version, description: m.description ?? '' })),
+          modules: platform.modules.map((m) => ({
+            name: m.name,
+            label: m.label,
+            version: m.version,
+            description: m.description ?? '',
+            summary: m.summary ?? '',
+            docs: m.docs ?? null,
+            dependsOn: m.dependsOn ?? [],
+          })),
           tables,
         };
       },

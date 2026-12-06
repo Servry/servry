@@ -21,6 +21,9 @@ servry:
   dev: false
   # Load sample data into an empty database.
   seed: false
+  # Modules to load (SERVRY_MODULES), for example [case-management, tmf-api]. Core is always on.
+  # Empty: every module in the image. [core]: only the engine. See docs/10-modules-and-packaging.md.
+  modules: []
   # Existing Secret with SERVRY_CRM_* variables for CRM connectors (loaded as envFrom).
   crmSecretName: ""
   extraEnv: []

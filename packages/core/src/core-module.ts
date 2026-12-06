@@ -10,6 +10,8 @@ export const coreModule: ServryModule = {
   label: 'Core',
   version: '0.1.0',
   description: 'Users, groups, permissions and SLA policies',
+  summary: 'The engine: records with permissions, an audit timeline and SLAs, driven through the REST API and CloudEvents by people, tools and workflow engines.',
+  docs: 'packages/core/README.md',
   migrations,
   tables: [
     {

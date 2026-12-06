@@ -8,7 +8,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SYSTEM_SUBJECT, dbConfigFromEnv } from '@servry/core';
-import { createPlatform } from './app.ts';
+import { ModuleSelectionError, createPlatform, loadModules } from './app.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const database = dbConfigFromEnv(process.env, resolve(here, '../../../data/servry.db'));
@@ -29,7 +29,12 @@ const name = option('name')?.trim();
 const email = option('email')?.trim().toLowerCase();
 if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) usage();
 
-const platform = await createPlatform({ db: database.db, dbOptions: database.options });
+const modules = await loadModules(process.env.SERVRY_MODULES).catch((err: unknown) => {
+  if (!(err instanceof ModuleSelectionError)) throw err;
+  console.error(err.message);
+  process.exit(1);
+});
+const platform = await createPlatform({ db: database.db, dbOptions: database.options, modules });
 if ((await platform.records.find('user', { email })).length) {
   console.error(`A user with email address ${email} already exists.`);
   process.exit(1);

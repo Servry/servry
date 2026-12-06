@@ -56,6 +56,8 @@ export const crmConnectorsModule: ServryModule = {
   label: 'CRM connectors',
   version: '0.1.0',
   description: 'Synchronise accounts, contacts and SLA tiers with an external CRM',
+  summary: 'Keep accounts, contacts and SLA levels in sync with your CRM through its JSON/REST API or a CloudEvents webhook.',
+  docs: 'packages/crm-connectors/README.md',
   dependsOn: ['core', 'case-management'],
   migrations,
   tables: [

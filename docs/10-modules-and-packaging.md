@@ -1,8 +1,8 @@
 # 10 – Modules and packaging
 
-**Status:** proposal for the 1.0 alpha series (alpha.2). One choice is open for the project owner: the
-[repository layout](#repository-layout--decision-needed). Everything else follows from decisions already made
-("split into modules on a shared core", 2 December 2026) and can be built now.
+**Status:** accepted for the 1.0 alpha series (alpha.2). The project owner chose the
+[repository layout](#repository-layout--decided-a) on 6 December 2026 ([decision 12](06-risks-and-decisions.md#12-repository-layout-for-modules--decided-a-one-repository-separate-packages)).
+Everything else follows from decisions already made ("split into modules on a shared core", 2 December 2026).
 
 ## Why
 
@@ -113,7 +113,7 @@ This is the map the README shows. "Planned" items link to the backlog.
 
 ## Choosing modules when you run Servry
 
-Planned for alpha.2 (closes G1 and G2):
+Built for alpha.2 (closes G1 and G2):
 
 - `SERVRY_MODULES` lists the modules to load, for example `SERVRY_MODULES=case-management,tmf-api`. Core is
   always loaded. Without the variable, every module of the distribution loads, so existing installations keep
@@ -127,7 +127,7 @@ Planned for alpha.2 (closes G1 and G2):
   it needs, whether it is switched on and where its setup guide is. `/api/meta` carries the same summary.
 - The Helm chart gets a `modules` value that sets `SERVRY_MODULES`.
 
-## Repository layout — decision needed
+## Repository layout — decided: A
 
 | | A. One repository, separate packages (now) | B. A repository per module | C. Mixed |
 |---|---|---|---|
@@ -137,7 +137,7 @@ Planned for alpha.2 (closes G1 and G2):
 | **Release policy** (lockstep SemVer, decided 5 December) | Unchanged | Has to be replaced by a compatibility matrix | Partly replaced |
 | **Cost now** | Low | High: CI, release pipeline, migration tests and rules checks per repository | Medium |
 
-**Recommendation: A for the 1.0 series.** The module contract still changes almost every week in the alpha. Every
+**Decision: A for the 1.0 series** (project owner, 6 December 2026). The module contract still changes almost every week in the alpha. Every
 change to it would otherwise need coordinated pull requests and releases across repositories, while one
 repository tests every module against every core change in one pull request. Because packages have no
 dependencies and no build step, moving one to its own repository later is a `git subtree split` with its history.
@@ -150,10 +150,10 @@ what you install and run: run-time selection now, published packages and per-sel
 | Step | What | Gaps | When |
 |---|---|---|---|
 | 1 | This document | — | alpha.2 |
-| 2 | Module selection, background services in the contract, `modules` help command, Helm value | G1, G2 | alpha.2 |
-| 3 | README with the problem → module map; a setup guide per module | G8 | alpha.2 |
-| 4 | Workspace follows the loaded modules | G3 | alpha.2 or alpha.3 |
-| 5 | Publish packages and build images per module selection (after the decision above) | G4, G5 | before 1.0 |
+| 2 | Module selection, background services in the contract, `modules` help command, Helm value | G1, G2 | alpha.2, done |
+| 3 | README with the problem → module map; a setup guide per module | G8 | alpha.2, done |
+| 4 | Workspace follows the loaded modules. Done: the start page and case views work without Case Management. Still to do: modules contribute their own views and navigation | G3 | alpha.2 and alpha.3 |
+| 5 | Publish packages and build images per module selection | G4, G5 | before 1.0 |
 | 6 | Revisit the split of customer data and case handling when the next domain module needs accounts | G6, G7 | with ITSM or service assurance |
 
 Step 6 waits on purpose: splitting now would be guessing at a boundary that the second domain module will show.

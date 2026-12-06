@@ -19,6 +19,8 @@ export const caseManagementModule: ServryModule = {
   label: 'Case Management',
   version: '0.1.0',
   description: 'Accounts, contacts, contracts, cases with SLAs and a customer portal',
+  summary: 'Handle customer questions and complaints, with SLAs per contract and a customer portal where everyone sees only what they may.',
+  docs: 'packages/case-management/README.md',
   dependsOn: ['core'],
   tables,
   migrations,

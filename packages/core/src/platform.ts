@@ -69,11 +69,26 @@ export interface Route {
   formatError?: (status: number, message: string, details?: unknown) => unknown;
 }
 
+/**
+ * Background work of a module, such as delivering notifications. The server starts the services of the loaded
+ * modules after start-up and stops them, in reverse order, when it shuts down.
+ */
+export interface ModuleService {
+  /** Short name for logs, for example 'tmf-hub'. */
+  name: string;
+  start(): void | Promise<void>;
+  stop(): Promise<void>;
+}
+
 export interface ServryModule {
   name: string;
   label: string;
   version: string;
   description?: string;
+  /** The problem this module solves, in one sentence, for the `modules` help command and /api/meta. */
+  summary?: string;
+  /** Where the setup guide is: a path in the repository (for example packages/core/README.md) or an https URL. */
+  docs?: string;
   dependsOn?: string[];
   tables?: TableDef[];
   /** Add fields to tables of other modules. */
@@ -92,6 +107,8 @@ export interface ServryModule {
   migrations?: Migration[];
   /** The module's own Prometheus metrics; runs on every scrape of /metrics. */
   metrics?: (platform: Platform) => MetricFamily[] | Promise<MetricFamily[]>;
+  /** Background services; created and started by Platform.startServices(), stopped by stopServices(). */
+  services?: (platform: Platform) => ModuleService[];
 }
 
 export interface PlatformOptions {
@@ -147,6 +164,7 @@ export class Platform {
   private clock: () => Date;
   private hooks = new Map<string, TableHooks[]>();
   private enrichers: SubjectEnricher[] = [];
+  private running: ModuleService[] = [];
 
   /**
    * Builds a platform: schema and policies first, then the database: the registry check (read-only; refuses a
@@ -202,6 +220,27 @@ export class Platform {
       this.enrichers.push(...(m.subjectEnrichers ?? []));
     }
     this.registerMetrics();
+  }
+
+  /** Creates and starts the background services of the loaded modules, in module order. Returns their names. */
+  async startServices(): Promise<string[]> {
+    if (this.running.length) return this.running.map((s) => s.name);
+    for (const m of this.modules) {
+      for (const service of m.services?.(this) ?? []) {
+        await service.start();
+        this.running.push(service);
+      }
+    }
+    return this.running.map((s) => s.name);
+  }
+
+  /** Stops the running background services in reverse order; one failing service does not stop the others. */
+  async stopServices(): Promise<void> {
+    const services = this.running.reverse();
+    this.running = [];
+    for (const service of services) {
+      await service.stop().catch((err: unknown) => log.error(`Stopping service ${service.name} failed`, { error: err }));
+    }
   }
 
   /** Closes the database. */
