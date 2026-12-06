@@ -42,8 +42,8 @@ export default function register(kit) {
 | Add to the workspace | |
 |---|---|
 | `page(segment, (parts, query) => node)` | A page under `#/<segment>/...` |
-| `nav(table, { order, href, label, hidden, staffOnly })` | How a table appears in the menu; lower `order` first, tables without one last |
-| `home(path, { table, priority })` | A start page; the highest priority whose table the user can see wins |
+| `nav(table, { order, href, label, hidden, staffOnly, when })` | How a table appears in the menu; lower `order` first, tables without one last; `label` may be a function; `when()` returning false hides it for this user |
+| `home(path, { table, priority, when })` | A start page; the highest priority whose table the user can see (and whose `when()` is true) wins |
 | `links(table, { list, record, newTitle })` | Where a table's list and records live; generic links to `#/t/<table>/<id>` are redirected there |
 | `actions(table, (row, run, result) => nodes)` | Extra buttons on a record page; `run(text, fn)` makes a button that shows errors in `result` |
 | `refFilter('table.field', filter)` | Limits the options of a reference field, for example `{ kind: 'staff' }` |
@@ -53,7 +53,7 @@ export default function register(kit) {
 |---|---|
 | `h`, `api`, `toast`, `errorBox`, `noAccess`, `rerender`, `setQuery`, `searchBox` | DOM, API calls and page helpers (`setQuery` goes back to the first page for any key other than `page`) |
 | `pageParams(query, size)`, `pager(data)` | Paging for a list: `limit` and `offset` for the REST API from `?page=`, and the range, total and First/Previous/Next controls for its response |
-| `hasRole`, `tableMeta`, `fieldMeta`, `label`, `display`, `shortId` | The signed-in user and the table metadata from `/api/meta` |
+| `hasRole`, `me`, `tableMeta`, `fieldMeta`, `label`, `display`, `shortId` | The signed-in user and the table metadata from `/api/meta` |
 | `fmtDate`, `fmtRelative`, `statusBadge`, `slaBadge`, `slaMeter` | Formatting, status and SLA display |
 | `recordForm`, `formView`, `timelineView`, `explainPanel` | Forms, the timeline and the access explanation |
 

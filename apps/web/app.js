@@ -11,8 +11,8 @@
 const ext = {
   routes: new Map(), // first hash segment -> async (parts, query) => view
   // Notifications have the bell in the top bar, so they need no menu item.
-  nav: new Map([['notification', { hidden: true }]]), // table -> { order, href, label, hidden, staffOnly }
-  homes: [], // { path, table, priority }
+  nav: new Map([['notification', { hidden: true }]]), // table -> { order, href, label, hidden, staffOnly, when }
+  homes: [], // { path, table, priority, when }
   links: new Map(), // table -> { list, record, newTitle }
   actions: new Map(), // table -> [(row, run, result) => nodes]
   refFilters: new Map(), // 'table.field' -> filter
@@ -83,6 +83,11 @@ function fmtMinutes(m) {
 }
 
 const roles = () => state.me?.subject.roles ?? [];
+/** A menu label; modules may give a function so the label can follow the signed-in user. */
+const navLabel = (t) => {
+  const l = ext.nav.get(t)?.label;
+  return (typeof l === 'function' ? l() : l) ?? tableMeta(t).label;
+};
 const hasRole = (r) => roles().includes(r);
 const tableMeta = (t) => state.meta?.tables[t];
 const fieldMeta = (t, f) => tableMeta(t)?.fields.find((x) => x.name === f) || tableMeta(t)?.computed.find((x) => x.name === f);
@@ -403,7 +408,7 @@ function navTables() {
   const staff = hasRole('staff');
   const visible = Object.keys(state.meta.tables).filter((t) => {
     const n = ext.nav.get(t);
-    return !n?.hidden && (staff || !n?.staffOnly);
+    return !n?.hidden && (staff || !n?.staffOnly) && (!n?.when || n.when());
   });
   return visible.sort((a, b) => (ext.nav.get(a)?.order ?? 1000) - (ext.nav.get(b)?.order ?? 1000));
 }
@@ -413,7 +418,7 @@ function renderNav(parts) {
   const link = (href, text) => h('a', { href, class: current === href || current.startsWith(`${href}/`) ? 'active' : '' }, text);
   document.getElementById('nav').replaceChildren(
     ...(hasRole('staff') && taskTables().length ? [link('#/work', 'My work')] : []),
-    ...navTables().map((t) => link(ext.nav.get(t)?.href ?? `#/t/${t}`, ext.nav.get(t)?.label ?? tableMeta(t).label)),
+    ...navTables().map((t) => link(ext.nav.get(t)?.href ?? `#/t/${t}`, navLabel(t))),
     link('#/policies', 'Permissions'),
   );
 }
@@ -421,7 +426,7 @@ function renderNav(parts) {
 /** Start page: the home page of a loaded module whose table this user can see, otherwise the first menu item. */
 function homePath() {
   const tables = state.meta?.tables ?? {};
-  const home = ext.homes.filter((x) => !x.table || tables[x.table]).sort((a, b) => b.priority - a.priority)[0];
+  const home = ext.homes.filter((x) => (!x.table || tables[x.table]) && (!x.when || x.when())).sort((a, b) => b.priority - a.priority)[0];
   if (home) return home.path;
   const first = state.meta ? navTables()[0] : null;
   return first ? listLink(first).slice(1) : '/policies';
@@ -967,7 +972,7 @@ async function formView(table, id) {
   return h(
     'section',
     {},
-    h('a', { class: 'back', href: listHref }, `← ${ext.nav.get(table)?.label ?? t.label}`),
+    h('a', { class: 'back', href: listHref }, `← ${navLabel(table)}`),
     h('div', { class: 'page-head' }, h('h1', {}, title), isNew ? null : extraActions(table, row)),
     h(
       'div',
@@ -1090,10 +1095,10 @@ const kit = Object.freeze({
   // Add to the workspace.
   /** A page under #/<segment>/...; the handler gets the remaining segments and the query, and returns a node. */
   page: (segment, handler) => void ext.routes.set(segment, handler),
-  /** How a table appears in the menu: order (lower first), href, label, hidden, staffOnly. */
+  /** How a table appears in the menu: order (lower first), href, label (text or function), hidden, staffOnly, when. */
   nav: (table, opts) => void ext.nav.set(table, { ...ext.nav.get(table), ...opts }),
   /** A start page; the one with the highest priority whose table the user can see wins. */
-  home: (path, { table = null, priority = 0 } = {}) => void ext.homes.push({ path, table, priority }),
+  home: (path, { table = null, priority = 0, when = null } = {}) => void ext.homes.push({ path, table, priority, when }),
   /** Where a table's list and records live, and the title of its "new" form. */
   links: (table, opts) => void ext.links.set(table, { ...ext.links.get(table), ...opts }),
   /** Extra buttons on a record page: (row, run, result) => nodes; run(text, fn) makes a button that shows errors. */
@@ -1114,6 +1119,8 @@ const kit = Object.freeze({
   pageParams,
   pager,
   hasRole,
+  /** The signed-in subject ({ id, name, roles, groups }), or null. */
+  me: () => state.me?.subject ?? null,
   tableMeta,
   fieldMeta,
   label,

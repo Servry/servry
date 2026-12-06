@@ -116,8 +116,8 @@ others are not loaded. Each module has a setup guide.
 | Write answers down once: internal procedures for staff, published articles for requesters, linked to cases | `knowledge` | case-management | [Knowledge base](packages/knowledge/README.md) |
 | Turn alarms from Prometheus Alertmanager and Zabbix into cases, without duplicates | `alerts` | case-management | [Alerts](packages/alerts/README.md) |
 | Let AI agents work on cases under the same permissions | `core`: MCP server | — | [Connecting an AI agent](docs/mcp.md) |
-| Let customers open and answer cases by email, and email them replies and resolutions | `email` | case-management | [Notifications](docs/notifications.md) | Who is notified of what, the bell, the API and notifications by email |
-| [Email](docs/email.md) |
+| Let customers open and answer cases by email, and email them replies and resolutions | `email` | case-management | [Email](docs/email.md) |
+| Tell people when a case needs them: in the web interface and, for staff who want it, by email | `core` with `case-management` | — | [Notifications](docs/notifications.md) |
 | Incidents, problems and changes (ITSM); from an alarm to the affected service | planned for 3.0 and 2.0 | | [Releases](docs/09-target-architecture-and-releases.md#releases) |
 
 Choose modules with `SERVRY_MODULES` (core is always on; without it, every module loads). The `modules`

@@ -9,13 +9,18 @@ export default function register(kit) {
   const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, label, display } = kit;
   const { fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel, attachmentsPanel } = kit;
 
-  kit.nav('case', { order: 10, href: '#/cases', label: 'Cases' });
+  const requester = () => hasRole('customer') && !hasRole('staff');
+  kit.nav('case', { order: 10, href: '#/cases', label: () => (requester() ? 'My cases' : 'Cases') });
   kit.nav('case_note', { hidden: true });
-  kit.nav('account', { order: 20 });
-  kit.nav('contact', { order: 30 });
-  kit.nav('contract', { order: 40 });
+  // Requesters see a short menu: their cases, the knowledge base and, for customer administrators, their contacts.
+  kit.nav('account', { order: 20, when: () => !requester() });
+  kit.nav('contact', { order: 30, when: () => !requester() || hasRole('customer_admin') });
+  kit.nav('contract', { order: 40, when: () => !requester() });
   kit.links('case', { list: '#/cases', record: (id) => `#/cases/${id}`, newTitle: 'New case' });
   kit.home('/cases', { table: 'case', priority: 10 });
+  // The requester portal (T19): the start page for requesters.
+  kit.home('/portal', { table: 'case', priority: 20, when: requester });
+  kit.page('portal', () => (tableMeta('case') ? portalHome() : noAccess()));
   kit.refFilter('case.assigned_to', { kind: 'staff' });
   // Customers start a new case at normal priority.
   kit.newDefaults('case', (row) => {
@@ -120,13 +125,19 @@ export default function register(kit) {
     return h(
       'section',
       {},
-      h('a', { class: 'back', href: '#/cases' }, '← Cases'),
+      requester() ? h('a', { class: 'back', href: '#/portal' }, '← My requests') : h('a', { class: 'back', href: '#/cases' }, '← Cases'),
       h(
         'div',
         { class: 'page-head' },
         h('h1', {}, h('span', { class: 'mono' }, row.number), ' ', row.subject),
         h('div', { class: 'head-badges' }, statusBadge('case', row), row.confidential ? h('span', { class: 'badge conf' }, 'confidential') : null),
       ),
+      requester() && row.status === 'awaiting_customer'
+        ? h('p', { class: 'card portal-notice', role: 'status' }, 'We are waiting for your reply. Answer below in the conversation.')
+        : null,
+      requester() && row.status === 'resolved'
+        ? h('p', { class: 'card portal-notice', role: 'status' }, 'This case is resolved. Close it if you agree, or reply below if the problem is not solved.')
+        : null,
       h(
         'div',
         { class: 'detail' },
@@ -159,6 +170,107 @@ export default function register(kit) {
   }
 
 
+  /** Plain-language status for requesters. */
+  const REQUESTER_STATUS = {
+    new: 'Received',
+    in_progress: 'We are working on it',
+    awaiting_customer: 'Waiting for your reply',
+    resolved: 'Resolved',
+    closed: 'Closed',
+    cancelled: 'Cancelled',
+  };
+
+  /**
+   * The requester portal: search the knowledge base, report a new problem, and follow your own requests. Every
+   * list comes from the REST API, so a requester sees exactly what the Case Management policies allow.
+   */
+  async function portalHome() {
+    const me = kit.me();
+    const [open, closed] = await Promise.all([
+      api('GET', `/api/t/case?${new URLSearchParams({ filter: JSON.stringify({ status: { $in: [...OPEN, 'resolved'] } }), sort: 'updated_at', order: 'desc', limit: '50' })}`),
+      api('GET', `/api/t/case?${new URLSearchParams({ filter: JSON.stringify({ status: { $in: ['closed', 'cancelled'] } }), sort: 'updated_at', order: 'desc', limit: '10' })}`),
+    ]);
+    const caseItem = (row) =>
+      h(
+        'li',
+        { class: `portal-case ${row.status === 'awaiting_customer' ? 'attention' : ''}` },
+        h('a', { href: `#/cases/${encodeURIComponent(row.id)}` }, h('span', { class: 'mono' }, row.number), ' ', row.subject),
+        h(
+          'div',
+          { class: 'muted' },
+          h('span', { class: `portal-status s-${row.status}` }, REQUESTER_STATUS[row.status] ?? display('case', row, 'status')),
+          ' · updated ',
+          h('time', { datetime: row.updated_at, title: fmtDate(row.updated_at) }, fmtRelative(row.updated_at)),
+        ),
+      );
+    const kb = tableMeta('kb_article') ? knowledgeSearch() : null;
+    return h(
+      'section',
+      { class: 'portal' },
+      h('div', { class: 'page-head' }, h('h1', {}, `Hello${me?.name ? `, ${me.name.split(' ')[0]}` : ''}`)),
+      h(
+        'div',
+        { class: 'portal-grid' },
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', {}, 'How can we help?'),
+          kb,
+          h('p', {}, kb ? 'Did not find an answer? Tell us what is going on.' : 'Tell us what is going on and we will get back to you.'),
+          tableMeta('case').canCreate ? h('a', { class: 'button primary', href: '#/cases/new' }, 'Report a problem or ask a question') : null,
+        ),
+        h(
+          'div',
+          { class: 'card' },
+          h('h2', { id: 'portal-open' }, 'Your open requests', h('span', { class: 'count' }, open.total)),
+          open.rows.length
+            ? h('ul', { class: 'portal-list', 'aria-labelledby': 'portal-open' }, open.rows.map(caseItem))
+            : h('p', { class: 'muted' }, 'You have no open requests.'),
+          closed.rows.length
+            ? h(
+                'details',
+                {},
+                h('summary', {}, 'Recently closed'),
+                h('ul', { class: 'portal-list' }, closed.rows.map(caseItem)),
+              )
+            : null,
+          h('p', {}, h('a', { href: '#/cases?view=all' }, 'All your requests')),
+        ),
+      ),
+    );
+  }
+
+  /** Search box over the published articles this requester may read (the knowledge module's own policies). */
+  function knowledgeSearch() {
+    const results = h('div', { 'aria-live': 'polite' });
+    const input = h('input', { type: 'search', id: 'portal-kb', placeholder: 'For example: reset password', autocomplete: 'off' });
+    const form = h(
+      'form',
+      {
+        role: 'search',
+        class: 'portal-search',
+        onsubmit: async (ev) => {
+          ev.preventDefault();
+          const q = input.value.trim();
+          if (!q) return results.replaceChildren();
+          try {
+            const r = await api('GET', `/api/t/kb_article?${new URLSearchParams({ q, limit: '8', sort: 'updated_at', order: 'desc' })}`);
+            results.replaceChildren(
+              r.rows.length
+                ? h('ul', { class: 'portal-list' }, r.rows.map((a) => h('li', {}, h('a', { href: `#/kb/${encodeURIComponent(a.id)}` }, a.title))))
+                : h('p', { class: 'muted' }, 'No articles found.'),
+            );
+          } catch (e) {
+            results.replaceChildren(errorBox(e));
+          }
+        },
+      },
+      h('label', { for: 'portal-kb' }, 'Search the knowledge base'),
+      h('div', { class: 'portal-search-row' }, input, h('button', {}, 'Search')),
+    );
+    return h('div', {}, form, results);
+  }
+
   function notesView(caseId, notes) {
     const meta = tableMeta('case_note');
     const list = h(
@@ -183,9 +295,10 @@ export default function register(kit) {
     );
     if (!meta?.canCreate) return list;
     const canKind = meta.createFields.includes('kind');
-    const body = h('textarea', { rows: 3, placeholder: canKind ? 'Write a reply to the customer or an internal note…' : 'Write a reply…' });
+    const placeholder = canKind ? 'Write a reply to the customer or an internal note…' : 'Write a reply…';
+    const body = h('textarea', { rows: 3, placeholder, 'aria-label': canKind ? 'Reply or internal note' : 'Your reply' });
     const kind = canKind
-      ? h('select', {}, h('option', { value: 'comment' }, 'Reply (visible to customer)'), h('option', { value: 'work_note' }, 'Internal note'))
+      ? h('select', { 'aria-label': 'Kind of message' }, h('option', { value: 'comment' }, 'Reply (visible to customer)'), h('option', { value: 'work_note' }, 'Internal note'))
       : null;
     const err = h('div');
     const form = h(
