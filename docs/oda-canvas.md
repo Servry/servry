@@ -55,7 +55,7 @@ kubectl -n components get exposedapis
 | Section | Content |
 |---|---|
 | `componentMetadata` | `id` (value `oda.id`, default `servry`), name, chart `appVersion`, description, optional `functionalBlock` and `status` |
-| `coreFunction.exposedAPIs` | TMF621 Trouble Ticket v5, TMF632 Party Management v5, TMF629 Customer Management v5 and TMF651 Agreement Management v4, each with its specification URL, its path under `/tmf-api/` and the service port |
+| `coreFunction.exposedAPIs` | TMF621 Trouble Ticket v5, TMF632 Party Management v5, TMF629 Customer Management v5, TMF651 Agreement Management v4, TMF669 Party Role Management v5 and TMF672 User Roles and Permissions v5, each with its specification URL, its path under `/tmf-api/` and the service port |
 | `eventNotification.publishedEvents` | TMF621 trouble ticket events, delivered through the hub at `/tmf-api/troubleTicket/v5/hub` (see [cloud-native integrations](08-cloud-native-integrations.md)) |
 | `managementFunction.exposedAPIs` | Prometheus metrics at `/metrics` on the ops port (`service.opsPort`, default 9464) |
 | `securityFunction.componentRole` | Servry's roles (admin, case_manager, agent, customer); what each role may do is defined by the [access-control model](07-access-control-model.md) |
@@ -71,16 +71,18 @@ still checked against the same permissions as the REST API.
 | `oda.id` | `servry` | `componentMetadata.id`, for example a TM Forum component id when you map Servry onto one |
 | `oda.functionalBlock` | empty | ODA functional block, for example `Production` |
 | `oda.status` | empty | `componentMetadata.status` |
-| `oda.canvasSystemRole` | empty | Role the Canvas uses to call the component. Leave it empty for now: assigning it needs a party role API (TMF669), which Servry does not offer yet |
+| `oda.canvasSystemRole` | empty | Role the Canvas uses to call the component, for example `admin`. Give the Canvas user that role in Servry |
 | `oda.componentRoles` | four roles | Roles announced to the Canvas identity service |
-| `oda.exposedAPIs` | four TMF APIs | Name, TMF id, path, version and specification URL per API |
+| `oda.exposedAPIs` | six TMF APIs | Name, TMF id, path, version and specification URL per API |
 | `oda.publishedEvents` | TMF621 events | Event name, specification and hub path |
 
 ## Limits
 
 - `dependentAPIs` and `subscribedEvents` are empty: Servry 1.0 does not call other components through the Canvas.
-- The Canvas may handle roles through TMF669 Party Role Management; Servry does not offer that API yet, so roles are
-  only announced, not synchronised.
+- Servry serves TMF669 Party Role Management and TMF672 User Roles and Permissions read-only, as core APIs. It
+  does not register TMF669 as the `securityFunction` party role API: the Canvas identity service expects to create
+  roles and subscribe to role events there, and Servry has no `/hub` for TMF669 and keeps roles in its own
+  access-control model. Roles are announced, not synchronised.
 - The CRD catalog that `scripts/ci/kubeconform.sh` uses has no schema for the Component, so CI renders the Component
   but skips schema validation for it. The template was checked against the CRD schema by hand when it was written.
 - The manifest has not yet been tested on a live Canvas: admission by the Canvas operators and routing through its

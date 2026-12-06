@@ -5,7 +5,7 @@ TM Forum Open APIs for Servry ([decision 9](../../docs/06-risks-and-decisions.md
 ## Problem it solves
 
 Telecom and OSS/BSS systems already speak TM Forum Open APIs. With this module they open, follow and subscribe to
-tickets, and read customer organisations, contacts and agreements, without a Servry-specific integration.
+tickets, and read customer organisations, contacts and agreements, and the roles and permissions of users, without a Servry-specific integration.
 
 ## Needs
 
@@ -139,6 +139,47 @@ Base path: `/tmf-api/agreementManagement/v4/agreement`, read-only. Version 4 bec
 | `agreementItem` | one item (mandatory in v4, at least one): its `termOrCondition` is the service level (`id` = SLA policy, `description`, `validFor` = the period). Empty item if the user may not see the SLA policy. A Servry contract has no product items |
 
 Filters: `id`, `name`, `engagedParty.id`.
+
+## TMF669 Party Role and TMF672 User Roles and Permissions v5
+
+Read-only views of the [access-control model](../../docs/07-access-control-model.md): which roles users have, and
+which permissions the policies give those roles. Nothing is stored for these APIs; every response is computed from
+the users (read through `RecordService`) and the loaded policies. Roles are still managed in Servry itself (the
+`roles` field of a user, SCIM, or a module), not through these APIs.
+
+**Who sees what:** a user with the role `admin` sees every active user and every role and policy. Anyone else sees
+only their own party roles and permission set, the role specifications of their own roles, and the permission
+specifications and sets that apply to them, just as `GET /api/access/policies` does. Another user's resource is a 404.
+
+Checked against [`TMF669-Party_Role_Management-v5.0.0.oas.yaml`](https://github.com/tmforum-apis/TMF669_PartyRole/blob/master/TMF669-Party_Role_Management-v5.0.0.oas.yaml)
+(SHA-256 `bcd250ef6a3337ef063e572198da1d2c9e7aa1fdd2c0ab8eba87d9fb92dd8645`) and
+[`TMF672-User_Role_Permission_Management_API-v5.1.0.oas.yaml`](https://github.com/tmforum-apis/TMF672_UserRolesPermissions/blob/master/TMF672-User_Role_Permission_Management_API-v5.1.0.oas.yaml)
+(SHA-256 `7c414020293bc76d12ad8035ac2af8da7dae5766ec78de066e6c9854a21592dd`).
+
+| Resource | Base path | One per | Filters |
+|---|---|---|---|
+| `partyRole` | `/tmf-api/partyRoleManagement/v5` | user and role; `id` is `<user id>:<role>` (each URI-encoded) | `id`, `name`, `role`, `status`, `engagedParty.id`, `partyRoleSpecification.id` |
+| `partyRoleSpecification` | `/tmf-api/partyRoleManagement/v5` | role; `id` is the role name | `id`, `name`, `status` |
+| `permissionSpecification` | `/tmf-api/rolesAndPermissionsManagement/v5` | policy and action; `id` is `<policy id>:<action>` | `id`, `name`, `function`, `action` |
+| `permissionSpecificationSet` | `/tmf-api/rolesAndPermissionsManagement/v5` | role with policies, plus `*` for policies without roles (every signed-in user) | `id`, `name`, `involvementRole` |
+| `permissionSet` | `/tmf-api/rolesAndPermissionsManagement/v5` | user; `id` is the user id | `id`, `user.securityPrincipal.id` |
+
+- **PartyRole:** `role` and `name` are the role, `engagedParty` is the user (`PartyRef` to an `Individual`, without
+  `href`: Servry users are not TMF632 individuals), `status` is `active`, and the characteristic `source` says where
+  the role comes from: `assigned` (the user's `roles`), `kind` (the user kind, such as `staff` or `customer`) or
+  `module` (added at sign-in, such as `customer_admin`). These are the roles the access engine uses.
+- **PartyRoleSpecification:** links to the role's `permissionSpecificationSet` when policies name the role.
+- **PermissionSpecification:** `function` is the table (`*` for all tables), `action` is `read`, `create`, `update` or
+  `delete`, `description` is the policy's description. `specificationCharacteristic` holds `effect` (`allow` or
+  `deny`), `module`, `roles`, and where they apply `exceptRoles`, `condition` and `check` (the policy conditions in
+  Servry's policy syntax) and `readFields`, `writeFields` or `excludedFields`.
+- **PermissionSet:** `user` is the user as `RelatedSecurityPrincipal`; `permission` lists every permission
+  specification that applies to the user, with the `permissionSpecificationSet` (role) it comes through. A deny the
+  user is exempt from is left out. Whether a permission allows access to a given record still depends on its
+  condition, as in Servry.
+- Not offered: `POST`, `PATCH` and `DELETE`, `checkPermission`, `/hub` and sorting. Lists are computed in memory
+  and paged with `offset` and `limit`; filter on `engagedParty.id` or `user.securityPrincipal.id` to read one user
+  without computing every user.
 
 ## TMF621 notifications: `/hub`
 
