@@ -49,7 +49,7 @@ test('export, then import on an empty database, gives the same configuration; se
   await configure(source);
   const out = folder(t);
   const written = await exportConfig(source, out);
-  assert.deepEqual(written.map((w) => w.table).sort(), ['alert_source', 'crm_connector', 'group', 'sla_policy']);
+  assert.deepEqual(written.map((w) => w.table).sort(), ['alert_source', 'crm_connector', 'group', 'mail_inbox', 'mail_template', 'sla_policy']);
   const exported = files(out);
   for (const text of Object.values(exported)) {
     assert.ok(!text.includes(SECRET_HASH), 'no secret field values');

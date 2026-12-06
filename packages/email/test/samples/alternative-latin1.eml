@@ -1,0 +1,22 @@
+From: "Mark de Boer" <mark@lindewaard.test>
+To: support@servry.test
+Subject: =?ISO-8859-1?Q?Caf=E9-automaat_kapot?=
+Date: Sun, 06 Dec 2026 11:00:00 +0100
+Message-ID: <latin1-0001@mail.lindewaard.test>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="------------b0undary"
+
+This is a multi-part message in MIME format.
+--------------b0undary
+Content-Type: text/plain; charset=ISO-8859-1; format=flowed
+Content-Transfer-Encoding: quoted-printable
+
+De caf=E9-automaat in de hal geeft geen koffie meer.
+
+--------------b0undary
+Content-Type: text/html; charset=ISO-8859-1
+Content-Transfer-Encoding: 8bit
+
+<html><body><p>De café-automaat in de hal geeft <b>geen</b> koffie meer.</p></body></html>
+
+--------------b0undary--
