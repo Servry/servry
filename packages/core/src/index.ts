@@ -23,3 +23,4 @@ export * from './auth/oidc.ts';
 export * from './scim.ts';
 export * from './lease.ts';
 export * from './config-io.ts';
+export * from './work.ts';

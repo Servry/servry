@@ -16,6 +16,7 @@ import { MetricsRegistry, processMetrics, type MetricFamily } from './metrics.ts
 import { EventBus, type EventsOptions } from './events.ts';
 import { checkMigrationList, checkRegistry, ensureRegistry, parseVersion, runPendingMigrations, type Migration } from './migrations.ts';
 import { log } from './otel/log.ts';
+import { taskIndexHints } from './work.ts';
 
 export interface HookContext {
   table: string;
@@ -192,7 +193,9 @@ export class Platform {
           await checkRegistry(store, modules, p.version);
           await store.prepareForWrites();
           await ensureRegistry(store);
-          await store.migrate(p.schema, p.access.referencedFields());
+          const hints = p.access.referencedFields();
+          for (const [table, fields] of taskIndexHints(p.schema)) hints.set(table, new Set([...(hints.get(table) ?? []), ...fields]));
+          await store.migrate(p.schema, hints);
           await runPendingMigrations(store, modules, p.version, {
             now: () => p.now(),
             onApplied: (module, m, ms) => log.info(`Migration ${module} ${String(m.number).padStart(4, '0')} (${m.name}) applied in ${Math.round(ms)} ms`),

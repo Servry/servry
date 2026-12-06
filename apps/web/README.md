@@ -7,7 +7,9 @@ access-control model; the workspace never decides on its own what someone may se
 
 Generic pages for every table the user may open (`#/t/<table>` lists and `#/t/<table>/<id>` forms), the access
 explanation on each record, the permission rules (`#/policies`), sign-in with an API token and, in development mode,
-the user switcher. It knows nothing about cases, accounts or connectors.
+the user switcher. For staff, "My work" (`#/work`) shows the open work items of every table that declares them
+(`GET /api/work`), with tabs for unassigned work and for each group of the user. It knows nothing about cases,
+accounts or connectors.
 
 ## Module pages
 

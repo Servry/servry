@@ -50,7 +50,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T14](T14-tmf669-672.md) | TMF669 Party Role and TMF672 User Roles and Permissions | milestone production-ready | T12 | done |
 | [T15](T15-configuration-as-code.md) | Configuration as code: export and import | milestone production-ready | T01 | done |
 | [T16](T16-backup-and-restore.md) | Backup and restore | milestone production-ready | T07 | done |
-| [T17](T17-task-index-and-queues.md) | Queues and "my work" across modules | milestone workspace and channels | T01 | open |
+| [T17](T17-task-index-and-queues.md) | Queues and "my work" across modules | milestone workspace and channels | T01 | done |
 | [T18](T18-email.md) | Email in and out | milestone workspace and channels | T01 | open |
 | [T19](T19-requester-portal.md) | Portal for requesters | milestone workspace and channels | T17 | open |
 | [T20](T20-notifications.md) | Notifications | milestone workspace and channels | T18 | open |
