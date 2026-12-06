@@ -139,9 +139,42 @@ The **service model** follows the logic of ServiceNow's CSDM (business services,
 
 ## Configuration as code and upgrades
 
-- All configuration (custom fields, forms, permissions, flows, SLA policies, catalogue items) can be exported as YAML/JSON to a git repository per installation.
+- All configuration (custom fields, forms, permissions, flows, SLA policies, catalogue items) can be exported as JSON to a git repository per installation.
 - **Way of working:** change in the test environment → export → pull request → review → CI applies it to acceptance and production.
 - Upgrades first run automatically on a copy, with a report of conflicts. That way there are no surprises afterwards.
+
+### Exporting and importing configuration (T15)
+
+A table that holds configuration rather than operational data marks itself with `config: true` in its definition.
+Today these are **SLA policies** (`sla_policy`), **groups** (`group`) and **CRM connectors** (`crm_connector`).
+Fields, forms and rules follow as they become data.
+
+```bash
+node apps/server/src/cli.ts config export config/                 # one JSON file per table
+node apps/server/src/cli.ts config import config/ --dry-run       # what would change
+node apps/server/src/cli.ts config import config/                 # apply it, in one transaction
+node apps/server/src/cli.ts config import config/ --prune         # also remove records that are not in the files
+```
+
+- **Export.** `config/<table>.json` holds every record with its `id` and its fields. Records are sorted by `id` and
+  keys alphabetically, so a diff in git shows only real changes. Fields managed by the system (timestamps,
+  `created_by`, a connector's last sync) and **secret fields** (such as a connector's push token hash) are never
+  exported. Secrets stay in environment variables or Secrets, and a CRM connector names its token variable in
+  `secret_env`.
+- **Import.** The import first shows a plan: `+` added, `~` changed (with the fields), `-` removed, and how many
+  are unchanged. Without `--dry-run`, it applies the whole plan in one transaction through `RecordService`. Every
+  change is therefore on the timeline of the record and is sent as a CloudEvent, as for a change in the web
+  interface.
+- **What stays.** A record is matched on its `id`. A field that a file leaves out stays as it is. A record that
+  is not in the files stays too, unless you pass `--prune`. A table without a file is left alone.
+- **Between installations.** A reference to a record that is not configuration, such as a group's manager (a
+  user), is kept when that record exists in the target, and left empty with a warning when it does not.
+- **Checks.** The import refuses files with unknown or non-configuration tables, unknown, system or secret
+  fields, records without an `id`, or the same `id` twice. Nothing is changed then.
+
+The import runs as the system, like `create-admin`: whoever can run the command on the server already manages the
+installation. To apply configuration from outside, use the REST API with a token, under the same permissions as
+anyone else.
 
 ## Hosting and deployment
 

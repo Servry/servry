@@ -69,6 +69,11 @@ export interface TableDef {
   computed?: ComputedFieldDef[];
   /** false: no CloudEvents for changes to this table. */
   events?: boolean;
+  /**
+   * true: the table holds configuration (such as SLA policies), not operational data. It is then part of
+   * configuration as code: exported and imported by `cli.ts config` (see config-io.ts).
+   */
+  config?: boolean;
 }
 
 export const SYSTEM_FIELDS: FieldDef[] = [

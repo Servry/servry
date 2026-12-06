@@ -49,6 +49,7 @@ export const coreModule: ServryModule = {
       name: 'group',
       label: 'Groups',
       display: 'name',
+      config: true,
       fields: [
         { name: 'name', type: 'string', label: 'Name', required: true },
         { name: 'description', type: 'text', label: 'Description' },
@@ -69,6 +70,7 @@ export const coreModule: ServryModule = {
       name: 'sla_policy',
       label: 'SLA policies',
       display: 'name',
+      config: true,
       fields: [
         { name: 'name', type: 'string', label: 'Name', required: true },
         { name: 'description', type: 'text', label: 'Description' },

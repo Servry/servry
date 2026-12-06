@@ -1,7 +1,7 @@
 # T15 — Configuration as code: export and import
 
-status: open
-owner: —
+status: done
+owner: Claude
 release: Servry 1.0 · milestone production-ready
 depends on: T01
 

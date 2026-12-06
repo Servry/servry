@@ -4,17 +4,21 @@
 //   node apps/server/src/cli.ts create-admin --name "Name" --email name@example.org [--oidc-subject <sub>]
 //   node apps/server/src/cli.ts create-scim-token
 //   node apps/server/src/cli.ts backup <file>
+//   node apps/server/src/cli.ts config export <folder>
+//   node apps/server/src/cli.ts config import <folder> [--dry-run] [--prune]
 //
 // --oidc-subject links the administrator to the 'sub' claim of the OIDC provider, so they can sign in there
 // (see docs/sign-in.md). create-scim-token prints a new token for SCIM provisioning (see docs/scim.md); the previous
 // SCIM token stops working. backup writes a consistent copy of a SQLite database to a new file, also while
-// Servry runs (see docs/operations.md for PostgreSQL and MySQL).
+// Servry runs (see docs/operations.md for PostgreSQL and MySQL). config exports the configuration tables (SLA
+// policies, groups, CRM connectors) to one JSON file each, and imports them with a preview first; see
+// docs/03-architecture.md (configuration as code).
 //
 // In Kubernetes: kubectl exec deploy/<name> -- node apps/server/src/cli.ts create-admin --name ... --email ...
 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SYSTEM_SUBJECT, dbConfigFromEnv, issueScimToken } from '@servry/core';
+import { ConfigError, SYSTEM_SUBJECT, applyImport, dbConfigFromEnv, exportConfig, formatPlan, issueScimToken, planImport } from '@servry/core';
 import { ModuleSelectionError, createPlatform, loadModules } from './app.ts';
 import { BackupError, backupSqlite } from './backup.ts';
 
@@ -31,10 +35,12 @@ function usage(): never {
   console.error('Usage: node apps/server/src/cli.ts create-admin --name "Name" --email address@example.org [--oidc-subject <sub>]');
   console.error('       node apps/server/src/cli.ts create-scim-token');
   console.error('       node apps/server/src/cli.ts backup <file>');
+  console.error('       node apps/server/src/cli.ts config export <folder>');
+  console.error('       node apps/server/src/cli.ts config import <folder> [--dry-run] [--prune]');
   process.exit(2);
 }
 
-if (command !== 'create-admin' && command !== 'create-scim-token' && command !== 'backup') usage();
+if (!['create-admin', 'create-scim-token', 'backup', 'config'].includes(command)) usage();
 if (command === 'backup') {
   if (rest.length !== 1 || rest[0].startsWith('--')) usage();
   try {
@@ -53,6 +59,33 @@ async function open() {
     process.exit(1);
   });
   return createPlatform({ db: database.db, dbOptions: database.options, modules });
+}
+if (command === 'config') {
+  const [action, folder, ...flags] = rest;
+  const unknown = flags.filter((f) => f !== '--dry-run' && f !== '--prune');
+  if (!folder || folder.startsWith('--') || unknown.length || (action === 'export' && flags.length) || (action !== 'export' && action !== 'import')) usage();
+  const platform = await open();
+  try {
+    if (action === 'export') {
+      for (const f of await exportConfig(platform, folder)) console.log(`${f.file}: ${f.records} record(s)`);
+    } else {
+      const prune = flags.includes('--prune');
+      const plan = await planImport(platform, folder, { prune });
+      console.log(formatPlan(plan, { prune }));
+      if (flags.includes('--dry-run')) console.log('Dry run: nothing was changed.');
+      else if (plan.changes.length) {
+        await applyImport(platform, plan);
+        console.log('Imported.');
+      }
+    }
+  } catch (err) {
+    if (!(err instanceof ConfigError)) throw err;
+    console.error(err.message);
+    process.exitCode = 1;
+  } finally {
+    await platform.close();
+  }
+  process.exit(process.exitCode ?? 0);
 }
 if (command === 'create-scim-token') {
   const platform = await open();
