@@ -3,6 +3,7 @@
 // or let the CRM deliver them through a webhook (push). Free and open: no paid connectors.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import type { ServryModule, Platform, Row, Subject } from '@servry/core';
 import { ForbiddenError, NotFoundError, SYSTEM_SUBJECT, UnauthorizedError, ValidationError, readCloudEvent, sha256 } from '@servry/core';
 import type { Batch, ConnectorMapping, SyncResult } from './sync.ts';
@@ -58,6 +59,7 @@ export const crmConnectorsModule: ServryModule = {
   description: 'Synchronise accounts, contacts and SLA tiers with an external CRM',
   summary: 'Keep accounts, contacts and SLA levels in sync with your CRM through its JSON/REST API or a CloudEvents webhook.',
   docs: 'packages/crm-connectors/README.md',
+  web: { dir: fileURLToPath(new URL('../web/', import.meta.url)) },
   dependsOn: ['core', 'case-management'],
   migrations,
   tables: [

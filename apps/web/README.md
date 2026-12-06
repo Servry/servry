@@ -1,0 +1,58 @@
+# Servry web workspace
+
+Plain JavaScript without a framework or build step. Everything it shows comes from the REST API, which enforces the
+access-control model; the workspace never decides on its own what someone may see.
+
+## What the workspace itself does
+
+Generic pages for every table the user may open (`#/t/<table>` lists and `#/t/<table>/<id>` forms), the access
+explanation on each record, the permission rules (`#/policies`), sign-in with an API token and, in development mode,
+the user switcher. It knows nothing about cases, accounts or connectors.
+
+## Module pages
+
+A module brings its own part of the workspace, so you only get the pages of the modules you load
+([10 – Modules and packaging](../../docs/10-modules-and-packaging.md)):
+
+1. The module sets `web: { dir }` on its `ServryModule` to a folder with an `index.js`, for example
+   `packages/case-management/web/`.
+2. The server serves that folder at `/modules/<name>/`, only while the module is loaded and only files inside it.
+   `/api/meta` lists `web: "/modules/<name>/index.js"` for the module.
+3. After sign-in, the workspace imports the `index.js` of every loaded module and calls its default export with the
+   **kit**. A part that fails to load is reported in the browser console and does not stop the others.
+
+```js
+// SPDX-License-Identifier: AGPL-3.0-or-later
+export default function register(kit) {
+  const { h, api, noAccess, tableMeta } = kit;
+  kit.nav('work_order', { order: 50, href: '#/work-orders', label: 'Work orders' });
+  kit.links('work_order', { list: '#/work-orders', record: (id) => `#/work-orders/${id}` });
+  kit.page('work-orders', async (parts, query) => {
+    if (!tableMeta('work_order')) return noAccess();
+    const data = await api('GET', '/api/t/work_order?limit=50');
+    return h('section', {}, h('h1', {}, 'Work orders'), data.rows.map((r) => h('div', {}, r.number)));
+  });
+}
+```
+
+### The kit
+
+| Add to the workspace | |
+|---|---|
+| `page(segment, (parts, query) => node)` | A page under `#/<segment>/...` |
+| `nav(table, { order, href, label, hidden, staffOnly })` | How a table appears in the menu; lower `order` first, tables without one last |
+| `home(path, { table, priority })` | A start page; the highest priority whose table the user can see wins |
+| `links(table, { list, record, newTitle })` | Where a table's list and records live; generic links to `#/t/<table>/<id>` are redirected there |
+| `actions(table, (row, run, result) => nodes)` | Extra buttons on a record page; `run(text, fn)` makes a button that shows errors in `result` |
+| `refFilter('table.field', filter)` | Limits the options of a reference field, for example `{ kind: 'staff' }` |
+| `newDefaults(table, (row) => void)` | Fills in defaults on a new record |
+
+| Building blocks | |
+|---|---|
+| `h`, `api`, `toast`, `errorBox`, `noAccess`, `rerender`, `setQuery`, `searchBox` | DOM, API calls and page helpers |
+| `hasRole`, `tableMeta`, `fieldMeta`, `label`, `display`, `shortId` | The signed-in user and the table metadata from `/api/meta` |
+| `fmtDate`, `fmtRelative`, `statusBadge`, `slaBadge`, `slaMeter` | Formatting, status and SLA display |
+| `recordForm`, `formView`, `timelineView`, `explainPanel` | Forms, the timeline and the access explanation |
+
+Rules for a module part: call only the REST API (through `api`), never rely on hiding something in the page for
+security, write user-facing text in English, and start the file with the SPDX header.

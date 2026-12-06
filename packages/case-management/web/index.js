@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Case Management in the web workspace: the case list with its tabs, the case page with the conversation, SLA
+// meters and timeline, and the menu entries for accounts, contacts and contracts. Loaded by apps/web/app.js when this
+// module is loaded; everything goes through the REST API and therefore through the access-control model.
+
+const OPEN = ['new', 'in_progress', 'awaiting_customer'];
+
+export default function register(kit) {
+  const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, hasRole, tableMeta, label, display } = kit;
+  const { fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel } = kit;
+
+  kit.nav('case', { order: 10, href: '#/cases', label: 'Cases' });
+  kit.nav('case_note', { hidden: true });
+  kit.nav('account', { order: 20 });
+  kit.nav('contact', { order: 30 });
+  kit.nav('contract', { order: 40 });
+  kit.links('case', { list: '#/cases', record: (id) => `#/cases/${id}`, newTitle: 'New case' });
+  kit.home('/cases', { table: 'case', priority: 10 });
+  kit.refFilter('case.assigned_to', { kind: 'staff' });
+  // Customers start a new case at normal priority.
+  kit.newDefaults('case', (row) => {
+    if (hasRole('customer')) row.priority = '3';
+  });
+  kit.page('cases', (parts, query) => {
+    if (!tableMeta('case')) return noAccess();
+    if (parts[0] === 'new') return formView('case', null);
+    if (parts[0]) return caseDetail(parts[0]);
+    return caseList(query);
+  });
+
+  async function caseList(query) {
+    const t = tableMeta('case');
+    if (!t) return noAccess();
+    const staff = hasRole('staff');
+    const view = query.get('view') || 'open';
+    const q = query.get('q') || '';
+    const tabs = [['open', 'Open'], ...(staff ? [['mine', 'My cases'], ['groups', 'My groups']] : []), ['all', 'All']];
+    const filters = {
+      open: { status: { $in: OPEN } },
+      mine: { assigned_to: '$user.id', status: { $in: OPEN } },
+      groups: { assignment_group: { $in: '$user.groups' }, status: { $in: OPEN } },
+      all: null,
+    };
+    const params = new URLSearchParams({ limit: '100', sort: 'updated_at', order: 'desc' });
+    if (filters[view]) params.set('filter', JSON.stringify(filters[view]));
+    if (q) params.set('q', q);
+    const data = await api('GET', `/api/t/case?${params}`);
+    const cols = ['number', 'subject', 'account', 'priority', 'status', 'assigned_to', 'response_sla', 'resolution_sla', 'updated_at'].filter(
+      (f) => t.readable.includes(f),
+    );
+
+    const cell = (row, f) => {
+      if (f === 'status') return statusBadge('case', row);
+      if (f === 'response_sla' || f === 'resolution_sla') return slaBadge(row[f], true);
+      if (f === 'priority') return h('span', { class: `prio prio-${row.priority}` }, display('case', row, f));
+      if (f === 'updated_at') return h('span', { class: 'muted', title: fmtDate(row.updated_at) }, fmtRelative(row.updated_at));
+      if (f === 'subject') return h('span', {}, row.subject, row.confidential ? h('span', { class: 'badge conf' }, 'confidential') : null);
+      return display('case', row, f);
+    };
+
+    return h(
+      'section',
+      {},
+      h(
+        'div',
+        { class: 'page-head' },
+        h('h1', {}, staff ? 'Cases' : 'My cases', h('span', { class: 'count' }, data.total)),
+        t.canCreate ? h('a', { class: 'button primary', href: '#/cases/new' }, 'New case') : null,
+      ),
+      h(
+        'div',
+        { class: 'toolbar' },
+        h('div', { class: 'tabs' }, tabs.map(([key, text]) => h('button', { class: key === view ? 'tab active' : 'tab', onclick: () => setQuery('view', key) }, text))),
+        searchBox(q),
+      ),
+      data.rows.length
+        ? h(
+            'table',
+            { class: 'list' },
+            h('thead', {}, h('tr', {}, cols.map((f) => h('th', {}, label('case', f))))),
+            h(
+              'tbody',
+              {},
+              data.rows.map((row) =>
+                h('tr', { class: 'clickable', onclick: () => (location.hash = `#/cases/${row.id}`) }, cols.map((f) => h('td', { class: `c-${f}` }, cell(row, f)))),
+              ),
+            ),
+          )
+        : h('div', { class: 'empty' }, 'No cases found.'),
+    );
+  }
+
+  async function caseDetail(id) {
+    const noteMeta = tableMeta('case_note');
+    const [row, notes, timeline] = await Promise.all([
+      api('GET', `/api/t/case/${encodeURIComponent(id)}`),
+      noteMeta
+        ? api('GET', `/api/t/case_note?${new URLSearchParams({ filter: JSON.stringify({ case: id }), sort: 'created_at', order: 'asc', limit: '200' })}`)
+        : { rows: [] },
+      api('GET', `/api/t/case/${encodeURIComponent(id)}/timeline`),
+    ]);
+    const t = tableMeta('case');
+    const sideFields = ['status', 'priority', 'category', 'channel', 'account', 'contact', 'contract', 'assignment_group', 'assigned_to', 'confidential', 'sla_policy'].filter(
+      (f) => f in row,
+    );
+    // Customers can only change the status to close or reopen a resolved case (the API enforces this).
+    const sideWritable = !hasRole('staff') && row.status !== 'resolved' ? row._access.write.filter((f) => f !== 'status') : row._access.write;
+    const form = await recordForm('case', row, sideFields, sideWritable, async (changes) => {
+      await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
+      toast('Saved');
+      rerender();
+    });
+    const mainForm = await recordForm('case', row, ['subject', 'description', 'resolution_notes'].filter((f) => f in row), row._access.write, async (changes) => {
+      await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
+      toast('Saved');
+      rerender();
+    });
+
+    return h(
+      'section',
+      {},
+      h('a', { class: 'back', href: '#/cases' }, '← Cases'),
+      h(
+        'div',
+        { class: 'page-head' },
+        h('h1', {}, h('span', { class: 'mono' }, row.number), ' ', row.subject),
+        h('div', { class: 'head-badges' }, statusBadge('case', row), row.confidential ? h('span', { class: 'badge conf' }, 'confidential') : null),
+      ),
+      h(
+        'div',
+        { class: 'detail' },
+        h(
+          'div',
+          { class: 'main-col' },
+          h('div', { class: 'card' }, h('h2', {}, 'Case'), mainForm),
+          h('div', { class: 'card' }, h('h2', {}, 'Conversation'), notesView(id, notes.rows)),
+          h('div', { class: 'card' }, h('h2', {}, 'Timeline'), timelineView('case', row, timeline)),
+        ),
+        h(
+          'aside',
+          { class: 'side-col' },
+          'response_sla' in row || 'resolution_sla' in row
+            ? h(
+                'div',
+                { class: 'card' },
+                h('h2', {}, 'SLA'),
+                slaMeter('Response', row.response_sla),
+                slaMeter('Resolution', row.resolution_sla),
+                row.sla_policy && row._refs.sla_policy ? h('p', { class: 'muted small' }, `Policy: ${row._refs.sla_policy}`) : null,
+              )
+            : null,
+          h('div', { class: 'card' }, h('h2', {}, 'Details'), form),
+          h('div', { class: 'card' }, h('h2', {}, 'Access'), explainPanel('case', id)),
+        ),
+      ),
+    );
+  }
+
+
+  function notesView(caseId, notes) {
+    const meta = tableMeta('case_note');
+    const list = h(
+      'div',
+      { class: 'notes' },
+      notes.length
+        ? notes.map((n) =>
+            h(
+              'div',
+              { class: `note ${n.kind === 'work_note' ? 'work' : ''}` },
+              h(
+                'div',
+                { class: 'note-head' },
+                h('strong', {}, n._refs?.created_by || 'Unknown'),
+                n.kind === 'work_note' ? h('span', { class: 'badge work' }, 'Internal note') : null,
+                h('span', { class: 'muted', title: fmtDate(n.created_at) }, fmtRelative(n.created_at)),
+              ),
+              h('div', { class: 'note-body' }, n.body),
+            ),
+          )
+        : h('p', { class: 'muted' }, 'No messages yet.'),
+    );
+    if (!meta?.canCreate) return list;
+    const canKind = meta.createFields.includes('kind');
+    const body = h('textarea', { rows: 3, placeholder: canKind ? 'Write a reply to the customer or an internal note…' : 'Write a reply…' });
+    const kind = canKind
+      ? h('select', {}, h('option', { value: 'comment' }, 'Reply (visible to customer)'), h('option', { value: 'work_note' }, 'Internal note'))
+      : null;
+    const err = h('div');
+    const form = h(
+      'form',
+      {
+        class: 'composer',
+        onsubmit: async (ev) => {
+          ev.preventDefault();
+          if (!body.value.trim()) return;
+          try {
+            await api('POST', '/api/t/case_note', { case: caseId, body: body.value, ...(kind ? { kind: kind.value } : {}) });
+            toast('Posted');
+            rerender();
+          } catch (e) {
+            err.replaceChildren(errorBox(e));
+          }
+        },
+      },
+      body,
+      h('div', { class: 'composer-actions' }, kind, h('button', { class: 'primary' }, 'Post')),
+      err,
+    );
+    return h('div', {}, list, form);
+  }
+}
