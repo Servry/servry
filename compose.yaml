@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Servry with PostgreSQL: the simple variant for one host (docs/installation.md).
+#
+#   1. cp .env.example .env   and set SERVRY_DB_PASSWORD (for example: openssl rand -base64 32)
+#   2. docker compose up -d   (or: podman compose up -d)
+#   3. docker compose exec servry node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.org
+#
+# Servry then runs at http://127.0.0.1:4310. The database and its TLS certificate live in named volumes; the
+# password only in .env, which is not in git. PostgreSQL is reachable only inside this Compose network, over TLS
+# with a certificate that is generated on the first start and checked by Servry.
+
+name: servry
+
+services:
+  # One-off: a private TLS certificate for PostgreSQL, created on the first start and kept in the pgtls volume.
+  postgres-tls:
+    image: docker.io/library/postgres:${POSTGRES_VERSION:-17}
+    user: "0"
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        if [ ! -f /tls/server.key ]; then
+          openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj /CN=postgres \
+            -addext subjectAltName=DNS:postgres -keyout /tls/server.key -out /tls/server.crt
+        fi
+        chown 999:999 /tls/server.key /tls/server.crt
+        chmod 600 /tls/server.key
+        chmod 644 /tls/server.crt
+    volumes:
+      - pgtls:/tls
+
+  postgres:
+    image: docker.io/library/postgres:${POSTGRES_VERSION:-17}
+    restart: unless-stopped
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/tls/server.crt", "-c", "ssl_key_file=/tls/server.key"]
+    environment:
+      POSTGRES_USER: servry
+      POSTGRES_DB: servry
+      POSTGRES_PASSWORD: ${SERVRY_DB_PASSWORD:?Set SERVRY_DB_PASSWORD in .env (see .env.example)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - pgtls:/tls:ro
+    depends_on:
+      postgres-tls:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "servry", "-d", "servry"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  servry:
+    image: ${SERVRY_IMAGE:-ghcr.io/servry/servry}:${SERVRY_VERSION:-1.0.0-alpha.2}
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      SERVRY_OPS_HOST: 0.0.0.0
+      SERVRY_DB_URL: postgres://servry@postgres:5432/servry?sslmode=verify-full
+      SERVRY_DB_PASSWORD: ${SERVRY_DB_PASSWORD:?Set SERVRY_DB_PASSWORD in .env (see .env.example)}
+      SERVRY_DB_CA_FILE: /tls/server.crt
+      SERVRY_MODULES: ${SERVRY_MODULES:-}
+    ports:
+      - "${SERVRY_BIND:-127.0.0.1}:${SERVRY_PORT:-4310}:4310"
+    volumes:
+      - pgtls:/tls:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9464/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  pgdata:
+  pgtls:

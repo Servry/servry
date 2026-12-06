@@ -37,3 +37,43 @@ app.kubernetes.io/part-of: servry
 {{- define "servry.claimName" -}}
 {{- default (include "servry.fullname" .) .Values.persistence.existingClaim }}
 {{- end }}
+
+{{/* The name of the PostgreSQL that the chart runs itself (database.mode: simple). */}}
+{{- define "servry.dbName" -}}
+{{- printf "%s-db" (include "servry.fullname" . | trunc 60 | trimSuffix "-") }}
+{{- end }}
+
+{{/* true when database.mode is simple and the CloudNativePG operator should run the database. */}}
+{{- define "servry.useCnpg" -}}
+{{- $want := toString .Values.database.simple.cloudNativePG -}}
+{{- if and (eq .Values.database.mode "simple") (or (eq $want "true") (and (eq $want "auto") (.Capabilities.APIVersions.Has "postgresql.cnpg.io/v1/Cluster"))) -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/* Fails on database settings that cannot work. */}}
+{{- define "servry.checkDatabase" -}}
+{{- $mode := .Values.database.mode -}}
+{{- if not (has $mode (list "sqlite" "simple" "connector")) }}
+{{- fail "database.mode must be sqlite, simple or connector." }}
+{{- end }}
+{{- if eq $mode "connector" }}
+{{- if or (not .Values.database.connector.url) (not .Values.database.connector.passwordSecret.name) }}
+{{- fail "database.mode connector requires database.connector.url and database.connector.passwordSecret.name (see docs/installation.md)." }}
+{{- end }}
+{{- if regexMatch "://[^/@]*:[^/@]*@" .Values.database.connector.url }}
+{{- fail "database.connector.url must not contain a password; put it in the Secret of database.connector.passwordSecret." }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/* "<secret>|<key>" of the database CA that Servry checks the server certificate with, or empty. */}}
+{{- define "servry.dbCa" -}}
+{{- if include "servry.useCnpg" . -}}
+{{ include "servry.dbName" . }}-ca|ca.crt
+{{- else if eq .Values.database.mode "simple" -}}
+{{ include "servry.dbName" . }}-tls|ca.crt
+{{- else if and (eq .Values.database.mode "connector") .Values.database.connector.caSecret.name -}}
+{{ .Values.database.connector.caSecret.name }}|{{ .Values.database.connector.caSecret.key }}
+{{- end -}}
+{{- end }}

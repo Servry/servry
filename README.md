@@ -89,7 +89,8 @@ administrator; see [sign-in](docs/sign-in.md). Create the first administrator wi
 node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.org
 ```
 
-Choose the database with `SERVRY_DB_URL`: `sqlite:path`, `postgres://user@host:5432/db?sslmode=verify-full` or
+To install for real, use [`compose.yaml`](compose.yaml) with PostgreSQL on one host or the Helm chart in
+Kubernetes; see [installation](docs/installation.md). Choose the database yourself with `SERVRY_DB_URL`: `sqlite:path`, `postgres://user@host:5432/db?sslmode=verify-full` or
 `mysql://user@host:3306/db?ssl-mode=verify-identity`. Supply the password through `SERVRY_DB_PASSWORD_FILE` or
 `SERVRY_DB_PASSWORD`, never in the URL.
 
@@ -184,6 +185,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [09 – Target architecture and releases](docs/09-target-architecture-and-releases.md) | Target architecture, TM Forum at the edge, Servry 1.0, 2.0 and 3.0 |
 | [10 – Modules and packaging](docs/10-modules-and-packaging.md) | Building blocks, the module contract, problem → module map, choosing modules, repository layout |
 | [Installing on the ODA Canvas](docs/oda-canvas.md) | Servry as an ODA Component: the chart's `Component` resource, values and licence |
+| [Installation](docs/installation.md) | Compose with PostgreSQL, Helm with PostgreSQL in the chart or an existing database |
 | [Sign-in](docs/sign-in.md) | OpenID Connect (Keycloak, Dex, Entra ID), API tokens and access tokens on the API |
 | [User provisioning with SCIM](docs/scim.md) | SCIM 2.0 for users and groups from Entra ID, Keycloak and other providers |
 | [Database migrations](docs/migrations.md) | How migrations and upgrades work |

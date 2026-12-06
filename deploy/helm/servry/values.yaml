@@ -174,6 +174,37 @@ ingress:
           pathType: Prefix
   tls: []
 
+# The database (docs/installation.md).
+#   sqlite:    one file on the volume below. For trying Servry; the default so existing installations keep their data.
+#   simple:    the chart runs PostgreSQL itself: through the CloudNativePG operator when its Cluster CRD exists
+#              (or cloudNativePG: true), otherwise as one PostgreSQL StatefulSet with a generated password and TLS
+#              certificate. Both are kept after 'helm uninstall'.
+#   connector: an existing PostgreSQL or MySQL; the URL without a password, the password in an existing Secret.
+#              `servry setup` writes these values.
+database:
+  mode: sqlite
+  simple:
+    cloudNativePG: auto        # auto, true or false
+    instances: 1               # CloudNativePG only
+    cloudNativePGImage: ""     # CloudNativePG only; empty = the operator's default PostgreSQL image
+    image: docker.io/library/postgres:17   # the StatefulSet without CloudNativePG
+    storage:
+      size: 8Gi
+      storageClass: ""
+    resources: {}
+  connector:
+    # postgres://servry@db.example.org:5432/servry?sslmode=verify-full or
+    # mysql://servry@db.example.org:3306/servry?ssl-mode=verify-identity
+    url: ""
+    passwordSecret:
+      name: ""
+      key: password
+    # Optional: the CA that signed the database server's certificate, when it is not a public CA.
+    caSecret:
+      name: ""
+      key: ca.crt
+
+# The volume for SQLite (database.mode: sqlite).
 persistence:
   enabled: true
   existingClaim: ""

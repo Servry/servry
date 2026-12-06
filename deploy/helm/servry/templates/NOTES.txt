@@ -4,6 +4,8 @@ Web UI and API:
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "servry.fullname" . }} 4310:{{ .Values.service.port }}
   open http://127.0.0.1:4310
 
+Database: {{ .Values.database.mode }}{{ if include "servry.useCnpg" . }} (PostgreSQL through CloudNativePG, Cluster {{ include "servry.dbName" . }}){{ else if eq .Values.database.mode "simple" }} (PostgreSQL StatefulSet {{ include "servry.dbName" . }}){{ else if eq .Values.database.mode "sqlite" }} (one file on a volume: for trying Servry; see docs/installation.md){{ end }}
+
 Operations port (only inside the cluster): /healthz, /readyz and /metrics on port {{ .Values.service.opsPort }}.
 Log lines: {{ .Values.logs.format }} on stdout/stderr.
 {{- if .Values.otel.endpoint }}

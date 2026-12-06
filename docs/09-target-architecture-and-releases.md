@@ -121,7 +121,7 @@ flowchart LR
 
 ## Database: simple or with a connector
 
-This is the target design: Servry will offer two ways to set up the database, both free to use. **Current status:** the PostgreSQL and MySQL drivers work since T04 (configure them with `SERVRY_DB_URL`); `servry setup` ([T06](../tasks/T06-servry-setup.md)) and the packaged Compose and Helm variants ([T07](../tasks/T07-compose-and-helm-variants.md)) are still open.
+This is the target design: Servry will offer two ways to set up the database, both free to use. **Current status:** the PostgreSQL and MySQL drivers work since T04 (configure them with `SERVRY_DB_URL`); the packaged Compose and Helm variants ([T07](../tasks/T07-compose-and-helm-variants.md)) are described in [installation](installation.md); `servry setup` ([T06](../tasks/T06-servry-setup.md)) is still open.
 
 | | **Simple** | **With a connector** |
 |---|---|---|
