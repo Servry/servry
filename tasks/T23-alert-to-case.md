@@ -1,6 +1,6 @@
 # T23 — Alarm to case (Alertmanager and Zabbix)
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T01

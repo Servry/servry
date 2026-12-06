@@ -56,7 +56,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T20](T20-notifications.md) | Notifications | milestone workspace and channels | T18 | open |
 | [T21](T21-knowledge-base.md) | Knowledge base | milestone workspace and channels | T01 | done |
 | [T22](T22-attachments.md) | Attachments in object storage | milestone workspace and channels | T01 | open |
-| [T23](T23-alert-to-case.md) | Alarm to case (Alertmanager and Zabbix) | milestone workspace and channels | T01 | review |
+| [T23](T23-alert-to-case.md) | Alarm to case (Alertmanager and Zabbix) | milestone workspace and channels | T01 | done |
 | [T24](T24-mcp-server.md) | MCP server for AI agents | milestone workspace and channels | T01 | done |
 | [T25](T25-tmf681-683-623.md) | TMF681 Communication, TMF683 Party Interaction and TMF623 SLA | milestone workspace and channels | T10, T18 | open |
 | [T26](T26-docs-open-source.md) | Rewrite the documentation as "open source for everyone" | Ongoing | — (can start now) | done |
