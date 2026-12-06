@@ -191,3 +191,22 @@ dl.meta dd { margin: 0; word-break: break-word; }
 .pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
 .pager .muted { margin-right: 4px; }
 button:disabled, .button:disabled { opacity: 0.5; cursor: default; }
+/* Rendered Markdown (knowledge articles) and small blocks that module pages share. */
+.markdown { line-height: 1.6; }
+.markdown h2, .markdown h3, .markdown h4 { margin: 1.2em 0 0.4em; text-transform: none; letter-spacing: normal; color: inherit; }
+.markdown h2 { font-size: 18px; }
+.markdown h3 { font-size: 15.5px; }
+.markdown h4 { font-size: 14px; }
+.markdown > :first-child { margin-top: 0; }
+.markdown pre { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto; }
+.markdown code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+.markdown blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+ul.plain { list-style: none; padding: 0; margin: 0 0 10px; }
+ul.plain li { padding: 3px 0; }
+.link-button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 4px; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 6px; }
+.inline-form input { flex: 1; min-width: 0; }
+.inline-form > div { flex-basis: 100%; }

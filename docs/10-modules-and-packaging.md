@@ -31,7 +31,7 @@ flowchart TB
     TMF[tmf-api: TM Forum] --- CRM[crm-connectors: JSON/REST, CloudEvents] --- Later1["later: alert intake, email, MCP"]
   end
   subgraph Domain["Domain modules: business processes"]
-    CM[case-management] --- Later2["later: service assurance, ITSM, field, ..."]
+    CM[case-management] --- KB[knowledge] --- Later2["later: service assurance, ITSM, field, ..."]
   end
   subgraph Engine["Engine: @servry/core"]
     Core["tables as data, access-control model, records and timeline, SLA engine,
@@ -44,7 +44,7 @@ REST API, CloudEvents outbox, migrations, metrics, OpenTelemetry, SQL drivers"]
 | Block | Packages | Has value on its own? |
 |---|---|---|
 | **Engine** | `@servry/core` | Yes. A headless, permission-aware record and SLA engine with a REST API and CloudEvents. An external workflow or automation tool (Temporal, Flowable, Operaton, n8n) can drive it through those public interfaces alone. |
-| **Domain module** | `@servry/case-management`; later service assurance, ITSM, field service, ... | Yes, on top of the engine: one business process with its tables, rules and permissions. |
+| **Domain module** | `@servry/case-management`, `@servry/knowledge`; later service assurance, ITSM, field service, ... | Yes, on top of the engine: one business process with its tables, rules and permissions. |
 | **Edge module** | `@servry/tmf-api`, `@servry/crm-connectors`; later alert intake (T23), email (T18), MCP (T24) | Only together with the domain module whose records it translates. Each speaks one open standard. |
 | **App** | `apps/server`, `apps/web`; later the requester portal (T19) | Assembles and presents the selected modules. Contains no business logic. |
 | **Distribution** | `Containerfile`, `deploy/helm/servry` | What an operator runs: an image plus a module selection. |
@@ -105,6 +105,7 @@ This is the map the README shows. "Planned" items link to the backlog.
 | Let a workflow or automation tool drive the service desk (Temporal, Flowable, Operaton, n8n) | `core`: REST API with tokens, CloudEvents for changes | — | alpha |
 | Keep accounts, contacts and SLA levels in sync with the CRM | `crm-connectors` | case-management | alpha |
 | Let OSS/BSS systems open and follow tickets through TM Forum Open APIs | `tmf-api` | case-management | alpha |
+| Write answers down once for staff and requesters, linked to cases | `knowledge` | case-management | alpha |
 | Turn monitoring alarms into cases | alert intake ([T23](../tasks/T23-alert-to-case.md)) | case-management | planned for 1.0 |
 | Handle cases by email | email ([T18](../tasks/T18-email.md)) | case-management | planned for 1.0 |
 | Let AI agents work on cases under the same permissions | MCP ([T24](../tasks/T24-mcp-server.md)) | core | planned for 1.0 |
