@@ -27,4 +27,20 @@ export const PERMISSION_SET_PATH = `${TMF672_BASE}/permissionSet`;
 export const PERMISSION_SPECIFICATION_PATH = `${TMF672_BASE}/permissionSpecification`;
 export const PERMISSION_SPECIFICATION_SET_PATH = `${TMF672_BASE}/permissionSpecificationSet`;
 
+/** TMF621 Trouble Ticket Management v5 (also defined in tmf621.ts; here so other APIs can link to tickets). */
+export const TROUBLE_TICKET_PATH = `${apiBase('troubleTicket', 5)}/troubleTicket`;
+
+/** TMF681 Communication Management v4 (no v5 in the official mirror; OpenAPI v4.0.0). */
+export const TMF681_BASE = apiBase('communicationManagement', 4);
+export const COMMUNICATION_MESSAGE_PATH = `${TMF681_BASE}/communicationMessage`;
+
+/** TMF683 Party Interaction Management v5 (OpenAPI v5.0.0). */
+export const TMF683_BASE = apiBase('partyInteraction', 5);
+export const PARTY_INTERACTION_PATH = `${TMF683_BASE}/partyInteraction`;
+
+/** TMF623 SLA Management v2 (latest release; a specification document without an OpenAPI file). */
+export const TMF623_BASE = apiBase('slaManagement', 2);
+export const SLA_PATH = `${TMF623_BASE}/sla`;
+export const SLA_VIOLATION_PATH = `${TMF623_BASE}/slaViolation`;
+
 export const hrefOf = (collection: string, id: unknown): string => `${collection}/${encodeURIComponent(String(id))}`;
