@@ -28,6 +28,9 @@
 //                         _REGION, _ACCESS_KEY_ID and _SECRET_ACCESS_KEY(_FILE) stores them in S3-compatible storage
 //                         instead. SERVRY_ATTACHMENTS_MAX_BYTES is the largest upload (default 25 MiB). See
 //                         docs/attachments.md.
+//   SERVRY_SMTP_HOST      SMTP relay for outgoing mail of the email module (without it no mail is sent), with
+//                         SERVRY_SMTP_SECURITY (starttls, tls, none), _PORT, _USER, _PASSWORD(_FILE), _CA_FILE and _HELO.
+//                         SERVRY_MAIL_MAX_BYTES is the largest incoming message (default 25 MiB). See docs/email.md.
 //
 // OpenTelemetry through the standard variables from the OTel specification (see docs/08), among others:
 //   OTEL_EXPORTER_OTLP_ENDPOINT   base URL of the Collector (OTLP/HTTP, e.g. http://otel-collector:4318);

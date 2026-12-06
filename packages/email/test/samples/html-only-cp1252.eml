@@ -1,0 +1,8 @@
+From: mark@lindewaard.test
+To: support@servry.test
+Subject: Offerte =?windows-1252?Q?=80_120?=
+Message-ID: <html-0001@mail.lindewaard.test>
+Content-Type: text/html; charset=windows-1252
+
+<html><head><title>x</title><style>p{color:red}</style><script>alert(1)</script></head>
+<body><p>Kosten: € 120 &amp; meer&nbsp;&#8211; graag akkoord.</p><img src="https://tracker.invalid/pixel.gif"></body></html>

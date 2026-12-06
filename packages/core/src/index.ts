@@ -29,3 +29,6 @@ export * from './access/explain-request.ts';
 export * from './attachments/sigv4.ts';
 export * from './attachments/store.ts';
 export * from './attachments/routes.ts';
+export * from './mail/message.ts';
+export * from './mail/mime.ts';
+export * from './mail/smtp.ts';
