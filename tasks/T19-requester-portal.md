@@ -1,6 +1,6 @@
 # T19 — Portal for requesters
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T17
