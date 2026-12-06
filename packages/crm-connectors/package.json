@@ -1,6 +1,6 @@
 {
   "name": "@servry/crm-connectors",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "description": "Connectors to external CRMs for Servry: synchronise accounts, contacts and contracts (SLA level).",
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -8,7 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@servry/core": "1.0.0-alpha.2",
-    "@servry/case-management": "1.0.0-alpha.2"
+    "@servry/core": "1.0.0-alpha.3",
+    "@servry/case-management": "1.0.0-alpha.3"
   }
 }
