@@ -3,10 +3,12 @@
 //
 //   node apps/server/src/cli.ts create-admin --name "Name" --email name@example.org [--oidc-subject <sub>]
 //   node apps/server/src/cli.ts create-scim-token
+//   node apps/server/src/cli.ts backup <file>
 //
 // --oidc-subject links the administrator to the 'sub' claim of the OIDC provider, so they can sign in there
 // (see docs/sign-in.md). create-scim-token prints a new token for SCIM provisioning (see docs/scim.md); the previous
-// SCIM token stops working.
+// SCIM token stops working. backup writes a consistent copy of a SQLite database to a new file, also while
+// Servry runs (see docs/operations.md for PostgreSQL and MySQL).
 //
 // In Kubernetes: kubectl exec deploy/<name> -- node apps/server/src/cli.ts create-admin --name ... --email ...
 
@@ -14,6 +16,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SYSTEM_SUBJECT, dbConfigFromEnv, issueScimToken } from '@servry/core';
 import { ModuleSelectionError, createPlatform, loadModules } from './app.ts';
+import { BackupError, backupSqlite } from './backup.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const database = dbConfigFromEnv(process.env, resolve(here, '../../../data/servry.db'));
@@ -27,10 +30,22 @@ function option(name: string): string | undefined {
 function usage(): never {
   console.error('Usage: node apps/server/src/cli.ts create-admin --name "Name" --email address@example.org [--oidc-subject <sub>]');
   console.error('       node apps/server/src/cli.ts create-scim-token');
+  console.error('       node apps/server/src/cli.ts backup <file>');
   process.exit(2);
 }
 
-if (command !== 'create-admin' && command !== 'create-scim-token') usage();
+if (command !== 'create-admin' && command !== 'create-scim-token' && command !== 'backup') usage();
+if (command === 'backup') {
+  if (rest.length !== 1 || rest[0].startsWith('--')) usage();
+  try {
+    console.log(`Backup written: ${await backupSqlite(database.db, rest[0])}`);
+    process.exit(0);
+  } catch (err) {
+    if (!(err instanceof BackupError)) throw err;
+    console.error(err.message);
+    process.exit(1);
+  }
+}
 async function open() {
   const modules = await loadModules(process.env.SERVRY_MODULES).catch((err: unknown) => {
     if (!(err instanceof ModuleSelectionError)) throw err;
