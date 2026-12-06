@@ -1,6 +1,6 @@
 {
   "name": "@servry/knowledge",
-  "version": "1.0.0-alpha.4",
+  "version": "1.0.0-alpha.5",
   "description": "Knowledge base for Servry: articles in Markdown for staff and requesters, linked to cases.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -9,7 +9,7 @@
     "./markdown": "./web/markdown.js"
   },
   "dependencies": {
-    "@servry/core": "1.0.0-alpha.4",
-    "@servry/case-management": "1.0.0-alpha.4"
+    "@servry/core": "1.0.0-alpha.5",
+    "@servry/case-management": "1.0.0-alpha.5"
   }
 }
