@@ -191,7 +191,7 @@ The connectors go per **family** (the same protocol and SQL dialect), not per pr
 ## Open points
 
 - **Database drivers.** Settled: Node has no built-in client for PostgreSQL or MySQL, so Servry implements both protocols itself, without npm packages (AGENTS.md requirement 1; done in T02, T03 and T04).
-- **API version.** Choose per API between version 4 (widely used) and version 5 (newest). Proposal: version 5 where it exists; check per API at the first milestone. Chosen so far: TMF621 v5 (OpenAPI v5.0.1, T08); TMF632 v5 (v5.0.0), TMF629 v5 (v5.0.1) and TMF651 v4 (v4.0.0, the release TM Forum marks as stable; v5 is not yet stable) in T09.
+- **API version.** Choose per API between version 4 (widely used) and version 5 (newest). Proposal: version 5 where it exists; check per API at the first milestone. Chosen so far: TMF621 v5 (OpenAPI v5.0.1, T08); TMF632 v5 (v5.0.0), TMF629 v5 (v5.0.1) and TMF651 v4 (v4.0.0, the release TM Forum marks as stable; v5 is not yet stable) in T09. TMF669 v5 (v5.0.0) and TMF672 v5 (v5.1.0) in T14.
 - **Conformance tests.** Find out whether the TM Forum Conformance Test Kits can be used without membership. If not: own contract tests based on the OpenAPI specifications.
 - **ODA Canvas.** Settled in T11: the Canvas reference implementation is Apache-2.0. Servry copies nothing from it; the Helm chart's `Component` manifest is written from the v1 component specification. See [Installing Servry on the ODA Canvas](oda-canvas.md).
 - **eTOM/SID map.** A short map from Servry to eTOM processes and SID entities, for architects at telecom organisations. Can be checked with the `oda-review` skill.

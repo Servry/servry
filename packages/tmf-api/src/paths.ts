@@ -16,4 +16,15 @@ export const CUSTOMER_PATH = `${TMF629_BASE}/customer`;
 export const TMF651_BASE = apiBase('agreementManagement', 4);
 export const AGREEMENT_PATH = `${TMF651_BASE}/agreement`;
 
+/** TMF669 Party Role Management v5 (OpenAPI v5.0.0). */
+export const TMF669_BASE = apiBase('partyRoleManagement', 5);
+export const PARTY_ROLE_PATH = `${TMF669_BASE}/partyRole`;
+export const PARTY_ROLE_SPECIFICATION_PATH = `${TMF669_BASE}/partyRoleSpecification`;
+
+/** TMF672 User Roles and Permissions Management v5 (OpenAPI v5.1.0). */
+export const TMF672_BASE = apiBase('rolesAndPermissionsManagement', 5);
+export const PERMISSION_SET_PATH = `${TMF672_BASE}/permissionSet`;
+export const PERMISSION_SPECIFICATION_PATH = `${TMF672_BASE}/permissionSpecification`;
+export const PERMISSION_SPECIFICATION_SET_PATH = `${TMF672_BASE}/permissionSpecificationSet`;
+
 export const hrefOf = (collection: string, id: unknown): string => `${collection}/${encodeURIComponent(String(id))}`;

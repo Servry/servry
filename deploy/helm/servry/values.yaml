@@ -121,7 +121,9 @@ oda:
   functionalBlock: ""
   # componentMetadata.status, for example specified; empty = not set.
   status: ""
-  # Role the Canvas uses to call the component's APIs. Needs a partyRole API (TMF669, task T14); empty = not set.
+  # Role the Canvas uses to call the component's APIs, for example admin; empty = not set. Give the Canvas user
+  # that role in Servry. Servry serves TMF669 read-only, without /hub, so it does not register it as the
+  # securityFunction partyrole API (see docs/oda-canvas.md).
   canvasSystemRole: ""
   componentRoles:
     - name: admin
@@ -154,6 +156,16 @@ oda:
       path: /tmf-api/agreementManagement/v4
       version: "4.0.0"
       specification: https://raw.githubusercontent.com/tmforum-apis/TMF651_AgreementManagement/master/TMF651-Agreement-v4.0.0.swagger.json
+    - name: partyrolemanagement
+      id: TMF669
+      path: /tmf-api/partyRoleManagement/v5
+      version: "5.0.0"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF669_PartyRole/master/TMF669-Party_Role_Management-v5.0.0.oas.yaml
+    - name: userrolespermissions
+      id: TMF672
+      path: /tmf-api/rolesAndPermissionsManagement/v5
+      version: "5.1.0"
+      specification: https://raw.githubusercontent.com/tmforum-apis/TMF672_UserRolesPermissions/master/TMF672-User_Role_Permission_Management_API-v5.1.0.oas.yaml
   # Events that subscribers receive through a hub (POST <hub> with a callback).
   publishedEvents:
     - name: troubleticket
