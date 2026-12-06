@@ -38,7 +38,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T02](T02-postgres-client.md) | PostgreSQL client (own implementation of the protocol) | milestone production-ready | — (can run in parallel with T01) | done |
 | [T03](T03-mysql-client.md) | MySQL client (own implementation of the protocol) | milestone production-ready | — (can run in parallel with T01 and T02) | done |
 | [T04](T04-dialects-and-test-matrix.md) | PostgreSQL and MySQL dialects, and the same tests against every database | milestone production-ready | T01, T02, T03 | done |
-| [T05](T05-multiple-replicas.md) | Multiple replicas: locking for the outbox and migrations | milestone production-ready | T04, T29 | review |
+| [T05](T05-multiple-replicas.md) | Multiple replicas: locking for the outbox and migrations | milestone production-ready | T04, T29 | done |
 | [T06](T06-servry-setup.md) | `servry setup`: database choice with a short setup | milestone production-ready | T04 | done |
 | [T07](T07-compose-and-helm-variants.md) | Compose and Helm: simple variant and connector variant | milestone production-ready | T04 | done |
 | [T08](T08-tmf621-trouble-ticket.md) | TMF621 Trouble Ticket on cases | milestone TM Forum edge | T01 | done |
