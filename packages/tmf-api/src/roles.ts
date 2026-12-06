@@ -6,7 +6,7 @@
 // builds the subject at sign-in, so these APIs show exactly what the access engine uses.
 
 import type { Action, Platform, Policy, Route, Subject } from '@servry/core';
-import { NotFoundError, ValidationError } from '@servry/core';
+import { ForbiddenError, NotFoundError, ValidationError } from '@servry/core';
 import { listAll, parseFields, parsePaging, selectFields, sendList, tmfRoute, type TmfContext } from './base.ts';
 import {
   PARTY_ROLE_PATH,
@@ -63,7 +63,11 @@ async function visibleUsers(ctx: TmfContext, only?: string): Promise<UserRoles[]
   const { platform: p, subject: s } = ctx;
   if (!isAdmin(s)) {
     if (only !== undefined && only !== s.id) return [];
-    const own = await p.records.get(s, 'user', s.id).catch(() => ({}) as Record<string, unknown>);
+    // The own user record (core.user.self) tells which roles are assigned; a token subject without one still has its roles.
+    const own = await p.records.get(s, 'user', s.id).catch((err: unknown) => {
+      if (err instanceof NotFoundError || err instanceof ForbiddenError) return {} as Record<string, unknown>;
+      throw err;
+    });
     return [describe(s, { name: own.name ?? s.name, kind: own.kind ?? s.attrs.kind, roles: own.roles })];
   }
   const rows = await listAll(p, s, 'user', only !== undefined ? { id: only } : {});
