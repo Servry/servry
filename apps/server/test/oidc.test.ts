@@ -120,6 +120,7 @@ async function start(t: { after: (fn: () => void) => void }, cfg: Partial<OidcCo
     autoCreate: null,
     defaultRoles: [],
     claim: 'groups',
+    subjectClaim: 'sub',
     roleMap: null,
     groupMap: null,
     displayName: 'Test SSO',
@@ -320,4 +321,17 @@ test('OIDC: configuration from environment variables', () => {
   assert.throws(() => oidcConfigFromEnv({ ...env, SERVRY_OIDC_ROLE_MAP: '[1]' }), OidcConfigError);
   assert.throws(() => oidcConfigFromEnv({ ...env, SERVRY_OIDC_AUTO_CREATE: 'yes' }), OidcConfigError);
   assert.throws(() => oidcConfigFromEnv({ SERVRY_OIDC_ISSUER: env.SERVRY_OIDC_ISSUER }), /SERVRY_OIDC_CLIENT_ID/);
+});
+
+test('OIDC: a user provisioned through SCIM is linked at the first sign-in by externalId, also on another claim', async (t) => {
+  const { p, call, signIn, fp } = await start(t, { subjectClaim: 'oid' });
+  const user = await p.records.create(SYSTEM_SUBJECT, 'user', { name: 'Provisioned', kind: 'staff', external_id: 'oid-123', user_name: 'prov@example.test' });
+  fp.idToken = (nonce) => fp.token({ nonce, sub: 'pairwise-sub', oid: 'oid-123' });
+  const r = await signIn();
+  const me = await (await call('/api/me', { headers: { cookie: r.session! } })).json();
+  assert.equal(me.subject.id, user.id);
+  assert.equal((await p.records.load('user', String(user.id)))!.oidc_subject, 'oid-123');
+  // Without the claim, nobody signs in.
+  fp.idToken = (nonce) => fp.token({ nonce });
+  assert.equal((await signIn()).session, null);
 });

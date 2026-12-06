@@ -4,6 +4,7 @@
 import type { ServryModule } from './platform.ts';
 import { SYSTEM_SUBJECT } from './access/engine.ts';
 import { migrations } from './migrations/index.ts';
+import { scimPolicies, scimRoutes } from './scim.ts';
 
 export const coreModule: ServryModule = {
   name: 'core',
@@ -39,6 +40,9 @@ export const coreModule: ServryModule = {
         { name: 'api_token_hash', type: 'string', label: 'Token hash', secret: true },
         // The 'sub' claim of the OIDC provider this user signs in with (see docs/sign-in.md). Only administrators see it.
         { name: 'oidc_subject', type: 'string', label: 'OIDC subject' },
+        // Set by SCIM provisioning (see docs/scim.md): the user name and the id at the identity provider.
+        { name: 'user_name', type: 'string', label: 'User name' },
+        { name: 'external_id', type: 'string', label: 'External id' },
       ],
     },
     {
@@ -50,6 +54,7 @@ export const coreModule: ServryModule = {
         { name: 'description', type: 'text', label: 'Description' },
         { name: 'email', type: 'string', label: 'Email' },
         { name: 'manager', type: 'reference', ref: 'user', label: 'Manager' },
+        { name: 'external_id', type: 'string', label: 'External id' },
       ],
     },
     {
@@ -89,7 +94,9 @@ export const coreModule: ServryModule = {
       ],
     },
   ],
+  routes: scimRoutes(),
   policies: [
+    ...scimPolicies,
     {
       id: 'core.admin.all',
       description: 'Administrators may do everything, on every table.',

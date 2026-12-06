@@ -19,7 +19,8 @@
 //   SERVRY_LOG_LEVEL      debug, info (default), warn or error
 //   SERVRY_OIDC_ISSUER    sign-in through OpenID Connect (Keycloak, Dex, Entra ID, ...); with SERVRY_OIDC_CLIENT_ID,
 //                         SERVRY_OIDC_CLIENT_SECRET(_FILE), SERVRY_OIDC_REDIRECT_URI and SERVRY_SESSION_SECRET(_FILE).
-//                         All SERVRY_OIDC_* variables are described in docs/sign-in.md
+//                         All SERVRY_OIDC_* variables are described in docs/sign-in.md. SCIM provisioning at
+//                         /scim/v2 needs a token from `cli.ts create-scim-token` (docs/scim.md)
 //   SERVRY_MODULES        modules to load, e.g. case-management,tmf-api (core is always on; default every module;
 //                         'core' alone runs only the engine). See `modules` below and docs/10-modules-and-packaging.md
 //

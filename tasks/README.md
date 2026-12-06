@@ -46,7 +46,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T10](T10-tmf688-hub-notifications.md) | TMF688 and `/hub`: subscriptions and notifications | milestone TM Forum edge | T08 | done |
 | [T11](T11-oda-component.md) | ODA component manifest in the Helm chart | milestone TM Forum edge | T08 | done |
 | [T12](T12-oidc-sign-in.md) | Sign-in through OIDC (Keycloak, Dex, Entra) | milestone production-ready | T01 | done |
-| [T13](T13-scim.md) | SCIM 2.0 for users and groups | milestone production-ready | T01 | open |
+| [T13](T13-scim.md) | SCIM 2.0 for users and groups | milestone production-ready | T01 | done |
 | [T14](T14-tmf669-672.md) | TMF669 Party Role and TMF672 User Roles and Permissions | milestone production-ready | T12 | open |
 | [T15](T15-configuration-as-code.md) | Configuration as code: export and import | milestone production-ready | T01 | open |
 | [T16](T16-backup-and-restore.md) | Backup and restore | milestone production-ready | T07 | open |
