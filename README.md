@@ -148,6 +148,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [07 – Access-control model](docs/07-access-control-model.md) | Rules as data, how a decision is made, the explanation API |
 | [08 – Cloud-native integrations](docs/08-cloud-native-integrations.md) | Events (CloudEvents, Strimzi, Knative), metrics, OpenTelemetry, Kubernetes |
 | [09 – Target architecture and releases](docs/09-target-architecture-and-releases.md) | Target architecture, TM Forum at the edge, Servry 1.0, 2.0 and 3.0 |
+| [10 – Modules and packaging](docs/10-modules-and-packaging.md) | Building blocks, the module contract, problem → module map, choosing modules, repository layout |
 | [Installing on the ODA Canvas](docs/oda-canvas.md) | Servry as an ODA Component: the chart's `Component` resource, values and licence |
 | [Database migrations](docs/migrations.md) | How migrations and upgrades work |
 | [Releasing](docs/releasing.md) | Versioning, changelog and signed release artifacts |

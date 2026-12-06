@@ -103,6 +103,13 @@ The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-conn
 - **Where NoSQL fits:** full-text search (for example OpenSearch), reporting over large volumes (for example ClickHouse), caching (for example Valkey) and further distribution of events (Kafka through Strimzi).
 - **Permissions still apply:** whatever comes from a supplementary store (for example a search result) goes through the access-control model again when it is opened.
 
+### 12. Repository layout for modules
+- **A.** One repository with separate packages; modules selectable at run time, later published per package and built into images per selection ← *proposal*
+- **B.** A repository per module
+- **C.** Core and Case Management in one repository, other modules in their own repositories
+
+See [10 – Modules and packaging](10-modules-and-packaging.md#repository-layout--decision-needed).
+
 ## Decision log
 
 | Date | Decision | By | Notes |
