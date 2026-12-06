@@ -10,6 +10,15 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.5] - 2026-12-06
+
+### Added
+
+- "My work" and group queues: `GET /api/work?view=mine|unassigned|group:<id>` lists open work items across every table that declares them (cases for now), sorted by deadline, with each table's own read permissions. The web workspace has a "My work" page with a tab per group. Module authors declare work items with `task` in a table definition; see docs/03-architecture.md. ([#69](https://github.com/Servry/servry/pull/69))
+- Knowledge base, a new module `knowledge` (on by default): articles in Markdown with a category, status (draft, published, retired), audience (internal or public) and a version that goes up with each text change, and links between articles and cases. Staff read and write every article; requesters read published public articles and the links on their own cases. Search goes through the list API (`q`). The web workspace has a **Knowledge** page that renders Markdown without ever interpreting HTML. See packages/knowledge/README.md. ([#70](https://github.com/Servry/servry/pull/70))
+- MCP server for AI agents at `/mcp` (Model Context Protocol 2026-07-28, and 2025-11-25 and earlier through `initialize`): tools to list tables, search, read, create and change records, read the timeline, explain access and list work. An agent signs in with an API token or OIDC access token, works under exactly that user's permissions, and its changes show `via: mcp` in the timeline. See `docs/mcp.md`. ([#71](https://github.com/Servry/servry/pull/71))
+- Alarm to case: the new `alerts` module takes webhooks from Prometheus Alertmanager (`POST /api/alerts/alertmanager`) and Zabbix (`POST /api/alerts/zabbix`). A new problem opens a case on the account named by a label or tag, with the priority from the severity. A repeat adds nothing, a problem that comes back or a Zabbix update adds a note, and a recovery adds a note and can resolve the case. Each source has its own token. See `packages/alerts/README.md`. ([#72](https://github.com/Servry/servry/pull/72))
+
 ## [1.0.0-alpha.4] - 2026-12-06
 
 ### Added
