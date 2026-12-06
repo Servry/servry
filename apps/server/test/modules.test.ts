@@ -35,7 +35,7 @@ test('an unknown module stops with the list of available modules', () => {
   assert.throws(() => parseSelection('case-management,itsm'), (err: unknown) => {
     assert.ok(err instanceof ModuleSelectionError);
     assert.match(err.message, /Unknown module "itsm"/);
-    assert.match(err.message, /Available: core, case-management, crm-connectors, knowledge, tmf-api/);
+    assert.match(err.message, /Available: core, case-management, crm-connectors, alerts, knowledge, tmf-api/);
     return true;
   });
 });
@@ -203,8 +203,8 @@ test('a slim build removes the code of the other modules, and the installation k
 
   const slim = node(['apps/server/src/slim.ts', 'case-management']);
   assert.equal(slim.status, 0, slim.stderr);
-  assert.match(slim.stdout, /Modules in this image: core, case-management\. Removed: crm-connectors, knowledge, tmf-api\./);
-  for (const gone of ['packages/crm-connectors', 'packages/knowledge', 'packages/tmf-api', 'node_modules/@servry/crm-connectors', 'node_modules/@servry/knowledge', 'node_modules/@servry/tmf-api']) {
+  assert.match(slim.stdout, /Modules in this image: core, case-management\. Removed: crm-connectors, alerts, knowledge, tmf-api\./);
+  for (const gone of ['packages/crm-connectors', 'packages/alerts', 'packages/knowledge', 'packages/tmf-api', 'node_modules/@servry/crm-connectors', 'node_modules/@servry/alerts', 'node_modules/@servry/knowledge', 'node_modules/@servry/tmf-api']) {
     assert.equal(existsSync(join(dir, gone)), false, gone);
   }
   assert.ok(existsSync(join(dir, 'packages/case-management/web/index.js')));

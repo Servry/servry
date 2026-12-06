@@ -11,7 +11,7 @@
 // (see docs/sign-in.md). create-scim-token prints a new token for SCIM provisioning (see docs/scim.md); the previous
 // SCIM token stops working. backup writes a consistent copy of a SQLite database to a new file, also while
 // Servry runs (see docs/operations.md for PostgreSQL and MySQL). config exports the configuration tables (SLA
-// policies, groups, CRM connectors) to one JSON file each, and imports them with a preview first; see
+// policies, groups, CRM connectors, alert sources) to one JSON file each, and imports them with a preview first; see
 // docs/03-architecture.md (configuration as code).
 //
 // In Kubernetes: kubectl exec deploy/<name> -- node apps/server/src/cli.ts create-admin --name ... --email ...

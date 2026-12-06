@@ -1,0 +1,14 @@
+{
+  "name": "@servry/alerts",
+  "version": "1.0.0-alpha.4",
+  "description": "Alarm to case for Servry: Prometheus Alertmanager and Zabbix webhooks create and update cases.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@servry/core": "1.0.0-alpha.4",
+    "@servry/case-management": "1.0.0-alpha.4"
+  }
+}
