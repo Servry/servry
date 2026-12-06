@@ -246,3 +246,36 @@ test('replyText keeps the new part of a reply', () => {
   replyText(`${'wrote'.repeat(50_000)}${' :'.repeat(50_000)}x`);
   assert.ok(Date.now() - started < 1000);
 });
+
+test('notifications are emailed to staff who asked for it, not to requesters', async (t) => {
+  const { p, post, api, sent, sender } = await setup(t);
+  process.env.SERVRY_PUBLIC_URL = 'https://servry.example.org/';
+  t.after(() => delete process.env.SERVRY_PUBLIC_URL);
+  assert.equal((await api('u-fatima', 'PUT', '/api/notifications/preferences', { email: true })).status, 200);
+  await p.records.update(SYSTEM_SUBJECT, 'user', 'u-linda', { notify_email: true });
+
+  const created = await post(sample('plain-utf8-qp.eml'));
+  const caseId = created.json.case as string;
+  await sender.flush();
+  sent.length = 0;
+  assert.equal((await api('u-anne', 'PATCH', `/api/t/case/${caseId}`, { assigned_to: 'u-fatima' })).status, 200);
+  // Mark replies by email: Fatima, the assignee, is notified of the reply.
+  const number = String((await p.records.load('case', caseId))!.number);
+  await post(`From: mark@lindewaard.test\r\nSubject: Re: [${number}] Printer\r\nMessage-ID: <n-reply@lindewaard.test>\r\n\r\nNog steeds stuk.`);
+  const notes = (await api('u-fatima', 'GET', '/api/notifications')).json.items.filter((n: any) => n.record_id === caseId).map((n: any) => n.kind).sort();
+  assert.deepEqual(notes, ['assigned', 'reply']);
+  await sender.flush();
+  assert.deepEqual(
+    sent.map((m) => m.envelope.to[0]),
+    ['fatima@example.test', 'fatima@example.test'],
+    'two notification mails for Fatima; Linda opted in but is a requester',
+  );
+  const mail = sent.map((m) => parseMail(Buffer.from(m.raw))).find((m) => m.subject.startsWith('Assigned to you: '))!;
+  assert.match(mail.subject, /^Assigned to you: CS\d+ /);
+  assert.match(mail.text, new RegExp(`https://servry\\.example\\.org/#/t/case/${caseId}`));
+  // Without the preference nothing is emailed.
+  await api('u-fatima', 'PUT', '/api/notifications/preferences', { email: false });
+  await api('u-anne', 'PATCH', `/api/t/case/${caseId}`, { status: 'awaiting_customer' });
+  await sender.flush();
+  assert.equal(sent.length, 2);
+});

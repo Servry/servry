@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The core module: users, groups and SLA policies. Every other module builds on it.
 
+import { notificationPolicies, notificationRoutes, notificationTable, notificationUserFields } from './notifications.ts';
 import type { ServryModule } from './platform.ts';
 import { SYSTEM_SUBJECT } from './access/engine.ts';
 import { migrations } from './migrations/index.ts';
@@ -43,6 +44,7 @@ export const coreModule: ServryModule = {
         // Set by SCIM provisioning (see docs/scim.md): the user name and the id at the identity provider.
         { name: 'user_name', type: 'string', label: 'User name' },
         { name: 'external_id', type: 'string', label: 'External id' },
+        ...notificationUserFields,
       ],
     },
     {
@@ -112,10 +114,12 @@ export const coreModule: ServryModule = {
         { name: 'storage_key', type: 'string', label: 'Storage key', secret: true },
       ],
     },
+    notificationTable,
   ],
-  routes: scimRoutes(),
+  routes: [...scimRoutes(), ...notificationRoutes()],
   policies: [
     ...scimPolicies,
+    ...notificationPolicies,
     {
       id: 'core.admin.all',
       description: 'Administrators may do everything, on every table.',

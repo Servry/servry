@@ -2,6 +2,7 @@
 // Business logic for cases: numbering, entitlement (contract → SLA), deadlines, pausing and state transitions.
 
 import type { HookContext, Platform, Row, Subject, SubjectEnricher, TableHooks } from '@servry/core';
+import { CASE_STATUSES } from './tables.ts';
 import {
   EVENT_TYPE_PREFIX,
   SYSTEM_SUBJECT,
@@ -9,6 +10,7 @@ import {
   addBusinessMinutes,
   businessMinutesBetween,
   calendarFromPolicy,
+  notify,
   targetMinutes,
 } from '@servry/core';
 
@@ -87,6 +89,33 @@ async function validateRelations(p: Platform, row: Row): Promise<void> {
   }
 }
 
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(CASE_STATUSES.map((c) => [c.value, c.label]));
+
+/** The portal user of the case's contact, if any. */
+async function requesterOf(p: Platform, c: Row): Promise<string | null> {
+  if (!c.contact) return null;
+  const contact = await p.records.load('contact', String(c.contact));
+  return contact?.user ? String(contact.user) : null;
+}
+
+const label = (c: Row): string => `${String(c.number)} ${String(c.subject ?? '')}`.trim();
+
+/**
+ * Notifications (T20): the assignee when a case is assigned to them; the assignee and the requester when the status
+ * changes; the other party when a reply is posted. notify() leaves out the actor and anyone who may not read the case.
+ */
+async function notifyCase(p: Platform, row: Row, prev: Row | undefined, s: Subject): Promise<void> {
+  const actor = s.system ? null : s.id;
+  if (row.assigned_to && row.assigned_to !== prev?.assigned_to) {
+    await notify(p, { user: String(row.assigned_to), kind: 'assigned', table: 'case', record: row, title: `Assigned to you: ${label(row)}`, actor });
+  }
+  if (prev && row.status !== prev.status) {
+    const title = `${label(row)} is now ${STATUS_LABEL[String(row.status)] ?? String(row.status)}`;
+    const users = new Set([row.assigned_to ? String(row.assigned_to) : null, await requesterOf(p, row)]);
+    for (const user of users) if (user) await notify(p, { user, kind: 'status_changed', table: 'case', record: row, title, actor });
+  }
+}
+
 const caseHooks: TableHooks = {
   beforeCreate: async ({ platform: p, row, subject: s, now, changed }: HookContext) => {
     if (!row.number) row.number = `CS${String(await p.store.nextSequence('case')).padStart(7, '0')}`;
@@ -139,8 +168,11 @@ const caseHooks: TableHooks = {
     await validateRelations(p, row);
   },
 
+  afterCreate: async ({ platform: p, row, subject: s }: HookContext) => notifyCase(p, row, undefined, s),
+
   // Domain event next to the standard 'updated': useful to filter on in a broker (e.g. a Knative Trigger).
   afterUpdate: async ({ platform: p, row, prev, subject: s }: HookContext) => {
+    await notifyCase(p, row, prev, s);
     if (!prev || row.status === prev.status) return;
     await p.events.emit({
       type: `${EVENT_TYPE_PREFIX}.case.status_changed`,
@@ -160,6 +192,12 @@ const noteHooks: TableHooks = {
     if (isCustomer(s) && c.status === 'awaiting_customer') {
       await p.records.update(SYSTEM_SUBJECT, 'case', String(c.id), { status: 'in_progress' });
     }
+    // A reply from the other party: staff reply to the requester; the requester (in the portal, or by email
+    // through the email module) to the assignee.
+    if (row.kind !== 'comment') return;
+    const fromRequester = isCustomer(s) || (!!s.system && s.via === 'email');
+    const user = isStaff(s) ? await requesterOf(p, c) : fromRequester ? (c.assigned_to ? String(c.assigned_to) : null) : null;
+    if (user) await notify(p, { user, kind: 'reply', table: 'case', record: c, title: `New reply on ${label(c)}`, actor: s.system ? null : s.id });
   },
 };
 

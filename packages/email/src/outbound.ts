@@ -145,7 +145,65 @@ export async function enqueue(p: Platform, event: MailEvent, c: Row, note?: Row)
 
 const isStaff = (s: Subject): boolean => !s.system && s.roles.includes('staff');
 
+/** The web address of Servry for links in mail: SERVRY_PUBLIC_URL, for example https://servry.example.org. */
+function publicUrl(): string | null {
+  const raw = process.env.SERVRY_PUBLIC_URL?.trim();
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin + u.pathname.replace(/\/+$/, '') : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Emails a notification (T20) to a staff member who asked for it (user.notify_email). Requesters are not emailed
+ * here: they already get the case mail above, and a second message would only repeat it.
+ */
+export async function enqueueNotification(p: Platform, n: Row): Promise<void> {
+  if (!mailTransport()) return;
+  const user = await p.records.load('user', String(n.user));
+  if (!user || user.kind !== 'staff' || user.notify_email !== true || user.active === false) return;
+  const to = String(user.email ?? '').trim();
+  if (!isEmailAddress(to)) return;
+  const caseId = n.record_table === 'case' ? String(n.record_id) : null;
+  const inbox = await inboxFor(p, caseId ?? '');
+  if (!inbox || !isEmailAddress(String(inbox.address))) return;
+  const base = publicUrl();
+  const link = base ? `\n\n${base}/#/t/${encodeURIComponent(String(n.record_table))}/${encodeURIComponent(String(n.record_id))}` : '';
+  const from = { address: String(inbox.address), name: String(inbox.display_name ?? inbox.name ?? '') || undefined };
+  const subject = String(n.title).slice(0, 900);
+  const text = `${String(n.title)}${link}\n\nYou get this email because email notifications are on in your Servry settings.`;
+  const { raw, messageId } = buildMessage({
+    from,
+    to: [{ address: to, name: String(user.name ?? '') || undefined }],
+    subject,
+    text,
+    headers: { 'Auto-Submitted': 'auto-generated' },
+    date: p.now(),
+  });
+  await p.records.create(SYSTEM_SUBJECT, 'mail_message', {
+    direction: 'out',
+    status: 'pending',
+    template: 'notification',
+    case: caseId,
+    inbox: inbox.id,
+    message_id: messageId,
+    from_address: from.address,
+    to_addresses: [to],
+    subject,
+    body: text,
+    raw,
+    attempts: 0,
+    next_attempt_at: p.now().toISOString(),
+  });
+}
+
 export const outboundHooks: Record<string, TableHooks> = {
+  notification: {
+    afterCreate: async ({ platform: p, row }: HookContext) => enqueueNotification(p, row),
+  },
   case: {
     // A case opened by email gets its confirmation from the inbound handler, as an answer to that email.
     afterCreate: async ({ platform: p, row, subject: s }: HookContext) => {

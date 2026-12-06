@@ -62,6 +62,8 @@ The webhook answers with what happened:
 | Staff post a reply (a note of kind *Reply*, not an internal note) | `reply` | The case's contact |
 | A case becomes *resolved* | `resolved` | The case's contact |
 
+Staff who asked for it also get their [notifications](notifications.md) by email.
+
 A case without a contact, or a contact without a valid email address, gets no mail. The customer's own replies (in
 the portal or by email) are not sent back to them.
 

@@ -1,7 +1,7 @@
 # T20 — Notifications
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T18
 
