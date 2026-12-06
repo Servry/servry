@@ -6,14 +6,14 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { Platform, Route, RouteContext } from './platform.ts';
 import type { Subject } from './access/compile.ts';
-import type { Action } from './access/policy.ts';
-import { ACTIONS } from './access/policy.ts';
 import { ServryError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from './errors.ts';
 import { tracer, type Span } from './otel/trace.ts';
 import { log } from './otel/log.ts';
 import { looksLikeJwt } from './auth/jwt.ts';
 import { subjectForJwt, type OidcProvider } from './auth/oidc.ts';
 import { listWork, parseWorkView } from './work.ts';
+import { explainRecordAccess } from './access/explain-request.ts';
+import { mcpRoute } from './mcp.ts';
 
 export interface ServerOptions {
   /** Development mode: sign in with the x-servry-user header (use locally only!). */
@@ -256,30 +256,8 @@ function coreRoutes(opts: ServerOptions): Route[] {
     {
       method: 'GET',
       path: '/api/access/explain',
-      handler: async ({ subject, platform, query }) => {
-        const s = subject!;
-        const table = query.get('table') ?? '';
-        const id = query.get('id') ?? '';
-        const action = (query.get('action') ?? 'read') as Action;
-        if (!ACTIONS.includes(action)) throw new ValidationError(`Unknown action '${action}'`);
-        if (!platform.schema.has(table)) throw new NotFoundError(`Unknown table '${table}'`);
-        let target = s;
-        const userId = query.get('user');
-        if (userId && userId !== s.id) {
-          if (!isAdmin(s)) throw new ForbiddenError('Only administrators can explain the access of others');
-          const t = await platform.subjectFor(userId);
-          if (!t) throw new NotFoundError('Unknown or inactive user');
-          target = t;
-        }
-        const row = await platform.records.load(table, id);
-        if (!row || (!isAdmin(s) && !(await platform.access.canRow(s, table, 'read', row)))) throw new NotFoundError();
-        let hidden: Set<string> | undefined;
-        if (!isAdmin(s)) {
-          const readable = await platform.access.readableFields(s, table, row);
-          hidden = new Set(platform.schema.allFieldNames(table).filter((f) => !readable.has(f)));
-        }
-        return platform.access.explain(target, table, action, row, { hidden, onlyOwn: !isAdmin(s) });
-      },
+      handler: ({ subject, platform, query }) =>
+        explainRecordAccess(platform, subject!, query.get('table') ?? '', query.get('id') ?? '', query.get('action') ?? 'read', query.get('user')),
     },
     {
       method: 'GET',
@@ -312,6 +290,8 @@ function coreRoutes(opts: ServerOptions): Route[] {
       },
     },
   ];
+  // MCP server for AI agents (mcp.ts): same sign-in and permissions as the REST API.
+  routes.push(mcpRoute());
   if (opts.dev) {
     routes.push({
       method: 'GET',
@@ -446,8 +426,8 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       // /api/ is the Servry REST API; /tmf-api/ holds the TM Forum Open APIs that modules add (see packages/tmf-api).
-      // /scim/v2/ is SCIM 2.0 provisioning for users and groups (see scim.ts).
-      if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/tmf-api/') && !url.pathname.startsWith('/scim/')) {
+      // /scim/v2/ is SCIM 2.0 provisioning for users and groups (see scim.ts); /mcp is the MCP server (see mcp.ts).
+      if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/tmf-api/') && !url.pathname.startsWith('/scim/') && url.pathname !== '/mcp') {
         state.route = 'static';
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
         return await serveStatic(url, res);

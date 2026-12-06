@@ -20,6 +20,8 @@ Operaton), an automation tool (n8n) or a script, without a product-specific SDK.
   module uses the same ones.
 - **Users, groups and API tokens.**
 - **REST API** (`/api/t/<table>`, `/api/meta`, `/api/access/explain`, ...).
+- **MCP server** (`/mcp`) for AI agents, with the same sign-in, permissions and timeline as the REST API
+  ([connecting an agent](../../docs/mcp.md)).
 - **CloudEvents** for every change, through a transactional outbox, to Knative, Argo Events, Dapr or the
   Strimzi Kafka Bridge.
 - **Operations:** `/healthz`, `/readyz`, Prometheus `/metrics` and OpenTelemetry (OTLP/HTTP).

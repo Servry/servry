@@ -1,7 +1,7 @@
 # T24 — MCP server for AI agents
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T01
 

@@ -131,7 +131,7 @@ selection: `docker build -f Containerfile --build-arg SERVRY_MODULES=case-manage
 
 | Package | What it does |
 |---|---|
-| [`packages/core`](packages/core) | Data model as metadata, storage on SQLite, PostgreSQL and MySQL with migrations, the **access-control model**, SLA engine (business hours, time zones, holidays, pausing), records with an audit timeline, REST API, CloudEvents outbox, Prometheus metrics and OpenTelemetry |
+| [`packages/core`](packages/core) | Data model as metadata, storage on SQLite, PostgreSQL and MySQL with migrations, the **access-control model**, SLA engine (business hours, time zones, holidays, pausing), records with an audit timeline, REST API, an MCP server for AI agents, CloudEvents outbox, Prometheus metrics and OpenTelemetry |
 | [`packages/case-management`](packages/case-management) | Accounts with a hierarchy, contacts, contracts, cases, replies and internal notes, SLA per contract, customer portal permissions |
 | [`packages/crm-connectors`](packages/crm-connectors) | Connections to external CRMs through any JSON/REST API or a webhook. The SLA level from the CRM becomes a contract, so Servry calculates the deadlines |
 | [`packages/knowledge`](packages/knowledge) | Knowledge articles in Markdown for staff and requesters, with search, versions and links to cases; a safe Markdown renderer for the web interface |
@@ -160,9 +160,8 @@ for the pattern.
 
 ### Not built yet
 
-Email in and out, knowledge base, notifications, attachments, reporting, an MCP server
-for AI agents, translations of the user interface into other languages, and an admin UI for permission rules. Most of
-these are planned for Servry 1.0 in [the backlog](tasks/README.md).
+Email in and out, notifications, attachments, reporting, translations of the user interface into other
+languages, and an admin UI for permission rules. Most of these are planned for Servry 1.0 in [the backlog](tasks/README.md).
 
 ## Contributing
 
@@ -191,6 +190,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [Installation](docs/installation.md) | Compose with PostgreSQL, Helm with PostgreSQL in the chart or an existing database |
 | [Operations](docs/operations.md) | Backup and restore for every installation, and events after a restore |
 | [Sign-in](docs/sign-in.md) | OpenID Connect (Keycloak, Dex, Entra ID), API tokens and access tokens on the API |
+| [Connecting an AI agent (MCP)](docs/mcp.md) | The MCP server at `/mcp`: tools, sign-in with a token, the same permissions as the user |
 | [User provisioning with SCIM](docs/scim.md) | SCIM 2.0 for users and groups from Entra ID, Keycloak and other providers |
 | [Database migrations](docs/migrations.md) | How migrations and upgrades work |
 | [Releasing](docs/releasing.md) | Versioning, changelog and signed release artifacts |

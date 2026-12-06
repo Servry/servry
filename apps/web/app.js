@@ -428,7 +428,7 @@ function timelineView(table, row, entries) {
         return h(
           'li',
           {},
-          h('div', { class: 'tl-head' }, h('strong', {}, who), ' ', typeof what === 'string' ? what : 'updated', h('span', { class: 'muted' }, ` · ${fmtRelative(e.at)}`)),
+          h('div', { class: 'tl-head' }, h('strong', {}, who), ' ', typeof what === 'string' ? what : 'updated', h('span', { class: 'muted' }, ` · ${fmtRelative(e.at)}${e.data?.via === 'mcp' ? ' · via MCP' : ''}`)),
           typeof what === 'string' ? null : what,
         );
       }),
