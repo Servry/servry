@@ -14,6 +14,8 @@ import { subjectForJwt, type OidcProvider } from './auth/oidc.ts';
 import { listWork, parseWorkView } from './work.ts';
 import { explainRecordAccess } from './access/explain-request.ts';
 import { mcpRoute } from './mcp.ts';
+import { attachmentRoutes } from './attachments/routes.ts';
+import type { AttachmentsConfig } from './attachments/store.ts';
 
 export interface ServerOptions {
   /** Development mode: sign in with the x-servry-user header (use locally only!). */
@@ -24,6 +26,8 @@ export interface ServerOptions {
   maxBody?: number;
   /** Sign-in through OpenID Connect: web sessions and bearer JWTs (see auth/oidc.ts). */
   oidc?: OidcProvider | null;
+  /** Where attachment contents are stored (see attachments/store.ts); without it, uploads and downloads answer 503. */
+  attachments?: AttachmentsConfig | null;
 }
 
 interface CompiledRoute extends Route {
@@ -86,7 +90,7 @@ export function sendJson(res: ServerResponse, status: number, body: unknown, hea
   send(res, status, body, headers);
 }
 
-async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
+async function readBody(req: IncomingMessage, max: number, raw = false): Promise<unknown> {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'DELETE') return undefined;
   const chunks: Buffer[] = [];
   let size = 0;
@@ -95,6 +99,7 @@ async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
     if (size > max) throw new ServryError(413, 'Request is too large');
     chunks.push(chunk as Buffer);
   }
+  if (raw) return Buffer.concat(chunks);
   if (!size) return undefined;
   const text = Buffer.concat(chunks).toString('utf8');
   try {
@@ -292,6 +297,8 @@ function coreRoutes(opts: ServerOptions): Route[] {
   ];
   // MCP server for AI agents (mcp.ts): same sign-in and permissions as the REST API.
   routes.push(mcpRoute());
+  // Attachments on any record (attachments/routes.ts): access follows the parent record.
+  routes.push(...attachmentRoutes(opts.attachments));
   if (opts.dev) {
     routes.push({
       method: 'GET',
@@ -455,7 +462,7 @@ export function createHandler(platform: Platform, opts: ServerOptions = {}) {
           subject = await authenticate(req);
           if (!subject) throw new UnauthorizedError();
         }
-        const body = await readBody(req, maxBody);
+        const body = await readBody(req, route.maxBody ?? maxBody, route.body === 'raw');
         const ctx: RouteContext = { req, res, url, params, query: url.searchParams, body, subject, platform };
         const result = await route.handler(ctx);
         if (!res.headersSent) send(res, 200, result);

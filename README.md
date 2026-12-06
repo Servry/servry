@@ -163,7 +163,7 @@ for the pattern.
 
 ### Not built yet
 
-Email in and out, notifications, attachments, reporting, translations of the user interface into other
+Email in and out, notifications, reporting, translations of the user interface into other
 languages, and an admin UI for permission rules. Most of these are planned for Servry 1.0 in [the backlog](tasks/README.md).
 
 ## Contributing
@@ -191,6 +191,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [10 – Modules and packaging](docs/10-modules-and-packaging.md) | Building blocks, the module contract, problem → module map, choosing modules, repository layout |
 | [Installing on the ODA Canvas](docs/oda-canvas.md) | Servry as an ODA Component: the chart's `Component` resource, values and licence |
 | [Installation](docs/installation.md) | Compose with PostgreSQL, Helm with PostgreSQL in the chart or an existing database |
+| [Attachments](docs/attachments.md) | Files on cases and other records: permissions, API, storage on disk or in S3-compatible object storage |
 | [Operations](docs/operations.md) | Backup and restore for every installation, and events after a restore |
 | [Sign-in](docs/sign-in.md) | OpenID Connect (Keycloak, Dex, Entra ID), API tokens and access tokens on the API |
 | [Connecting an AI agent (MCP)](docs/mcp.md) | The MCP server at `/mcp`: tools, sign-in with a token, the same permissions as the user |

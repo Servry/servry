@@ -7,7 +7,7 @@ const OPEN = ['new', 'in_progress', 'awaiting_customer'];
 
 export default function register(kit) {
   const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, label, display } = kit;
-  const { fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel } = kit;
+  const { fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel, attachmentsPanel } = kit;
 
   kit.nav('case', { order: 10, href: '#/cases', label: 'Cases' });
   kit.nav('case_note', { hidden: true });
@@ -135,6 +135,7 @@ export default function register(kit) {
           { class: 'main-col' },
           h('div', { class: 'card' }, h('h2', {}, 'Case'), mainForm),
           h('div', { class: 'card' }, h('h2', {}, 'Conversation'), notesView(id, notes.rows)),
+          h('div', { class: 'card' }, h('h2', {}, 'Files'), attachmentsPanel('case', id, row._access.write.length > 0)),
           h('div', { class: 'card' }, h('h2', {}, 'Timeline'), timelineView('case', row, timeline)),
         ),
         h(

@@ -1,7 +1,7 @@
 # T22 — Attachments in object storage
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T01
 

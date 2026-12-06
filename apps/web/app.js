@@ -424,7 +424,9 @@ function timelineView(table, row, entries) {
               h('li', {}, h('span', { class: 'muted' }, `${label(table, f)}: `), valueText(f, c.from), ' → ', h('strong', {}, valueText(f, c.to))),
             ),
           );
-        } else what = e.kind;
+        } else if (e.kind === 'attachment_added') what = `added the file ${e.data.file_name ?? ''}`;
+        else if (e.kind === 'attachment_removed') what = `removed the file ${e.data.file_name ?? ''}`;
+        else what = e.kind;
         return h(
           'li',
           {},
@@ -495,6 +497,81 @@ function renderExplain(table, e, isRead) {
       ? h('p', { class: 'small' }, h('strong', {}, isRead ? 'Visible fields: ' : 'Editable fields: '), e.fields.map((f) => label(table, f)).join(', '))
       : null,
   );
+}
+
+// ---------- attachments ----------
+
+function authHeaders() {
+  if (state.token) return { authorization: `Bearer ${state.token}` };
+  return state.user ? { 'x-servry-user': state.user } : {};
+}
+
+function fmtBytes(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/**
+ * Files on a record (GET/POST /api/t/<table>/<id>/attachments). Who may read the record sees them; who may change it
+ * adds and removes them. Downloads go through fetch, so the sign-in header travels along, and are saved as files.
+ */
+function attachmentsPanel(table, id, canWrite) {
+  const base = `/api/t/${encodeURIComponent(table)}/${encodeURIComponent(id)}/attachments`;
+  const box = h('div', {}, h('p', { class: 'muted small' }, 'Loading…'));
+  const download = async (a) => {
+    const res = await fetch(a.url, { headers: authHeaders() });
+    if (!res.ok) return toast(`Download failed (${res.status})`);
+    const link = h('a', { href: URL.createObjectURL(await res.blob()), download: a.file_name });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  };
+  const remove = async (a) => {
+    await api('DELETE', `/api/attachments/${encodeURIComponent(a.id)}`).catch((e) => toast(e.message));
+    load();
+  };
+  const upload = async (file) => {
+    const res = await fetch(`${base}?${new URLSearchParams({ name: file.name })}`, {
+      method: 'POST',
+      headers: { ...authHeaders(), 'content-type': file.type || 'application/octet-stream' },
+      body: file,
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      toast(res.status === 413 ? 'The file is too large' : data.error || `Upload failed (${res.status})`);
+    } else toast('File added');
+    load();
+  };
+  const load = async () => {
+    const { items } = await api('GET', base);
+    const list = items.length
+      ? h(
+          'ul',
+          { class: 'attachments' },
+          items.map((a) =>
+            h(
+              'li',
+              {},
+              h('button', { class: 'link', onclick: () => download(a) }, a.file_name),
+              h('span', { class: 'muted small' }, ` ${fmtBytes(a.size)} · ${fmtRelative(a.created_at)}`),
+              canWrite ? h('button', { class: 'link small', title: 'Remove', onclick: () => remove(a) }, ' ✕') : null,
+            ),
+          ),
+        )
+      : h('p', { class: 'muted small' }, 'No files yet.');
+    const input = canWrite
+      ? h('input', {
+          type: 'file',
+          onchange: (ev) => {
+            const file = ev.target.files?.[0];
+            if (file) upload(file);
+          },
+        })
+      : null;
+    box.replaceChildren(list, ...(input ? [h('label', { class: 'small' }, 'Add a file: ', input)] : []));
+  };
+  load().catch((e) => box.replaceChildren(errorBox(e)));
+  return box;
 }
 
 // ---------- generic lists and forms ----------
@@ -940,6 +1017,7 @@ const kit = Object.freeze({
   formView,
   timelineView,
   explainPanel,
+  attachmentsPanel,
 });
 
 // Core tables: SLA policies, users and groups are for staff; customers only read names from them.

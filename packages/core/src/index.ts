@@ -26,3 +26,6 @@ export * from './config-io.ts';
 export * from './work.ts';
 export * from './mcp.ts';
 export * from './access/explain-request.ts';
+export * from './attachments/sigv4.ts';
+export * from './attachments/store.ts';
+export * from './attachments/routes.ts';

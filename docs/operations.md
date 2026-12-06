@@ -1,8 +1,9 @@
 # Operations: backup and restore
 
 Each way of [installing Servry](installation.md) has its own backup and restore procedure. All of Servry's data
-is in its database, including the event outbox and the TM Forum hub queue. The container keeps nothing, so a
-database backup is a full backup. Configuration lives in your Helm values or `.env`, and secrets live in your
+is in its database, including the event outbox and the TM Forum hub queue, except the contents of
+[attachments](attachments.md#backups): those are in object storage or an attachments folder, so back that up as well.
+The container keeps nothing else, so a database backup plus the attachments is a full backup. Configuration lives in your Helm values or `.env`, and secrets live in your
 Secrets or files: keep those under version control or in your secret store, not in the database backup.
 
 | Installation | Backup | Restore | Point in time |

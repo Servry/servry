@@ -68,6 +68,10 @@ export interface Route {
    * Used for every error once the route matched, including an invalid request body. Never receives internal details.
    */
   formatError?: (status: number, message: string, details?: unknown) => unknown;
+  /** 'raw': the body is passed as a Buffer instead of being parsed as JSON (file uploads). */
+  body?: 'json' | 'raw';
+  /** Largest body in bytes for this route; the server's limit otherwise. */
+  maxBody?: number;
 }
 
 /**
@@ -195,6 +199,7 @@ export class Platform {
           await ensureRegistry(store);
           const hints = p.access.referencedFields();
           for (const [table, fields] of taskIndexHints(p.schema)) hints.set(table, new Set([...(hints.get(table) ?? []), ...fields]));
+          for (const t of p.schema.all()) if (t.index?.length) hints.set(t.name, new Set([...(hints.get(t.name) ?? []), ...t.index]));
           await store.migrate(p.schema, hints);
           await runPendingMigrations(store, modules, p.version, {
             now: () => p.now(),
