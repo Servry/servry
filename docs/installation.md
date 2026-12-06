@@ -9,10 +9,12 @@ Pick one of the ways below. After installing, create the first administrator and
 | [Compose](#compose-one-host) | PostgreSQL in the same Compose project | One host, small teams |
 | [Helm, simple](#helm-simple) | PostgreSQL run by the chart, through CloudNativePG when it is installed | Kubernetes, without an existing database |
 | [Helm, connector](#helm-connector) | An existing PostgreSQL (14+) or MySQL (8.0.17+) | Kubernetes, with a managed or shared database |
+| [Compose, connector](#compose-connector) | An existing PostgreSQL (14+) or MySQL (8.0.17+) | One host, with a database you already run |
 | Helm, SQLite (default) | One file on a volume | Trying Servry in Kubernetes |
 
-Passwords never go into a values file, a Compose file or git: they live in `.env` (Compose) or in a Kubernetes
-Secret.
+Passwords never go into a values file, a Compose file or git: they live in `.env` (Compose), a file of their own
+or a Kubernetes Secret. For an existing database, [`servry setup`](#servry-setup-an-existing-database) checks the
+database and writes the configuration for you.
 
 ## Compose: one host
 
@@ -70,7 +72,60 @@ same data. Settings such as the storage size and class are under `database.simpl
 [values.yaml](../deploy/helm/servry/values.yaml). Choose `database.simple.cloudNativePG: true` or `false` to
 skip the automatic choice.
 
+## `servry setup`: an existing database
+
+`servry setup` connects Servry to a PostgreSQL or MySQL database you already have. It asks a few questions, checks
+the database and writes the configuration: Helm values, a `.env` for [Compose](#compose-connector), or an
+environment file for running Servry directly with Node or systemd. Run it from a checkout of Servry with Node 24,
+or from the image:
+
+```bash
+node apps/server/src/setup.ts
+# or, with the image (the current directory is mounted, so the output lands here):
+docker run --rm -it --user "$(id -u)" -v "$PWD:/work" -w /work ghcr.io/servry/servry node /app/apps/server/src/setup.ts
+```
+
+It asks:
+
+1. where Servry runs: Compose, Kubernetes (Helm) or directly (an environment file);
+2. which database: PostgreSQL 14 or newer, or MySQL 8.0.17 or newer;
+3. host, port, database and user; for Kubernetes the name of the Secret that will hold the password, otherwise
+   the path of a file with the password;
+4. TLS: always on with certificate verification, optionally with your own CA file; it can only be turned off for a
+   database on the same machine;
+5. whether to check the database now. The check connects, reads the version, creates and drops a test table, and
+   then creates or updates Servry's tables, so the first start is quick. It needs the password, from a file.
+
+The output never contains the password: only the name of the Secret or the path of the file. The setup says what
+to do next, such as the `kubectl create secret` command for the password.
+
+**Without questions** (for CI), give everything as options and add `--yes`:
+
+```bash
+node apps/server/src/setup.ts --yes --target helm \
+  --db-url 'postgres://servry@db.example.org:5432/servry?sslmode=verify-full' \
+  --password-file ./db-password --password-secret servry-db --ca-file ./db-ca.pem
+```
+
+| Option | Meaning |
+|---|---|
+| `--target compose\|helm\|env` | What to write: `.env` for `compose.connector.yaml`, `servry-values.yaml`, or `servry.env` |
+| `--db-url URL` | The database, without a password |
+| `--password-file PATH` | The password, for the check; Compose and `env` refer to this file |
+| `--password-secret NAME[:KEY]` | Helm: the Secret with the password (default `servry-db:password`) |
+| `--ca-file PATH`, `--ca-secret NAME[:KEY]` | Your own CA, as a file and (Helm) as a Secret (default `servry-db-ca:ca.crt`) |
+| `--output PATH`, `--force` | Where to write, and overwrite an existing file |
+| `--no-migrate` | Check, but leave creating the tables to Servry's first start |
+| `--no-check` | Write the configuration without connecting, for a database that is only reachable from the cluster |
+
+When the check fails, the setup says why: connection refused, host not found, a certificate that is not trusted
+or does not match the host name, a wrong user name or password, a database that does not exist, no permission to
+create tables, or a version that is too old. The exit code is 0 on success, 1 when the check fails and 2 for a
+wrong option. The tables depend on the modules; set `SERVRY_MODULES` as for the server.
+
 ## Helm: connector
+
+`servry setup --target helm` (above) writes the values file for this; the steps below do the same by hand.
 
 1. Create a database and a user for Servry in your PostgreSQL or MySQL server, and a Secret with the password
    (and, if the server's certificate is not signed by a public CA, one with the CA):
@@ -96,6 +151,21 @@ skip the automatic choice.
 
 The chart refuses a URL with a password in it. Servry needs permission to create tables in its database; it
 creates and migrates them at start-up ([migrations](migrations.md)).
+
+## Compose: connector
+
+[`compose.connector.yaml`](../compose.connector.yaml) runs Servry alone, against a database you already run.
+
+1. Put the database password in a file that only you can open and that user 1000 (the user in the container)
+   can read, then run the setup:
+
+   ```bash
+   node apps/server/src/setup.ts --target compose
+   ```
+
+   It writes `.env` with `COMPOSE_FILE=compose.connector.yaml`, the database URL and the paths of the password
+   file (`DB_PASSWORD_FILE`) and of an optional CA file (`DB_CA_FILE`). Compose mounts both as secrets.
+2. Start Servry with `docker compose up -d` and create the first administrator as for [Compose](#compose-one-host).
 
 ## SQLite in Kubernetes
 
