@@ -37,7 +37,8 @@ Core is always on. To run only the engine, without any module:
 SERVRY_MODULES=core npm start
 ```
 
-In Helm: `--set 'servry.modules={core}'`.
+In Helm: `--set 'servry.modules={core}'`. For an image that contains only the engine:
+`docker build -f Containerfile --build-arg SERVRY_MODULES=core -t servry-engine .`
 
 ## Configure
 

@@ -126,6 +126,11 @@ Built for alpha.2 (closes G1 and G2):
 - **Help:** `node apps/server/src/main.ts modules` lists the available modules, the problem each solves, what
   it needs, whether it is switched on and where its setup guide is. `/api/meta` carries the same summary.
 - The Helm chart gets a `modules` value that sets `SERVRY_MODULES`.
+- **Slim images:** `docker build -f Containerfile --build-arg SERVRY_MODULES=case-management,tmf-api .` checks the
+  selection and removes the package folders of every other module from the image, so their code is not shipped at
+  all. The selection becomes the image's default `SERVRY_MODULES`; at run time you can load fewer of the included
+  modules, not more. `modules` lists the missing ones as not installed, and selecting one stops the start with a
+  clear message.
 
 ## Repository layout — decided: A
 
@@ -153,7 +158,7 @@ what you install and run: run-time selection now, published packages and per-sel
 | 2 | Module selection, background services in the contract, `modules` help command, Helm value | G1, G2 | alpha.2, done |
 | 3 | README with the problem → module map; a setup guide per module | G8 | alpha.2, done |
 | 4 | Workspace follows the loaded modules: modules bring their own pages, menu entries and buttons ([apps/web](../apps/web/README.md)) | G3 | alpha.2, done |
-| 5 | Publish packages and build images per module selection | G4, G5 | before 1.0 |
+| 5 | Build images per module selection (done: `--build-arg SERVRY_MODULES=...` on the Containerfile removes the other modules' code; the help command lists them as not installed). Still to do: publish packages and ready-made slim images | G4, G5 | before 1.0 |
 | 6 | Revisit the split of customer data and case handling when the next domain module needs accounts | G6, G7 | with ITSM or service assurance |
 
 Step 6 waits on purpose: splitting now would be guessing at a boundary that the second domain module will show.

@@ -5,8 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import type { AddressInfo } from 'node:net';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import type { ModuleService, ServryModule } from '@servry/core';
@@ -111,7 +113,7 @@ test('services start in module order and stop in reverse order, also when one fa
 test('the help overview says what each module solves, what it needs and whether it is on', async () => {
   const all = await describeModules(undefined);
   assert.equal(all.error, null);
-  assert.ok(all.modules.every((m) => m.enabled && m.summary && m.docs));
+  assert.ok(all.modules.every((m) => m.installed && m.enabled && m.summary && m.docs));
   assert.deepEqual(all.modules.find((m) => m.name === 'tmf-api')?.needs, ['case-management']);
 
   const some = await describeModules('case-management');
@@ -182,4 +184,37 @@ test('/api/meta says which modules have a web part', async (t) => {
       ['case-management', '/modules/case-management/index.js'],
     ],
   );
+});
+
+test('a slim build removes the code of the other modules, and the installation knows what it lacks', (t) => {
+  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+  const dir = mkdtempSync(join(tmpdir(), 'servry-slim-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const part of ['package.json', 'packages', 'apps', 'node_modules']) {
+    cpSync(join(repo, part), join(dir, part), { recursive: true, verbatimSymlinks: true });
+  }
+  const node = (args: string[], env: Record<string, string> = {}) =>
+    spawnSync(process.execPath, args, { cwd: dir, env: { ...process.env, SERVRY_MODULES: '', ...env }, encoding: 'utf8', timeout: 30_000 });
+
+  const refused = node(['apps/server/src/slim.ts', 'tmf-api']);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /tmf-api needs case-management/);
+  assert.ok(existsSync(join(dir, 'packages/tmf-api')), 'nothing is removed when the selection is wrong');
+
+  const slim = node(['apps/server/src/slim.ts', 'case-management']);
+  assert.equal(slim.status, 0, slim.stderr);
+  assert.match(slim.stdout, /Modules in this image: core, case-management\. Removed: crm-connectors, tmf-api\./);
+  for (const gone of ['packages/crm-connectors', 'packages/tmf-api', 'node_modules/@servry/crm-connectors', 'node_modules/@servry/tmf-api']) {
+    assert.equal(existsSync(join(dir, gone)), false, gone);
+  }
+  assert.ok(existsSync(join(dir, 'packages/case-management/web/index.js')));
+
+  // Without SERVRY_MODULES, every installed module loads; the others are listed as not installed.
+  const overview = node(['apps/server/src/main.ts', 'modules']);
+  assert.equal(overview.status, 0, overview.stderr);
+  assert.match(overview.stdout, /^\[on\]  case-management/m);
+  assert.match(overview.stdout, /^\[n\/a\] tmf-api/m);
+  const missing = node(['apps/server/src/main.ts', 'modules'], { SERVRY_MODULES: 'case-management,tmf-api' });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stdout, /Module tmf-api is not installed here: this image was built without it/);
 });
