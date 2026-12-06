@@ -17,3 +17,6 @@ export * from './events.ts';
 export * from './ops.ts';
 export * from './otel/index.ts';
 export * from './migrations.ts';
+export * from './auth/jwt.ts';
+export * from './auth/session.ts';
+export * from './auth/oidc.ts';

@@ -177,7 +177,7 @@ async function boot() {
   } catch {
     state.dev = false;
   }
-  if (!state.dev && !state.token) return renderLogin();
+  // Outside development mode: an API token, or else the session cookie from single sign-on (OIDC), if any.
   try {
     await loadSession();
   } catch (e) {
@@ -212,8 +212,11 @@ async function loadModuleParts() {
   }
 }
 
-function renderLogin() {
+async function renderLogin() {
+  const config = await api('GET', '/api/auth/config').catch(() => ({ oidc: null }));
+  const failed = new URLSearchParams(location.search).get('signin') === 'failed';
   const input = h('input', { type: 'password', placeholder: 'API token', autocomplete: 'off' });
+  const back = `/${location.hash}`;
   document.getElementById('app').replaceChildren(
     h(
       'form',
@@ -227,11 +230,27 @@ function renderLogin() {
         },
       },
       h('h1', {}, 'Sign in'),
-      h('p', { class: 'muted' }, 'Ask an administrator for an API token.'),
+      failed ? h('div', { class: 'error' }, 'Signing in did not work. Try again, or ask an administrator whether your account is linked to Servry.') : null,
+      config.oidc
+        ? [
+            h('a', { class: 'button primary', href: `${config.oidc.login}?${new URLSearchParams({ return: back })}` }, `Sign in with ${config.oidc.name}`),
+            h('p', { class: 'muted' }, 'Or use an API token from an administrator:'),
+          ]
+        : h('p', { class: 'muted' }, 'Ask an administrator for an API token.'),
       input,
-      h('button', { class: 'primary' }, 'Sign in'),
+      h('button', { class: config.oidc ? '' : 'primary' }, 'Sign in with token'),
     ),
   );
+}
+
+async function signOut() {
+  if (state.token) {
+    localStorage.removeItem('servry.token');
+    return location.reload();
+  }
+  const r = await api('POST', '/api/auth/logout').catch(() => null);
+  if (r?.endSession) location.assign(r.endSession);
+  else location.assign('/');
 }
 
 function renderWho() {
@@ -263,7 +282,7 @@ function renderWho() {
     who.replaceChildren(
       h('span', {}, state.me.subject.name),
       ...roleChips,
-      h('button', { class: 'link', onclick: () => (localStorage.removeItem('servry.token'), location.reload()) }, 'Sign out'),
+      h('button', { class: 'link', onclick: signOut }, 'Sign out'),
     );
   }
 }

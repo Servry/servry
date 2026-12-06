@@ -37,6 +37,8 @@ export const coreModule: ServryModule = {
         { name: 'roles', type: 'json', label: 'Roles', default: [] },
         { name: 'active', type: 'boolean', label: 'Active', default: true },
         { name: 'api_token_hash', type: 'string', label: 'Token hash', secret: true },
+        // The 'sub' claim of the OIDC provider this user signs in with (see docs/sign-in.md). Only administrators see it.
+        { name: 'oidc_subject', type: 'string', label: 'OIDC subject' },
       ],
     },
     {

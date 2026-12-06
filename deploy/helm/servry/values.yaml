@@ -46,6 +46,36 @@ events:
     name: ""
     key: token
 
+# Sign-in through OpenID Connect (Keycloak, Dex, Authentik, Microsoft Entra ID, ...). See docs/sign-in.md.
+oidc:
+  enabled: false
+  # The issuer exactly as the provider names itself, e.g. https://keycloak.example.org/realms/servry
+  issuer: ""
+  clientId: servry
+  # https://<your Servry host>/api/auth/oidc/callback, registered at the provider as a redirect URI.
+  redirectUri: ""
+  # Existing Secret with the client secret (leave the key's value out for a public client) and the session key
+  # (at least 32 random bytes, e.g. `openssl rand -base64 48`).
+  secret:
+    name: ""
+    clientSecretKey: client-secret
+    sessionSecretKey: session-secret
+  scopes: [openid, profile, email]
+  # Accept access tokens (JWT) from the provider on the API when their 'aud' is one of these. Empty: off.
+  audience: []
+  # Create a user at the first sign-in: off, staff or customer.
+  autoCreate: "off"
+  defaultRoles: []
+  # Claim with group or role names; a dotted name reaches nested claims, e.g. realm_access.roles.
+  groupsClaim: groups
+  # Claim value -> Servry roles, e.g. { servry-admins: [admin], helpdesk: [agent] }. Set: roles follow the claim.
+  roleMap: {}
+  # Claim value -> Servry group ids. Set: memberships of these groups follow the claim.
+  groupMap: {}
+  # Text on the sign-in button: "Sign in with <name>".
+  name: ""
+  sessionHours: 8
+
 # Log lines on stdout/stderr. Every log collector reads json without extra configuration (Fluent Bit, Vector,
 # Grafana Alloy/Loki, the filelog receiver of the OpenTelemetry Collector); text is for people.
 logs:
