@@ -328,6 +328,8 @@ async function route() {
 
 function setQuery(key, value) {
   const { parts, query } = parseHash();
+  // A new search or tab starts at the first page of its results.
+  if (key !== 'page') query.delete('page');
   if (value) query.set(key, value);
   else query.delete(key);
   const qs = query.toString();
@@ -337,6 +339,30 @@ function setQuery(key, value) {
 function searchBox(value) {
   const input = h('input', { type: 'search', placeholder: 'Search…', value });
   return h('form', { class: 'search', onsubmit: (ev) => (ev.preventDefault(), setQuery('q', input.value.trim())) }, input);
+}
+
+/** The page of a list in the query (?page=, counted from 1) as limit and offset for the REST API. */
+function pageParams(query, size) {
+  const page = Math.max(1, Math.trunc(Number(query.get('page'))) || 1);
+  return { limit: String(size), offset: String((page - 1) * size) };
+}
+
+/** Range, total and paging buttons for a list response ({ rows, total, limit, offset }); null when it all fits on one page. */
+function pager(data) {
+  const { total, limit, offset } = data;
+  if (offset === 0 && total <= limit) return null;
+  const page = Math.floor(offset / limit) + 1;
+  const last = Math.max(1, Math.ceil(total / limit));
+  const go = (n) => setQuery('page', n > 1 ? String(n) : '');
+  const range = data.rows.length ? `${offset + 1}–${offset + data.rows.length} of ${total}` : `0 of ${total}`;
+  return h(
+    'nav',
+    { class: 'pager', 'aria-label': 'Pages' },
+    h('span', { class: 'muted' }, range),
+    h('button', { class: 'button', disabled: page <= 1, onclick: () => go(1) }, 'First'),
+    h('button', { class: 'button', disabled: page <= 1, onclick: () => go(Math.min(page - 1, last)) }, 'Previous'),
+    h('button', { class: 'button', disabled: page >= last, onclick: () => go(page + 1) }, 'Next'),
+  );
 }
 
 function slaMeter(name, s) {
@@ -462,7 +488,7 @@ async function genericList(table, query) {
   const t = tableMeta(table);
   if (!t) return noAccess();
   const q = query.get('q') || '';
-  const params = new URLSearchParams({ limit: '200' });
+  const params = new URLSearchParams(pageParams(query, 200));
   if (t.display && t.queryable.includes(t.display)) {
     params.set('sort', t.display);
     params.set('order', 'asc');
@@ -492,6 +518,7 @@ async function genericList(table, query) {
           ),
         )
       : h('div', { class: 'empty' }, 'Nothing found.'),
+    pager(data),
   );
 }
 
@@ -809,6 +836,8 @@ const kit = Object.freeze({
   rerender: () => route(),
   setQuery,
   searchBox,
+  pageParams,
+  pager,
   hasRole,
   tableMeta,
   fieldMeta,

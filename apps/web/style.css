@@ -188,3 +188,6 @@ dl.meta dd { margin: 0; word-break: break-word; }
   .app { padding: 14px; }
   .search input { width: 100%; }
 }
+.pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+.pager .muted { margin-right: 4px; }
+button:disabled, .button:disabled { opacity: 0.5; cursor: default; }
