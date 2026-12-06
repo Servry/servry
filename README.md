@@ -113,6 +113,7 @@ others are not loaded. Each module has a setup guide.
 | Drive the service desk from a workflow or automation tool (Temporal, Flowable, Operaton, n8n) or a script | `core`: REST API and CloudEvents | — | [Core](packages/core/README.md#drive-it-from-a-workflow-or-automation-tool) |
 | Keep accounts, contacts and SLA levels in sync with your CRM | `crm-connectors` | case-management | [CRM connectors](packages/crm-connectors/README.md) |
 | Let OSS/BSS and telecom systems open and follow tickets through TM Forum Open APIs | `tmf-api` | case-management | [TM Forum Open APIs](packages/tmf-api/README.md) |
+| Write answers down once: internal procedures for staff, published articles for requesters, linked to cases | `knowledge` | case-management | [Knowledge base](packages/knowledge/README.md) |
 | Turn monitoring alarms into cases, handle cases by email, let AI agents work on cases | planned for 1.0 | | [Backlog](tasks/README.md) |
 | Incidents, problems and changes (ITSM); from an alarm to the affected service | planned for 3.0 and 2.0 | | [Releases](docs/09-target-architecture-and-releases.md#releases) |
 
@@ -133,6 +134,7 @@ selection: `docker build -f Containerfile --build-arg SERVRY_MODULES=case-manage
 | [`packages/core`](packages/core) | Data model as metadata, storage on SQLite, PostgreSQL and MySQL with migrations, the **access-control model**, SLA engine (business hours, time zones, holidays, pausing), records with an audit timeline, REST API, CloudEvents outbox, Prometheus metrics and OpenTelemetry |
 | [`packages/case-management`](packages/case-management) | Accounts with a hierarchy, contacts, contracts, cases, replies and internal notes, SLA per contract, customer portal permissions |
 | [`packages/crm-connectors`](packages/crm-connectors) | Connections to external CRMs through any JSON/REST API or a webhook. The SLA level from the CRM becomes a contract, so Servry calculates the deadlines |
+| [`packages/knowledge`](packages/knowledge) | Knowledge articles in Markdown for staff and requesters, with search, versions and links to cases; a safe Markdown renderer for the web interface |
 | [`packages/tmf-api`](packages/tmf-api) | TM Forum Open APIs as a translation layer over Servry records, under the same permissions as the REST API: TMF621 Trouble Ticket v5, TMF632 Party v5, TMF629 Customer v5, TMF651 Agreement v4, TMF669 Party Role v5 and TMF672 User Roles and Permissions v5 (read-only) |
 | [`apps/server`](apps/server) | Assembles the platform from the modules and starts the server, the management port and event delivery; `create-admin` command |
 | [`apps/web`](apps/web) | Web interface in plain JavaScript without a framework: generic lists and forms, timeline and permission explanations; modules add their own pages, such as the cases, conversation and SLA views of Case Management |

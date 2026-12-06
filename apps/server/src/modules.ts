@@ -24,6 +24,7 @@ export const AVAILABLE_MODULES: ModuleEntry[] = [
   { name: 'core', dir: 'packages/core', load: async () => coreModule },
   { name: 'case-management', dir: 'packages/case-management', load: async () => (await import('@servry/case-management')).caseManagementModule },
   { name: 'crm-connectors', dir: 'packages/crm-connectors', load: async () => (await import('@servry/crm-connectors')).crmConnectorsModule },
+  { name: 'knowledge', dir: 'packages/knowledge', load: async () => (await import('@servry/knowledge')).knowledgeModule },
   { name: 'tmf-api', dir: 'packages/tmf-api', load: async () => (await import('@servry/tmf-api')).tmfApiModule },
 ];
 
