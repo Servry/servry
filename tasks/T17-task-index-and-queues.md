@@ -1,6 +1,6 @@
 # T17 — Queues and "my work" across modules
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T01
