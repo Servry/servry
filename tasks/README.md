@@ -71,6 +71,8 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T32](T32-a2a-agent-card.md) | A2A: agents pick up work from queues | Servry 1.x | T30 | open |
 | [T33](T33-agent-observability-and-limits.md) | Agent observability and limits | Servry 1.x | T30 | open |
 | [T34](T34-knowledge-as-mcp-resources.md) | Knowledge and resolved cases as MCP resources | Servry 2.0 | T21, T24 | open |
+| [T35](T35-consumer-customers.md) | Consumers as customers: a case without an account | milestone workspace and channels | T19 | in-progress |
+| [T36](T36-reference-lookup.md) | Search fields for references, with search in the CRM | milestone workspace and channels | T35 | open |
 
 ## Adding a new task
 
