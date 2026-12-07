@@ -13,6 +13,12 @@ export interface EntityMapping {
   items?: string;
   /** Where the URL of the next page is in the response, e.g. 'paging.next'. */
   next?: string;
+  /**
+   * Query parameter for an incremental pull, e.g. 'updated_after' or 'modifiedSince'. When set and the connector
+   * has synchronised before, the first page is requested with this parameter set to the time of the previous
+   * successful pull (ISO 8601, minus a safety margin), so only changed records are fetched.
+   */
+  since?: string;
   /** Servry field → path in the CRM record. */
   fields: Record<string, string>;
 }
@@ -27,6 +33,8 @@ export interface Batch {
   accounts?: Row[];
   contacts?: Row[];
   contracts?: Row[];
+  /** Entities whose pull stopped at the page limit before the last page (set by fetchBatch). */
+  incomplete?: string[];
 }
 
 export interface SyncResult {
