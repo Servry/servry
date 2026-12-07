@@ -11,6 +11,11 @@ the user switcher. For staff, "My work" (`#/work`) shows the open work items of 
 (`GET /api/work`), with tabs for unassigned work and for each group of the user. It knows nothing about cases,
 accounts or connectors.
 
+The top bar shows the menu items that fit on one line and hides the rest instead of scrolling. The **Menu** button,
+or Ctrl+K (⌘K on macOS), opens every item this user can see, grouped by the module that owns the table, with a search
+field that filters as you type; arrow keys move through the results and Enter opens the first match. The menu only
+lists tables that `/api/meta` returns for the user, so it follows the same permissions as the API.
+
 ## Module pages
 
 A module brings its own part of the workspace, so you only get the pages of the modules you load
