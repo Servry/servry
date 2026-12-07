@@ -3,6 +3,7 @@
 #
 # Installs Servry with PostgreSQL on one host, with Compose (docs/guide/1-install.md, way A).
 #
+#   mkdir servry && cd servry
 #   curl -fsSLO https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.8/install.sh
 #   less install.sh          # read what it does
 #   sh install.sh            # or: sh install.sh --dir ~/servry --email you@example.org
@@ -18,7 +19,7 @@
 set -eu
 
 VERSION=1.0.0-alpha.8
-DIR=servry
+DIR=.
 EMAIL=admin@example.org
 NAME=Admin
 PORT=
@@ -30,7 +31,7 @@ usage() {
   cat <<EOF
 Usage: sh install.sh [options]
 
-  --dir DIR        folder for compose.yaml and .env (default: ./servry)
+  --dir DIR        folder for compose.yaml and .env (default: the current folder)
   --version V      Servry version (default: $VERSION)
   --email ADDRESS  email address of the first administrator (default: admin@example.org)
   --name NAME      name of the first administrator (default: Admin)
@@ -137,12 +138,13 @@ set_env() { # set_env KEY VALUE: replace the line in .env, keeping it readable o
   )
 }
 
-say "Servry $VERSION with $COMPOSE in $DIR"
+say "Servry $VERSION with $COMPOSE"
 
 # ---- Files ----
 
 mkdir -p "$DIR"
 cd "$DIR"
+say "Installing in $(pwd)"
 BASE="https://raw.githubusercontent.com/Servry/servry/v$VERSION"
 
 if [ ! -f compose.yaml ]; then

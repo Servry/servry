@@ -34,12 +34,13 @@ waits until it is healthy and creates the first administrator. It works with `sh
 `docker compose`, `docker-compose` or `podman compose`. Running it again changes nothing that already exists.
 
 ```bash
+mkdir servry && cd servry           # the installation lives in this folder
 curl -fsSLO https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.8/install.sh
 less install.sh                     # read what it does before you run it
 sh install.sh --email you@example.org
 ```
 
-Options: `--dir` (default `./servry`), `--version`, `--email`, `--name`, `--port`, `--bind`, `--project`,
+Options: `--dir` (default: the current folder), `--version`, `--email`, `--name`, `--port`, `--bind`, `--project`,
 `--reset`; `sh install.sh --help` lists them. Each folder is one installation: run the installer again in the same
 folder and it keeps what is there. If the host already has a Servry installation from another folder, the installer
 stops and offers three ways on: use that folder, install a second one next to it with its own `--project` and
