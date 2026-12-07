@@ -268,3 +268,62 @@ test('CRM external ids match exactly in every database: a trailing space or othe
   assert.equal(again.created, 0);
   assert.equal((await p.records.find('account', { external_source: 'demo-crm' })).filter((a) => /^ext-9 ?$/i.test(String(a.external_id))).length, 3);
 });
+
+test('Incremental pull: asks only for changes since the previous pull; full=true and the page limit keep it safe', async (t) => {
+  const seen: string[] = [];
+  let endless = false;
+  const crm = createHttp((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://crm.test');
+    seen.push(url.search);
+    res.setHeader('content-type', 'application/json');
+    const page = Number(url.searchParams.get('page') ?? '1');
+    const next = endless ? `/v1/companies?page=${page + 1}` : null;
+    res.end(JSON.stringify({ results: [{ id: `C${page}`, name: `Company ${page}` }], next }));
+  });
+  const crmBase = await listen(crm);
+  t.after(() => crm.close());
+
+  const p = await setup();
+  await p.records.create(SYSTEM_SUBJECT, 'crm_connector', {
+    id: 'crm-inc',
+    name: 'Incremental CRM',
+    kind: 'json_rest',
+    source: 'inc-crm',
+    base_url: `${crmBase}/v1`,
+    mapping: { accounts: { path: 'companies', items: 'results', next: 'next', since: 'updated_after', fields: { external_id: 'id', name: 'name' } } },
+  });
+  const server = createServer(p, { dev: true });
+  const base = await listen(server);
+  t.after(() => server.close());
+  const sync = (query = '') =>
+    fetch(`${base}/api/connectors/crm-inc/sync${query}`, { method: 'POST', headers: { 'x-servry-user': 'u-anne' } });
+
+  // First pull: everything, and the cursor is set to the moment it started
+  assert.equal((await sync()).status, 200);
+  assert.deepEqual(seen, ['']);
+  assert.equal((await p.records.load('crm_connector', 'crm-inc'))!.pull_cursor, '2026-11-30T10:00:00.000Z');
+
+  // Next pull: only changes since the cursor, minus a five-minute margin for clock differences
+  assert.equal((await sync()).status, 200);
+  assert.equal(seen[1], '?updated_after=2026-11-30T09%3A55%3A00.000Z');
+
+  // full=true fetches everything again
+  assert.equal((await sync('?full=true')).status, 200);
+  assert.equal(seen[2], '');
+  assert.equal((await sync('?full=yes')).status, 400);
+
+  // A pull that stops at the page limit reports it and leaves the cursor, so the next pull fetches the rest
+  await p.records.update(SYSTEM_SUBJECT, 'crm_connector', 'crm-inc', { pull_cursor: '2026-11-29T00:00:00.000Z' });
+  endless = true;
+  const limited = await (await sync()).json();
+  assert.match(limited.errors.join(), /accounts: stopped after 100 pages/);
+  assert.equal((await p.records.load('crm_connector', 'crm-inc'))!.pull_cursor, '2026-11-29T00:00:00.000Z');
+  assert.equal((await p.records.find('account', { external_source: 'inc-crm', external_id: 'C100' })).length, 1);
+});
+
+test('A since parameter name that is not a plain name is refused', async () => {
+  await assert.rejects(
+    fetchBatch({ base_url: 'http://127.0.0.1:9/v1', mapping: { accounts: { path: 'x', since: 'a=b&c', fields: {} } } }),
+    /query parameter name/,
+  );
+});
