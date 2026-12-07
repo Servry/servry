@@ -13,6 +13,7 @@ read its source code.
 | [5. Operate](5-operate.md) | Health checks, metrics, logs, backups and a restore you have tried |
 | [6. Upgrade](6-upgrade.md) | A new 1.x version installed, and a way back if something goes wrong |
 | [Troubleshooting](troubleshooting.md) | Answers to the problems people run into most |
+| [Installing with an AI agent](agent.md) | A prompt that lets a coding agent install and check Servry for you |
 
 ## Before you start
 

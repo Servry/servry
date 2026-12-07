@@ -26,6 +26,25 @@ colima delete --profile servry     # removes the VM with all containers, volumes
 docker context use colima          # back to your default Colima environment, if you have one
 ```
 
+### Quick install with the installer
+
+[`install.sh`](../../install.sh) does steps 1 to 4 below for you. It checks the prerequisites, downloads the
+Compose file and settings of one version into a folder, writes `.env` with a random password, starts Servry,
+waits until it is healthy and creates the first administrator. It works with `sh` on Linux and macOS, and with
+`docker compose`, `docker-compose` or `podman compose`. Running it again changes nothing that already exists.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.7/install.sh
+less install.sh                     # read what it does before you run it
+sh install.sh --email you@example.org
+```
+
+Options: `--dir` (default `./servry`), `--version`, `--email`, `--name`, `--port`, `--bind`; `sh install.sh
+--help` lists them. It prints the administrator's API token once. If it stops, the message says why; then
+continue with the step below where it stopped, or see [troubleshooting](troubleshooting.md). To let an AI agent
+do the installation, see [installing with an AI agent](agent.md).
+
+### Step by step
 
 1. Make a folder and download the Compose file and the example settings of your version:
 
