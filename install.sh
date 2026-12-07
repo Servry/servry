@@ -9,7 +9,9 @@
 #
 # It checks the prerequisites, downloads compose.yaml and .env.example of one Servry version into a folder,
 # writes .env with a random database password, starts Servry and PostgreSQL, waits until Servry is healthy and
-# creates the first administrator. Running it again is safe: it keeps an existing .env and administrator.
+# creates the first administrator. Running it again in the same folder is safe: it keeps the existing .env, data
+# and administrator. Each folder is its own Compose project; a second installation on the same host needs its own
+# project name (--project) and port (--port).
 # Works with POSIX sh on Linux and macOS, with `docker compose`, standalone `docker-compose` (v2) or
 # `podman compose`.
 
@@ -21,6 +23,8 @@ EMAIL=admin@example.org
 NAME=Admin
 PORT=
 BIND=
+PROJECT=
+RESET=0
 
 usage() {
   cat <<EOF
@@ -32,6 +36,9 @@ Usage: sh install.sh [options]
   --name NAME      name of the first administrator (default: Admin)
   --port PORT      port on the host (default: 4310)
   --bind ADDRESS   address on the host (default: 127.0.0.1, only this machine)
+  --project NAME   Compose project name, for a second installation on this host (default: servry)
+  --reset          delete the data of an earlier installation with the same project name first;
+                   asks you to type the project name to confirm
   -h, --help       show this help
 EOF
 }
@@ -47,6 +54,8 @@ while [ $# -gt 0 ]; do
     --name) [ $# -ge 2 ] || fail "--name needs a value"; NAME=$2; shift 2 ;;
     --port) [ $# -ge 2 ] || fail "--port needs a value"; PORT=$2; shift 2 ;;
     --bind) [ $# -ge 2 ] || fail "--bind needs a value"; BIND=$2; shift 2 ;;
+    --project) [ $# -ge 2 ] || fail "--project needs a value"; PROJECT=$2; shift 2 ;;
+    --reset) RESET=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; fail "unknown option: $1" ;;
   esac
@@ -55,6 +64,7 @@ done
 case "$VERSION" in *[!0-9A-Za-z.-]*|'') fail "not a version: $VERSION" ;; esac
 case "$EMAIL" in *@*.*) ;; *) fail "not an email address: $EMAIL" ;; esac
 case "$PORT" in *[!0-9]*) fail "not a port: $PORT" ;; esac
+case "$PROJECT" in *[!a-z0-9_-]*|[!a-z0-9]*) fail "not a project name (lower-case letters, digits, - and _): $PROJECT" ;; esac
 
 # ---- Prerequisites ----
 
@@ -109,16 +119,62 @@ else
   say "Keeping the existing compose.yaml"
 fi
 
-if [ ! -f .env ]; then
-  # The Compose project is always called 'servry', so volumes of an earlier installation on this host would be
-  # reused, with a database that does not know the new password.
-  if $ENGINE volume inspect servry_pgdata >/dev/null 2>&1; then
-    fail "this host already has the volume servry_pgdata of an earlier Servry installation. Use that folder, or remove the old installation with '$COMPOSE down -v' in its folder (this deletes its data)."
+# Volumes, containers and networks of a Compose project carry the project name as a label.
+project_volumes() { $ENGINE volume ls -q --filter "label=com.docker.compose.project=$1" 2>/dev/null; }
+
+delete_project() {
+  if ! (exec </dev/tty) 2>/dev/null; then
+    fail "--reset needs a terminal to confirm; nothing was deleted"
+  fi
+  printf 'This deletes all data of the Servry installation "%s" on this host (database and attachments).\n' "$1" >/dev/tty
+  printf 'Type the project name to confirm: ' >/dev/tty
+  read -r answer </dev/tty || answer=
+  [ "$answer" = "$1" ] || fail "not confirmed; nothing was deleted"
+  ids=$($ENGINE ps -aq --filter "label=com.docker.compose.project=$1")
+  [ -z "$ids" ] || $ENGINE rm -f $ids >/dev/null
+  ids=$($ENGINE network ls -q --filter "label=com.docker.compose.project=$1")
+  [ -z "$ids" ] || $ENGINE network rm $ids >/dev/null
+  ids=$(project_volumes "$1")
+  [ -z "$ids" ] || $ENGINE volume rm $ids >/dev/null
+  say "Deleted the earlier installation \"$1\""
+}
+
+if [ -f .env ]; then
+  # An installation in this folder: keep it, under the project name it was installed with.
+  existing=$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env | tail -n 1)
+  existing=${existing:-servry}
+  if [ -n "$PROJECT" ] && [ "$PROJECT" != "$existing" ]; then
+    fail "this folder is already installed as project \"$existing\"; leave out --project, or use another --dir"
+  fi
+  [ "$RESET" = 0 ] || fail "--reset only works for a new installation; this folder already has one (to start over: $COMPOSE down -v here, which deletes its data, and remove .env)"
+  PROJECT=$existing
+  say "Keeping the existing .env (project $PROJECT)"
+  grep -q '^SERVRY_DB_PASSWORD=..*' .env || fail ".env has no SERVRY_DB_PASSWORD"
+else
+  PROJECT=${PROJECT:-servry}
+  # Volumes with this project name belong to another folder: their database has a password this new .env does
+  # not know. Never reuse or delete them silently.
+  if [ -n "$(project_volumes "$PROJECT")" ] || $ENGINE volume inspect "${PROJECT}_pgdata" >/dev/null 2>&1; then
+    if [ "$RESET" = 1 ]; then
+      delete_project "$PROJECT"
+    else
+      n=2
+      while [ -n "$(project_volumes "servry$n")" ]; do n=$((n + 1)); done
+      fail "this host already has a Servry installation named \"$PROJECT\" (from another folder). Choose one:
+  - keep using it: run the installer in that folder with --dir <that folder>;
+  - install a second one next to it: add --project servry$n --port $((4309 + n));
+  - delete it and start over: add --reset (asks to confirm; deletes its data)."
+    fi
+  fi
+  p=${PORT:-4310}
+  if $ENGINE ps --format '{{.Ports}}' 2>/dev/null | grep -q ":$p->"; then
+    fail "port $p is already used by another container; choose another with --port"
   fi
   umask 077
   fetch "$BASE/.env.example" .env.example.tmp || { rm -f .env.example.tmp; fail "could not download $BASE/.env.example"; }
   {
-    grep -v -e '^SERVRY_DB_PASSWORD=' -e '^SERVRY_VERSION=' .env.example.tmp
+    grep -v -e '^SERVRY_DB_PASSWORD=' -e '^SERVRY_VERSION=' -e '^COMPOSE_PROJECT_NAME=' .env.example.tmp
+    echo "COMPOSE_PROJECT_NAME=$PROJECT"
     echo "SERVRY_DB_PASSWORD=$(random_hex)"
     echo "SERVRY_VERSION=$VERSION"
     [ -z "$PORT" ] || echo "SERVRY_PORT=$PORT"
@@ -128,11 +184,9 @@ if [ ! -f .env ]; then
   mv .env.tmp .env
   chmod 600 .env
   umask 022
-  say "Wrote .env with a random database password (readable only by you)"
-else
-  say "Keeping the existing .env"
-  grep -q '^SERVRY_DB_PASSWORD=..*' .env || fail ".env has no SERVRY_DB_PASSWORD"
+  say "Wrote .env for project $PROJECT with a random database password (readable only by you)"
 fi
+export COMPOSE_PROJECT_NAME="$PROJECT"
 
 # ---- Start ----
 
@@ -171,6 +225,8 @@ else
   esac
 fi
 
+PORT=$(sed -n 's/^SERVRY_PORT=//p' .env | tail -n 1)
+BIND=$(sed -n 's/^SERVRY_BIND=//p' .env | tail -n 1)
 addr=${BIND:-127.0.0.1}
 [ "$addr" = 0.0.0.0 ] && addr=127.0.0.1
 say ""

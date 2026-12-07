@@ -10,9 +10,10 @@ why it refuses something, without showing secrets or data.
 
 **Servry restarts with `password authentication failed` (code `28P01`).** PostgreSQL sets its password only when it
 creates the database, the first time. This happens when you changed the password in `.env` later, or when an earlier
-installation on the same host left its volumes behind: the Compose project is always called `servry`, so its volumes
+installation on the same host left its volumes behind: the Compose project is called `servry` unless `.env` sets `COMPOSE_PROJECT_NAME`, so its volumes
 are shared by every folder. For a new installation without data, remove the old volumes with `docker compose down -v`
-and start again. To keep the data, change the password in PostgreSQL as well:
+and start again, or give the new installation its own project name with `COMPOSE_PROJECT_NAME=servry2` in its
+`.env` (the installer does this with `--project`). To keep the data, change the password in PostgreSQL as well:
 `docker compose exec postgres psql -U servry -d servry -c "ALTER USER servry PASSWORD '<new password>'"`, then
 `docker compose up -d`.
 

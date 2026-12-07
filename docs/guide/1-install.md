@@ -39,8 +39,11 @@ less install.sh                     # read what it does before you run it
 sh install.sh --email you@example.org
 ```
 
-Options: `--dir` (default `./servry`), `--version`, `--email`, `--name`, `--port`, `--bind`; `sh install.sh
---help` lists them. It prints the administrator's API token once. If it stops, the message says why; then
+Options: `--dir` (default `./servry`), `--version`, `--email`, `--name`, `--port`, `--bind`, `--project`,
+`--reset`; `sh install.sh --help` lists them. Each folder is one installation: run the installer again in the same
+folder and it keeps what is there. If the host already has a Servry installation from another folder, the installer
+stops and offers three ways on: use that folder, install a second one next to it with its own `--project` and
+`--port`, or `--reset`, which deletes the other installation's data after you type its name. It prints the administrator's API token once. If it stops, the message says why; then
 continue with the step below where it stopped, or see [troubleshooting](troubleshooting.md). To let an AI agent
 do the installation, see [installing with an AI agent](agent.md).
 
