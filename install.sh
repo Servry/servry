@@ -277,7 +277,9 @@ if [ $created = 1 ]; then
   say "Store this token now, for example in your password manager. It is not shown again."
 else
   case "$out" in
-    *"already exists"*) say "The administrator $EMAIL already exists; keeping it" ;;
+    *"already exists"*)
+      say "The administrator $EMAIL already exists; keeping it and its token."
+      say "Lost the token? A new one (the old one then stops working): $COMPOSE exec servry node apps/server/src/cli.ts create-token --email $EMAIL" ;;
     *) printf '%s\n' "$out" >&2; fail "could not create the administrator" ;;
   esac
 fi

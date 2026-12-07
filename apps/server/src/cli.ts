@@ -33,6 +33,7 @@ function option(name: string): string | undefined {
 
 function usage(): never {
   console.error('Usage: node apps/server/src/cli.ts create-admin --name "Name" --email address@example.org [--oidc-subject <sub>]');
+  console.error('       node apps/server/src/cli.ts create-token --email address@example.org');
   console.error('       node apps/server/src/cli.ts create-scim-token');
   console.error('       node apps/server/src/cli.ts backup <file>');
   console.error('       node apps/server/src/cli.ts config export <folder>');
@@ -40,7 +41,7 @@ function usage(): never {
   process.exit(2);
 }
 
-if (!['create-admin', 'create-scim-token', 'backup', 'config'].includes(command)) usage();
+if (!['create-admin', 'create-token', 'create-scim-token', 'backup', 'config'].includes(command)) usage();
 if (command === 'backup') {
   if (rest.length !== 1 || rest[0].startsWith('--')) usage();
   try {
@@ -93,6 +94,23 @@ if (command === 'create-scim-token') {
   await platform.close();
   console.log('SCIM base URL: https://<your Servry address>/scim/v2');
   console.log(`SCIM token (shown only once; the previous SCIM token no longer works): ${token}`);
+  process.exit(0);
+}
+if (command === 'create-token') {
+  // Recovery for someone with access to the server: a new API token for an active administrator, for example when
+  // the token from create-admin was lost. Other users get their tokens from an administrator.
+  const email = option('email')?.trim().toLowerCase();
+  if (!email || rest.length !== 2) usage();
+  const platform = await open();
+  const [user] = await platform.records.find('user', { email });
+  if (!user || user.active === false || !Array.isArray(user.roles) || !user.roles.includes('admin')) {
+    await platform.close();
+    console.error(`No active administrator with email address ${email}.`);
+    process.exit(1);
+  }
+  const token = await platform.issueToken(String(user.id));
+  await platform.close();
+  console.log(`API token for ${String(user.name)} (shown only once; the previous token of this user no longer works): ${token}`);
   process.exit(0);
 }
 const name = option('name')?.trim();
