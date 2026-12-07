@@ -413,15 +413,154 @@ function navTables() {
   return visible.sort((a, b) => (ext.nav.get(a)?.order ?? 1000) - (ext.nav.get(b)?.order ?? 1000));
 }
 
-function renderNav(parts) {
-  const current = `#/${parts.join('/')}`;
-  const link = (href, text) => h('a', { href, class: current === href || current.startsWith(`${href}/`) ? 'active' : '' }, text);
-  document.getElementById('nav').replaceChildren(
-    ...(hasRole('staff') && taskTables().length ? [link('#/work', 'My work')] : []),
-    ...navTables().map((t) => link(ext.nav.get(t)?.href ?? `#/t/${t}`, navLabel(t))),
-    link('#/policies', 'Permissions'),
-  );
+/** Every menu entry for this user: { href, text, group, key }, grouped by the module that owns the table. */
+function navEntries() {
+  const modules = new Map((state.meta.modules ?? []).map((m) => [m.name, m.label]));
+  const groupOf = (t) => {
+    const mod = tableMeta(t).module;
+    return mod === 'core' ? 'Administration' : (modules.get(mod) ?? mod ?? 'Other');
+  };
+  return [
+    ...(hasRole('staff') && taskTables().length ? [{ href: '#/work', text: 'My work', group: 'Workspace', key: 'work' }] : []),
+    ...navTables().map((t) => ({ href: ext.nav.get(t)?.href ?? `#/t/${t}`, text: navLabel(t), group: groupOf(t), key: t })),
+    { href: '#/policies', text: 'Permissions', group: 'Workspace', key: 'policies' },
+  ];
 }
+
+const navState = { entries: [], current: '' };
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const navActive = (href) => navState.current === href || navState.current.startsWith(`${href}/`);
+
+/**
+ * The top bar shows the menu button and as many menu items as fit on one line; the rest is hidden, never scrolled.
+ * The menu button (or Ctrl/Cmd+K) opens every item, grouped per module, with a search field.
+ */
+function renderNav(parts) {
+  navState.current = `#/${parts.join('/')}`;
+  navState.entries = navEntries();
+  const links = h(
+    'div',
+    { class: 'nav-links' },
+    navState.entries.map((e) => h('a', { href: e.href, class: navActive(e.href) ? 'active' : '', 'aria-current': navActive(e.href) ? 'page' : null }, e.text)),
+  );
+  const button = h(
+    'button',
+    { class: 'nav-menu', type: 'button', 'aria-haspopup': 'dialog', title: `All menu items (${isMac ? '⌘' : 'Ctrl+'}K)`, onclick: openMenu },
+    h('span', { 'aria-hidden': 'true' }, '☰'),
+    ' Menu',
+    h('kbd', { 'aria-hidden': 'true' }, isMac ? '⌘K' : 'Ctrl K'),
+  );
+  document.getElementById('nav').replaceChildren(button, links);
+  fitNav();
+}
+
+/** Hides the items that would wrap to a second line, so they are neither half visible nor reachable with Tab. */
+function fitNav() {
+  const links = document.querySelector('#nav .nav-links');
+  if (!links) return;
+  const items = [...links.children];
+  for (const a of items) a.hidden = false;
+  if (!items.length || links.offsetParent === null) return;
+  const top = items[0].offsetTop;
+  let hidden = 0;
+  for (const a of items) {
+    if (a.offsetTop > top) {
+      a.hidden = true;
+      hidden++;
+    }
+  }
+  links.classList.toggle('clipped', hidden > 0);
+}
+new ResizeObserver(() => fitNav()).observe(document.getElementById('nav'));
+
+/** Matches when every word of the query appears in the item, its group or its table name. */
+function menuMatches(entry, query) {
+  const hay = `${entry.text} ${entry.group} ${entry.key.replaceAll('_', ' ')}`.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.includes(w));
+}
+
+/** The menu overview: every item this user can see, grouped per module, with a search field that filters as you type. */
+function openMenu() {
+  const open = document.querySelector('dialog.menu-dialog');
+  if (open) return open.close();
+  if (!navState.entries.length) return;
+  const dlg = h('dialog', { class: 'menu-dialog', 'aria-label': 'Menu' });
+  const results = h('div', { class: 'menu-groups', id: 'menu-results' });
+  const input = h('input', {
+    type: 'search',
+    class: 'menu-search',
+    placeholder: 'Search the menu…',
+    'aria-label': 'Search the menu',
+    'aria-controls': 'menu-results',
+    autocomplete: 'off',
+    spellcheck: 'false',
+  });
+  const visibleLinks = () => [...results.querySelectorAll('a')];
+  const draw = () => {
+    const q = input.value.trim();
+    const groups = new Map([['Workspace', []]]); // the workspace group first, then the modules in menu order
+    for (const e of navState.entries.filter((x) => menuMatches(x, q))) {
+      if (!groups.has(e.group)) groups.set(e.group, []);
+      groups.get(e.group).push(e);
+    }
+    for (const [group, items] of groups) if (!items.length) groups.delete(group);
+    results.replaceChildren(
+      ...(groups.size
+        ? [...groups].map(([group, items]) =>
+            h(
+              'section',
+              { class: 'menu-group' },
+              h('h2', {}, group),
+              h(
+                'ul',
+                {},
+                items.map((e) =>
+                  h('li', {}, h('a', { href: e.href, class: navActive(e.href) ? 'active' : '', 'aria-current': navActive(e.href) ? 'page' : null, onclick: () => dlg.close() }, e.text)),
+                ),
+              ),
+            ),
+          )
+        : [h('p', { class: 'muted menu-empty' }, `Nothing in the menu matches “${q}”.`)]),
+    );
+  };
+  input.addEventListener('input', draw);
+  dlg.addEventListener('keydown', (ev) => {
+    const links = visibleLinks();
+    const i = links.indexOf(document.activeElement);
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      if (ev.key === 'ArrowDown') (links[i + 1] ?? links[0])?.focus();
+      else if (i <= 0) input.focus();
+      else links[i - 1].focus();
+    } else if (ev.key === 'Enter' && document.activeElement === input && links.length) {
+      ev.preventDefault();
+      dlg.close();
+      location.hash = links[0].getAttribute('href');
+    }
+  });
+  // A click on the backdrop closes the menu; Escape closes it natively.
+  dlg.addEventListener('click', (ev) => ev.target === dlg && dlg.close());
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    document.querySelector('#nav .nav-menu')?.focus();
+  });
+  dlg.append(h('div', { class: 'menu-head' }, input, h('kbd', { class: 'muted' }, 'Esc')), results);
+  draw();
+  document.body.append(dlg);
+  dlg.showModal();
+  input.focus();
+}
+
+document.addEventListener('keydown', (ev) => {
+  if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k' && state.meta) {
+    ev.preventDefault();
+    openMenu();
+  }
+});
 
 /** Start page: the home page of a loaded module whose table this user can see, otherwise the first menu item. */
 function homePath() {
