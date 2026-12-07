@@ -1,0 +1,1061 @@
+{
+  "tables": {
+    "account": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "parent": {
+        "type": "reference",
+        "ref": "account"
+      },
+      "industry": {
+        "type": "string"
+      },
+      "website": {
+        "type": "string"
+      },
+      "phone": {
+        "type": "string"
+      },
+      "notes": {
+        "type": "text"
+      },
+      "external_source": {
+        "type": "string"
+      },
+      "external_id": {
+        "type": "string"
+      }
+    },
+    "alert_link": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "source": {
+        "type": "reference",
+        "ref": "alert_source"
+      },
+      "fingerprint": {
+        "type": "string"
+      },
+      "case": {
+        "type": "reference",
+        "ref": "case"
+      },
+      "name": {
+        "type": "string"
+      },
+      "status": {
+        "type": "choice",
+        "choices": [
+          "firing",
+          "resolved"
+        ]
+      },
+      "starts_at": {
+        "type": "datetime"
+      },
+      "last_seen_at": {
+        "type": "datetime"
+      }
+    },
+    "alert_source": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "choice",
+        "choices": [
+          "alertmanager",
+          "zabbix"
+        ]
+      },
+      "active": {
+        "type": "boolean"
+      },
+      "account": {
+        "type": "reference",
+        "ref": "account"
+      },
+      "account_label": {
+        "type": "string"
+      },
+      "assignment_group": {
+        "type": "reference",
+        "ref": "group"
+      },
+      "priority_map": {
+        "type": "json"
+      },
+      "default_priority": {
+        "type": "choice",
+        "choices": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "resolve_on_recovery": {
+        "type": "boolean"
+      },
+      "token_hash": {
+        "type": "string"
+      }
+    },
+    "attachment": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "parent_table": {
+        "type": "string"
+      },
+      "parent_id": {
+        "type": "string"
+      },
+      "file_name": {
+        "type": "string"
+      },
+      "content_type": {
+        "type": "string"
+      },
+      "size": {
+        "type": "integer"
+      },
+      "sha256": {
+        "type": "string"
+      },
+      "storage_key": {
+        "type": "string"
+      }
+    },
+    "case": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "number": {
+        "type": "string"
+      },
+      "subject": {
+        "type": "string"
+      },
+      "description": {
+        "type": "text"
+      },
+      "account": {
+        "type": "reference",
+        "ref": "account"
+      },
+      "contact": {
+        "type": "reference",
+        "ref": "contact"
+      },
+      "contract": {
+        "type": "reference",
+        "ref": "contract"
+      },
+      "priority": {
+        "type": "choice",
+        "choices": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "status": {
+        "type": "choice",
+        "choices": [
+          "new",
+          "in_progress",
+          "awaiting_customer",
+          "resolved",
+          "closed",
+          "cancelled"
+        ]
+      },
+      "channel": {
+        "type": "choice",
+        "choices": [
+          "portal",
+          "email",
+          "phone",
+          "chat",
+          "api"
+        ]
+      },
+      "category": {
+        "type": "choice",
+        "choices": [
+          "question",
+          "incident",
+          "request",
+          "billing",
+          "complaint"
+        ]
+      },
+      "assignment_group": {
+        "type": "reference",
+        "ref": "group"
+      },
+      "assigned_to": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "confidential": {
+        "type": "boolean"
+      },
+      "resolution_notes": {
+        "type": "text"
+      },
+      "sla_policy": {
+        "type": "reference",
+        "ref": "sla_policy"
+      },
+      "response_due": {
+        "type": "datetime"
+      },
+      "resolution_due": {
+        "type": "datetime"
+      },
+      "first_response_at": {
+        "type": "datetime"
+      },
+      "resolved_at": {
+        "type": "datetime"
+      },
+      "closed_at": {
+        "type": "datetime"
+      },
+      "sla_paused_at": {
+        "type": "datetime"
+      },
+      "sla_paused_minutes": {
+        "type": "integer"
+      }
+    },
+    "case_note": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "case": {
+        "type": "reference",
+        "ref": "case"
+      },
+      "kind": {
+        "type": "choice",
+        "choices": [
+          "comment",
+          "work_note"
+        ]
+      },
+      "body": {
+        "type": "text"
+      }
+    },
+    "contact": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "email": {
+        "type": "string"
+      },
+      "phone": {
+        "type": "string"
+      },
+      "account": {
+        "type": "reference",
+        "ref": "account"
+      },
+      "user": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "is_account_admin": {
+        "type": "boolean"
+      },
+      "external_source": {
+        "type": "string"
+      },
+      "external_id": {
+        "type": "string"
+      }
+    },
+    "contract": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "account": {
+        "type": "reference",
+        "ref": "account"
+      },
+      "sla_policy": {
+        "type": "reference",
+        "ref": "sla_policy"
+      },
+      "start_date": {
+        "type": "date"
+      },
+      "end_date": {
+        "type": "date"
+      },
+      "active": {
+        "type": "boolean"
+      },
+      "covers_child_accounts": {
+        "type": "boolean"
+      },
+      "external_source": {
+        "type": "string"
+      },
+      "external_id": {
+        "type": "string"
+      }
+    },
+    "crm_connector": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "choice",
+        "choices": [
+          "push",
+          "json_rest"
+        ]
+      },
+      "source": {
+        "type": "string"
+      },
+      "base_url": {
+        "type": "string"
+      },
+      "auth_header": {
+        "type": "string"
+      },
+      "auth_scheme": {
+        "type": "string"
+      },
+      "secret_env": {
+        "type": "string"
+      },
+      "mapping": {
+        "type": "json"
+      },
+      "tier_map": {
+        "type": "json"
+      },
+      "active": {
+        "type": "boolean"
+      },
+      "push_token_hash": {
+        "type": "string"
+      },
+      "last_sync_at": {
+        "type": "datetime"
+      },
+      "last_result": {
+        "type": "json"
+      },
+      "pull_cursor": {
+        "type": "datetime"
+      }
+    },
+    "group": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "text"
+      },
+      "email": {
+        "type": "string"
+      },
+      "manager": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "external_id": {
+        "type": "string"
+      }
+    },
+    "group_member": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "group": {
+        "type": "reference",
+        "ref": "group"
+      },
+      "user": {
+        "type": "reference",
+        "ref": "user"
+      }
+    },
+    "kb_article": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "title": {
+        "type": "string"
+      },
+      "body": {
+        "type": "text"
+      },
+      "status": {
+        "type": "choice",
+        "choices": [
+          "draft",
+          "published",
+          "retired"
+        ]
+      },
+      "audience": {
+        "type": "choice",
+        "choices": [
+          "internal",
+          "public"
+        ]
+      },
+      "category": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "published_at": {
+        "type": "datetime"
+      }
+    },
+    "kb_article_case": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "article": {
+        "type": "reference",
+        "ref": "kb_article"
+      },
+      "case": {
+        "type": "reference",
+        "ref": "case"
+      }
+    },
+    "mail_inbox": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "address": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "active": {
+        "type": "boolean"
+      },
+      "create_cases": {
+        "type": "choice",
+        "choices": [
+          "known_contacts",
+          "anyone",
+          "never"
+        ]
+      },
+      "account": {
+        "type": "reference",
+        "ref": "account"
+      },
+      "assignment_group": {
+        "type": "reference",
+        "ref": "group"
+      },
+      "token_hash": {
+        "type": "string"
+      }
+    },
+    "mail_message": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "direction": {
+        "type": "choice",
+        "choices": [
+          "in",
+          "out"
+        ]
+      },
+      "status": {
+        "type": "choice",
+        "choices": [
+          "received",
+          "ignored",
+          "pending",
+          "sent",
+          "failed",
+          "dead"
+        ]
+      },
+      "case": {
+        "type": "reference",
+        "ref": "case"
+      },
+      "note": {
+        "type": "reference",
+        "ref": "case_note"
+      },
+      "inbox": {
+        "type": "reference",
+        "ref": "mail_inbox"
+      },
+      "template": {
+        "type": "string"
+      },
+      "message_id": {
+        "type": "string"
+      },
+      "in_reply_to": {
+        "type": "string"
+      },
+      "from_address": {
+        "type": "string"
+      },
+      "to_addresses": {
+        "type": "json"
+      },
+      "subject": {
+        "type": "string"
+      },
+      "body": {
+        "type": "text"
+      },
+      "raw": {
+        "type": "text"
+      },
+      "reason": {
+        "type": "string"
+      },
+      "attempts": {
+        "type": "integer"
+      },
+      "next_attempt_at": {
+        "type": "datetime"
+      },
+      "sent_at": {
+        "type": "datetime"
+      },
+      "server_reply": {
+        "type": "string"
+      },
+      "last_error": {
+        "type": "string"
+      }
+    },
+    "mail_template": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "event": {
+        "type": "choice",
+        "choices": [
+          "case_created",
+          "reply",
+          "resolved"
+        ]
+      },
+      "active": {
+        "type": "boolean"
+      },
+      "subject": {
+        "type": "string"
+      },
+      "body": {
+        "type": "text"
+      }
+    },
+    "notification": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "user": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "kind": {
+        "type": "choice",
+        "choices": [
+          "assigned",
+          "status_changed",
+          "reply"
+        ]
+      },
+      "record_table": {
+        "type": "string"
+      },
+      "record_id": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "actor": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "read_at": {
+        "type": "datetime"
+      }
+    },
+    "sla_policy": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "text"
+      },
+      "schedule": {
+        "type": "choice",
+        "choices": [
+          "business",
+          "24x7"
+        ]
+      },
+      "business_start": {
+        "type": "string"
+      },
+      "business_end": {
+        "type": "string"
+      },
+      "business_days": {
+        "type": "json"
+      },
+      "timezone": {
+        "type": "string"
+      },
+      "holidays": {
+        "type": "json"
+      },
+      "targets": {
+        "type": "json"
+      },
+      "warn_percent": {
+        "type": "integer"
+      },
+      "is_default": {
+        "type": "boolean"
+      },
+      "active": {
+        "type": "boolean"
+      }
+    },
+    "tmf_hub": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "api": {
+        "type": "string"
+      },
+      "callback": {
+        "type": "string"
+      },
+      "query": {
+        "type": "string"
+      }
+    },
+    "tmf_hub_delivery": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "seq": {
+        "type": "integer"
+      },
+      "subscription": {
+        "type": "string"
+      },
+      "event_type": {
+        "type": "string"
+      },
+      "record_id": {
+        "type": "string"
+      },
+      "snapshot": {
+        "type": "json"
+      },
+      "changed": {
+        "type": "json"
+      },
+      "status": {
+        "type": "string"
+      },
+      "attempts": {
+        "type": "integer"
+      },
+      "next_attempt_at": {
+        "type": "datetime"
+      },
+      "delivered_at": {
+        "type": "datetime"
+      },
+      "last_error": {
+        "type": "string"
+      }
+    },
+    "user": {
+      "id": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "datetime"
+      },
+      "updated_at": {
+        "type": "datetime"
+      },
+      "created_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "updated_by": {
+        "type": "reference",
+        "ref": "user"
+      },
+      "name": {
+        "type": "string"
+      },
+      "email": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "choice",
+        "choices": [
+          "staff",
+          "customer",
+          "system"
+        ]
+      },
+      "roles": {
+        "type": "json"
+      },
+      "active": {
+        "type": "boolean"
+      },
+      "api_token_hash": {
+        "type": "string"
+      },
+      "oidc_subject": {
+        "type": "string"
+      },
+      "user_name": {
+        "type": "string"
+      },
+      "external_id": {
+        "type": "string"
+      },
+      "notify_email": {
+        "type": "boolean"
+      }
+    }
+  },
+  "retired": []
+}
