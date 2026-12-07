@@ -9,6 +9,7 @@ Everything that needs to be built for [Servry 1.0](../docs/09-target-architectur
 3. **Then:** T05, T06 and T07 (after T04); T09, T10 and T11 (after T08); T14 (after T12); T16 (after T07); T19 (after T17); T20 (after T18); T25 (after T10 and T18).
 4. **Release and upgrades:** T28 can start now. T29 after T01; T05 also waits for T29.
 5. **Last:** T27.
+6. **AI-native organisations** (see [docs/09](../docs/09-target-architecture-and-releases.md#servry-in-an-ai-native-organisation)): T30 for 1.0, after T24. Then, for 1.x: T31, T32 and T33 (after T30). T34 belongs to the AI layer of Servry 2.0.
 
 ```mermaid
 flowchart LR
@@ -26,6 +27,8 @@ flowchart LR
   T10 --> T25
   T18 --> T25
   T05 & T06 & T07 & T12 & T16 --> T27
+  T24 --> T30 --> T31 & T32 & T33
+  T21 & T24 --> T34
 ```
 
 ## Overview
@@ -63,6 +66,11 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T28](T28-release-pipeline.md) | Release pipeline: versioning, changelog and signed artifacts | before milestone TM Forum edge | — (can start now) | done |
 | [T29](T29-migration-registry.md) | Migration registry, downgrade protection and upgrade test | milestone production-ready | T01 | done |
 | [T27](T27-documentation-1.0.md) | Documentation for Servry 1.0: install, operate, upgrade | last step | T05, T06, T07, T12, T16 | done |
+| [T30](T30-agent-identity.md) | Agents as their own kind of user | milestone workspace and channels | T24 | open |
+| [T31](T31-propose-and-confirm.md) | Propose and confirm: a person approves an agent's change | Servry 1.x | T30 | open |
+| [T32](T32-a2a-agent-card.md) | A2A: agents pick up work from queues | Servry 1.x | T30 | open |
+| [T33](T33-agent-observability-and-limits.md) | Agent observability and limits | Servry 1.x | T30 | open |
+| [T34](T34-knowledge-as-mcp-resources.md) | Knowledge and resolved cases as MCP resources | Servry 2.0 | T21, T24 | open |
 
 ## Adding a new task
 
