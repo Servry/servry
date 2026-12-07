@@ -10,6 +10,20 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.9] - 2026-12-07
+
+### Added
+
+- `node apps/server/src/cli.ts create-token --email <address>` issues a new API token for an active administrator, for when the token from `create-admin` or the installer was lost; the previous token stops working. The installer points to it when the administrator already exists. ([#90](https://github.com/Servry/servry/pull/90))
+
+### Changed
+
+- `install.sh` handles a host that already has a Servry installation from another folder: instead of only stopping, it offers to install a second one next to it (`--project servry2 --port 4311`, stored as `COMPOSE_PROJECT_NAME` in `.env`) or to delete the other installation first (`--reset`, which asks you to type its name). It never reuses or deletes that data on its own. It also checks that the port is free, and running it again in the same folder keeps the installation under its own project name. ([#87](https://github.com/Servry/servry/pull/87))
+
+### Fixed
+
+- `install.sh` no longer reports success when another program already uses the port: before starting it checks that the port is free on the machine (not only among containers, which matters with Colima and Podman machine), and afterwards it checks that the printed address reaches Servry itself. `--port` on a second run moves an existing installation to another port. The installer now installs in the current folder by default (`--dir` for another one) and prints the full path. ([#88](https://github.com/Servry/servry/pull/88))
+
 ## [1.0.0-alpha.8] - 2026-12-07
 
 ### Added

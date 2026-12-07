@@ -4,7 +4,7 @@
 # Installs Servry with PostgreSQL on one host, with Compose (docs/guide/1-install.md, way A).
 #
 #   mkdir servry && cd servry
-#   curl -fsSLO https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.8/install.sh
+#   curl -fsSLO https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.9/install.sh
 #   less install.sh          # read what it does
 #   sh install.sh            # or: sh install.sh --dir ~/servry --email you@example.org
 #
@@ -18,7 +18,7 @@
 
 set -eu
 
-VERSION=1.0.0-alpha.8
+VERSION=1.0.0-alpha.9
 DIR=.
 EMAIL=admin@example.org
 NAME=Admin
