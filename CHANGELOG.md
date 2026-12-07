@@ -12,6 +12,10 @@ Changes that are merged but not released yet are in [`changes/`](changes/), one 
 
 ## [1.0.0-alpha.9] - 2026-12-07
 
+### Added
+
+- `node apps/server/src/cli.ts create-token --email <address>` issues a new API token for an active administrator, for when the token from `create-admin` or the installer was lost; the previous token stops working. The installer points to it when the administrator already exists. ([#90](https://github.com/Servry/servry/pull/90))
+
 ### Changed
 
 - `install.sh` handles a host that already has a Servry installation from another folder: instead of only stopping, it offers to install a second one next to it (`--project servry2 --port 4311`, stored as `COMPOSE_PROJECT_NAME` in `.env`) or to delete the other installation first (`--reset`, which asks you to type its name). It never reuses or deletes that data on its own. It also checks that the port is free, and running it again in the same folder keeps the installation under its own project name. ([#87](https://github.com/Servry/servry/pull/87))
