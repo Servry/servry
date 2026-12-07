@@ -36,6 +36,12 @@ It is on by default. In a selection: `SERVRY_MODULES=case-management,crm-connect
 3. **Pull:** set `base_url` and, for the CRM's API token, `secret_env` to the name of an environment variable
    that starts with `SERVRY_CRM_`. Supply that variable to the server; in Helm, put it in a Secret and set
    `servry.crmSecretName`. The token itself is never stored in Servry.
+4. **Large CRMs:** if the CRM's API can filter on a change time, set `since` in an entity's mapping to the name
+   of that query parameter, for example `"since": "updated_after"`. After the first pull, each sync asks only
+   for records changed since the previous successful pull (minus five minutes for clock differences), and the
+   connector's `pull_cursor` shows up to when changes were fetched. `POST /api/connectors/<id>/sync?full=true`
+   fetches everything again. A pull stops after 100 pages per entity; it then says so in `last_result.errors`
+   and keeps the cursor, so the next sync continues. A sync never deletes records that the CRM did not return.
 
 ## Check that it works
 

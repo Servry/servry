@@ -96,6 +96,30 @@ Rules:
 
 A minor release only adds. When a field changes shape, the minor release adds the new form and writes both the old and the new form, so that two replicas of different versions can run side by side during a rolling upgrade ([T05](../tasks/T05-multiple-replicas.md)) and REST and CloudEvents consumers keep working. Renaming or removing the old form waits for the next major release.
 
+### No data loss
+
+Installations hold data in every field that a release has shipped. Three safeguards keep a schema change from losing it:
+
+1. **The declarative sync only adds.** It never drops, renames or retypes a column, so stored data stays in the database even when the code stops using it.
+2. **The schema contract** (`scripts/schema-contract.json`, checked by `scripts/schema-contract.test.ts` in `npm test`, so in every pull request) lists every stored field of every module with its type, reference target and choice values. The test fails when the code:
+   - drops a field or a whole table;
+   - changes a field's type or reference target;
+   - drops a choice value that records may still hold.
+
+   Such a change passes only when the contract lists it under `retired` with the numbered migration that carries the data over and a reason:
+
+   ```json
+   { "table": "contact", "field": "full_name", "change": "removed", "migration": "case-management:0001", "reason": "split into first_name and last_name by 0001" }
+   ```
+
+   `change` is `removed`, `type` or `choice:<value>`. The migration must exist in the module's list. New tables, fields and choice values are recorded with `node scripts/schema-contract.ts --write`, which only adds and refuses to drop anything that `retired` does not explain. A change to the contract file shows up in the pull request diff, so a reviewer sees every retirement.
+3. **The upgrade test** (below) runs on every release. It upgrades a database of the previous release that holds demo data and changes made through the API, then checks that every user still reads the same records with the same values, timelines and SLA state.
+
+Together with [expand, then contract](#expand-then-contract), a rename or type change therefore goes like this:
+
+1. A minor release adds the new field and a migration that copies the data. The code writes both fields.
+2. The next major release stops using the old field, with an entry under `retired` that names the copying migration.
+
 ### Upgrade path
 
 - Within a major version, from any version directly to any later one: `1.0.3` → `1.6.0` runs every migration in between.

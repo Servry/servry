@@ -7,7 +7,9 @@ import { ValidationError, tracedFetch } from '@servry/core';
 import type { Batch, ConnectorMapping, EntityMapping } from './sync.ts';
 import { getPath, mapItems } from './sync.ts';
 
-const MAX_PAGES = 100;
+export const MAX_PAGES = 100;
+/** A query parameter name for `since`: letters, digits and a few separators, so it cannot rewrite the URL. */
+const PARAM_NAME = /^[A-Za-z0-9_.\-[\]]{1,64}$/;
 /** Only environment variables with this prefix can serve as a secret, so a connector cannot read other secrets. */
 export const SECRET_ENV = /^SERVRY_CRM_[A-Z0-9_]+$/;
 
@@ -31,9 +33,20 @@ function headers(cfg: RestConfig, env: Record<string, string | undefined>): Reco
   return h;
 }
 
-async function fetchEntity(cfg: RestConfig, m: EntityMapping, h: Record<string, string>, fetchFn: typeof fetch): Promise<Row[]> {
+async function fetchEntity(
+  cfg: RestConfig,
+  m: EntityMapping,
+  h: Record<string, string>,
+  fetchFn: typeof fetch,
+  since: string | undefined,
+): Promise<{ rows: Row[]; complete: boolean }> {
   const out: Row[] = [];
-  let url: string | null = new URL(m.path ?? '', cfg.base_url.endsWith('/') ? cfg.base_url : `${cfg.base_url}/`).toString();
+  const first = new URL(m.path ?? '', cfg.base_url.endsWith('/') ? cfg.base_url : `${cfg.base_url}/`);
+  if (m.since) {
+    if (!PARAM_NAME.test(m.since)) throw new ValidationError('mapping since must be a query parameter name');
+    if (since) first.searchParams.set(m.since, since);
+  }
+  let url: string | null = first.toString();
   const origin = new URL(cfg.base_url).origin;
   for (let page = 0; url && page < MAX_PAGES; page++) {
     // A CLIENT span per page; the traceparent is passed on, so a CRM with tracing can link the call.
@@ -47,20 +60,24 @@ async function fetchEntity(cfg: RestConfig, m: EntityMapping, h: Record<string, 
     // Do not follow pagination links to another domain: the token only goes to the configured CRM.
     if (url && new URL(url).origin !== origin) throw new Error('The next page points to another domain');
   }
-  return out;
+  return { rows: out, complete: url === null };
 }
 
 export async function fetchBatch(
   cfg: RestConfig,
   env: Record<string, string | undefined> = process.env,
   fetchFn: typeof fetch = fetch,
+  opts: { since?: string } = {},
 ): Promise<Batch> {
   if (!/^https?:\/\//.test(cfg.base_url ?? '')) throw new ValidationError('base_url must start with http:// or https://');
   const h = headers(cfg, env);
   const batch: Batch = {};
   for (const key of ['accounts', 'contacts', 'contracts'] as const) {
     const m = cfg.mapping?.[key];
-    if (m) batch[key] = await fetchEntity(cfg, m, h, fetchFn);
+    if (!m) continue;
+    const { rows, complete } = await fetchEntity(cfg, m, h, fetchFn, opts.since);
+    batch[key] = rows;
+    if (!complete) (batch.incomplete ??= []).push(key);
   }
   return batch;
 }

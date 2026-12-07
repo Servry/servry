@@ -44,6 +44,8 @@ export const tables: TableDef[] = [
     label: 'Accounts',
     display: 'name',
     search: ['name'],
+    // Synchronisation looks records up by the CRM's id; without an index that is a table scan per record.
+    index: ['external_id'],
     fields: [
       { name: 'name', type: 'string', label: 'Name', required: true },
       { name: 'parent', type: 'reference', ref: 'account', label: 'Parent account' },
@@ -59,6 +61,8 @@ export const tables: TableDef[] = [
     label: 'Contacts',
     display: 'name',
     search: ['name', 'email'],
+    // Synchronisation looks records up by the CRM's id; without an index that is a table scan per record.
+    index: ['external_id'],
     fields: [
       { name: 'name', type: 'string', label: 'Name', required: true },
       { name: 'email', type: 'string', label: 'Email' },
