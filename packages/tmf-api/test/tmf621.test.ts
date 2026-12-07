@@ -245,3 +245,23 @@ test('Delete only where the policy allows it', async (t) => {
   assert.equal((await call(`${BASE}/${created.json.id}`, { user: 'u-sam', method: 'DELETE' })).status, 204);
   assert.equal((await call(`${BASE}/${created.json.id}`, { user: 'u-sam' })).status, 404);
 });
+
+test('A ticket for a consumer: only an Individual as related party, no Organization (T35)', async (t) => {
+  const { call, p } = await start(t);
+  const consumer = await p.records.create(SYSTEM_SUBJECT, 'contact', { name: 'Jade Smit', email: 'jade@consumer.test' });
+  const res = await call(BASE, {
+    user: 'u-fatima',
+    method: 'POST',
+    body: {
+      description: 'Internet down since this morning',
+      severity: 'Major',
+      ticketType: 'incident',
+      relatedParty: [{ role: 'reporter', partyOrPartyRole: { id: consumer.id, '@type': 'PartyRef', '@referredType': 'Individual' }, '@type': 'RelatedPartyRefOrPartyRoleRef' }],
+    },
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.json));
+  assert.deepEqual(res.json.relatedParty.map((r: any) => [r.partyOrPartyRole.id, r.partyOrPartyRole['@referredType']]), [[consumer.id, 'Individual']]);
+  // Without any party it is a 400 in the TMF Error format.
+  const none = await call(BASE, { user: 'u-fatima', method: 'POST', body: { description: 'x', severity: 'Minor', ticketType: 'incident' } });
+  assert.equal(none.status, 400);
+});

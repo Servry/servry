@@ -40,6 +40,7 @@ export const tables: TableDef[] = [
         choices: [
           { value: 'known_contacts', label: 'Known contacts only' },
           { value: 'anyone', label: 'Anyone (unknown senders go to the account below)' },
+          { value: 'new_contacts', label: 'Anyone (an unknown sender becomes a new contact, for consumers)' },
           { value: 'never', label: 'Nobody (replies to existing cases only)' },
         ],
       },

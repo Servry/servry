@@ -75,11 +75,11 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.contact.customer.read',
-    description: 'Customers see the contacts of their own account(s).',
+    description: 'Customers see the contacts of their own account(s), and always their own contact record.',
     table: 'contact',
     actions: ['read'],
     roles: ['customer'],
-    when: { account: { $in: '$user.account_ids' } },
+    when: { $or: [{ account: { $in: '$user.account_ids' } }, { id: { $in: '$user.contact_ids' } }] },
     fields: { read: ['id', 'name', 'email', 'phone', 'account', 'is_account_admin'] },
   },
   {
@@ -110,12 +110,12 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.contract.customer.read',
-    description: 'Customers see the contracts of their own account(s).',
+    description: 'Customers see the contracts of their own account(s) and their own personal contracts.',
     table: 'contract',
     actions: ['read'],
     roles: ['customer'],
-    when: { account: { $in: '$user.account_ids' } },
-    fields: { read: ['id', 'name', 'account', 'sla_policy', 'start_date', 'end_date', 'active'] },
+    when: { $or: [{ account: { $in: '$user.account_ids' } }, { contact: { $in: '$user.contact_ids' } }] },
+    fields: { read: ['id', 'name', 'account', 'contact', 'sla_policy', 'start_date', 'end_date', 'active'] },
   },
   {
     id: 'cm.sla_policy.customer.read',
@@ -207,11 +207,27 @@ export const policies: PolicyInput[] = [
   },
   {
     id: 'cm.case.customer.create',
-    description: 'Customers report cases for their own account. Only the service desk assigns priority 1.',
+    description:
+      'Customers report cases as one of their own contacts, for their own account or, as a consumer, without one. Only the service desk assigns priority 1.',
     table: 'case',
     actions: ['create'],
     roles: ['customer'],
-    when: { account: { $in: '$user.account_ids' }, contact: { $in: '$user.contact_ids' }, priority: { $ne: '1' } },
+    when: {
+      $or: [{ account: { $in: '$user.account_ids' } }, { account: { $null: true } }],
+      contact: { $in: '$user.contact_ids' },
+      priority: { $ne: '1' },
+    },
+    fields: { write: ['subject', 'description', 'account', 'contact', 'priority', 'category'] },
+  },
+  {
+    id: 'cm.case.customer.create-first',
+    description:
+      'A customer who is not a contact yet (a consumer reporting for the first time) reports a case without account or contact; Servry then creates their contact.',
+    table: 'case',
+    actions: ['create'],
+    roles: ['customer'],
+    when: { account: { $null: true }, contact: { $null: true }, priority: { $ne: '1' } },
+    // account and contact may be sent, but only empty (see when).
     fields: { write: ['subject', 'description', 'account', 'contact', 'priority', 'category'] },
   },
   {

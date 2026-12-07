@@ -140,7 +140,9 @@ async function handle(p: Platform, inbox: Row, mail: ParsedMail): Promise<Inboun
 
   if (existing && OPEN.includes(String(existing.status))) {
     // Only someone who belongs to the case may add to it: its contact, a contact of the same account, or staff.
-    const contact = contacts.find((c) => c.id === existing.contact) ?? contacts.find((c) => c.account === existing.account);
+    // Contacts without an account (consumers) only ever match their own cases.
+    const contact =
+      contacts.find((c) => c.id === existing.contact) ?? (existing.account ? contacts.find((c) => c.account === existing.account) : undefined);
     const staff = contact ? undefined : await staffByAddress(p, from);
     if (!contact && !staff) return ignore('the sender is not a contact of this case');
     // A staff member's email becomes an internal note: a forged sender address must not be able to write to the customer.
@@ -162,8 +164,13 @@ async function handle(p: Platform, inbox: Row, mail: ParsedMail): Promise<Inboun
   }
 
   const policy = String(inbox.create_cases ?? 'known_contacts');
-  const contact = contacts[0];
+  let contact = contacts[0];
   if (policy === 'never') return ignore('this inbox does not open new cases');
+  if (!contact && policy === 'new_contacts') {
+    // First contact from a consumer: they become a contact, under the inbox's account if it has one.
+    const name = String(mail.from.name ?? '').trim() || from;
+    contact = await p.records.create(actor, 'contact', { name: name.slice(0, 200), email: from, account: inbox.account ?? null });
+  }
   if (!contact && (policy !== 'anyone' || !inbox.account)) return ignore('the sender is not a known contact');
   const subject = mail.subject.replace(tagPattern, '').trim() || '(no subject)';
   const c = await p.records.create(actor, 'case', {

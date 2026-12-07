@@ -67,7 +67,8 @@ export const tables: TableDef[] = [
       { name: 'name', type: 'string', label: 'Name', required: true },
       { name: 'email', type: 'string', label: 'Email' },
       { name: 'phone', type: 'string', label: 'Phone' },
-      { name: 'account', type: 'reference', ref: 'account', label: 'Account', required: true },
+      // Optional: a consumer is a customer without an organisation (T35).
+      { name: 'account', type: 'reference', ref: 'account', label: 'Account' },
       { name: 'user', type: 'reference', ref: 'user', label: 'Portal user' },
       { name: 'is_account_admin', type: 'boolean', label: 'Customer administrator', default: false },
       ...external,
@@ -80,7 +81,9 @@ export const tables: TableDef[] = [
     search: ['name'],
     fields: [
       { name: 'name', type: 'string', label: 'Name', required: true },
-      { name: 'account', type: 'reference', ref: 'account', label: 'Account', required: true },
+      // A contract covers an account (and optionally its child accounts) or a single contact, such as a consumer.
+      { name: 'account', type: 'reference', ref: 'account', label: 'Account' },
+      { name: 'contact', type: 'reference', ref: 'contact', label: 'Contact' },
       { name: 'sla_policy', type: 'reference', ref: 'sla_policy', label: 'SLA policy', required: true },
       { name: 'start_date', type: 'date', label: 'Start date' },
       { name: 'end_date', type: 'date', label: 'End date' },
@@ -112,7 +115,7 @@ export const tables: TableDef[] = [
         type: 'reference',
         ref: 'account',
         label: 'Account',
-        required: true,
+        // A case belongs to an account, a contact, or both (checked in hooks.ts).
         default: (ctx: { attrs: Record<string, unknown> }) => ctx.attrs.primary_account_id ?? null,
       },
       {

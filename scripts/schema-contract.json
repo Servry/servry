@@ -413,6 +413,10 @@
         "type": "reference",
         "ref": "account"
       },
+      "contact": {
+        "type": "reference",
+        "ref": "contact"
+      },
       "sla_policy": {
         "type": "reference",
         "ref": "sla_policy"
@@ -674,6 +678,7 @@
         "choices": [
           "known_contacts",
           "anyone",
+          "new_contacts",
           "never"
         ]
       },
