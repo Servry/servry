@@ -28,7 +28,8 @@ Needs Docker with Compose, or Podman with `podman compose`.
 
    ```bash
    cp .env.example .env
-   sed -i "s|^SERVRY_DB_PASSWORD=.*|SERVRY_DB_PASSWORD=$(openssl rand -base64 32)|" .env
+   grep -v '^SERVRY_DB_PASSWORD=' .env > .env.new && mv .env.new .env
+   echo "SERVRY_DB_PASSWORD=$(openssl rand -hex 32)" >> .env && chmod 600 .env
    ```
 
 2. Start Servry and PostgreSQL:

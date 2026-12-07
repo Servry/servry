@@ -24,12 +24,18 @@ Needs Docker 24 or newer with Compose v2, or Podman 4.7 or newer with `podman co
 2. Set a database password and pin the version in `.env`:
 
    ```bash
-   sed -i "s|^SERVRY_DB_PASSWORD=.*|SERVRY_DB_PASSWORD=$(openssl rand -base64 32)|" .env
-   echo "SERVRY_VERSION=1.0.0-alpha.7" >> .env
+   grep -v '^SERVRY_DB_PASSWORD=' .env > .env.new
+   echo "SERVRY_DB_PASSWORD=$(openssl rand -hex 32)" >> .env.new
+   echo "SERVRY_VERSION=1.0.0-alpha.7" >> .env.new
+   mv .env.new .env
    chmod 600 .env
    ```
 
-   `.env` holds secrets from now on: keep it out of git and readable only by you. (On macOS, use `sed -i ''`.)
+   This works the same on Linux and macOS. **Check:** `ls -a` lists `.env` (files that start with a dot are
+   hidden from a plain `ls`), and `grep -E '^SERVRY_(DB_PASSWORD|VERSION)=' .env` shows a password of 64 characters
+   and the version.
+
+   `.env` holds secrets from now on: keep it out of git and readable only by you.
 
 3. Start Servry and PostgreSQL:
 
