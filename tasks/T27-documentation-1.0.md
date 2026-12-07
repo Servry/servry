@@ -1,6 +1,6 @@
 # T27 — Documentation for Servry 1.0: install, operate, upgrade
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · last step
 depends on: T05, T06, T07, T12, T16

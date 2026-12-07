@@ -62,7 +62,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T26](T26-docs-open-source.md) | Rewrite the documentation as "open source for everyone" | Ongoing | — (can start now) | done |
 | [T28](T28-release-pipeline.md) | Release pipeline: versioning, changelog and signed artifacts | before milestone TM Forum edge | — (can start now) | done |
 | [T29](T29-migration-registry.md) | Migration registry, downgrade protection and upgrade test | milestone production-ready | T01 | done |
-| [T27](T27-documentation-1.0.md) | Documentation for Servry 1.0: install, operate, upgrade | last step | T05, T06, T07, T12, T16 | review |
+| [T27](T27-documentation-1.0.md) | Documentation for Servry 1.0: install, operate, upgrade | last step | T05, T06, T07, T12, T16 | done |
 
 ## Adding a new task
 
