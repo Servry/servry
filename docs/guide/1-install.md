@@ -4,7 +4,7 @@ At the end of this chapter Servry runs with PostgreSQL, and you have a first adm
 Pick **one** of the three ways. All details and the other variants (an existing database with Compose, SQLite)
 are in [Installation](../installation.md).
 
-Use a fixed version, never `latest`: `1.0.0-alpha.6` in the examples below. The
+Use a fixed version, never `latest`: `1.0.0-alpha.7` in the examples below. The
 [releases page](https://github.com/Servry/servry/releases) lists the versions; images and charts are signed (see
 [Verify a release](../releasing.md#verify-a-release)).
 
@@ -16,7 +16,7 @@ Needs Docker 24 or newer with Compose v2, or Podman 4.7 or newer with `podman co
 
    ```bash
    mkdir servry && cd servry
-   V=v1.0.0-alpha.6
+   V=v1.0.0-alpha.7
    curl -fsSLO "https://raw.githubusercontent.com/Servry/servry/$V/compose.yaml"
    curl -fsSL -o .env "https://raw.githubusercontent.com/Servry/servry/$V/.env.example"
    ```
@@ -25,7 +25,7 @@ Needs Docker 24 or newer with Compose v2, or Podman 4.7 or newer with `podman co
 
    ```bash
    sed -i "s|^SERVRY_DB_PASSWORD=.*|SERVRY_DB_PASSWORD=$(openssl rand -base64 32)|" .env
-   echo "SERVRY_VERSION=1.0.0-alpha.6" >> .env
+   echo "SERVRY_VERSION=1.0.0-alpha.7" >> .env
    chmod 600 .env
    ```
 
@@ -64,11 +64,11 @@ Needs Kubernetes 1.29 or newer, Helm 3.8 or newer and a default StorageClass. Op
    ```bash
    kubectl create namespace servry
    kubectl config set-context --current --namespace servry
-   helm install servry oci://ghcr.io/servry/charts/servry --version 0.1.6 --set database.mode=simple
+   helm install servry oci://ghcr.io/servry/charts/servry --version 0.1.7 --set database.mode=simple
    kubectl rollout status deploy/servry --timeout 5m
    ```
 
-   The chart version (`0.1.6`) belongs to Servry `1.0.0-alpha.6`; `helm show chart` shows the `appVersion`.
+   The chart version (`0.1.7`) belongs to Servry `1.0.0-alpha.7`; `helm show chart` shows the `appVersion`.
    With CloudNativePG installed, the chart creates a `Cluster`; otherwise it runs one PostgreSQL StatefulSet with a
    generated password and a private CA.
 
@@ -94,7 +94,7 @@ When you already run PostgreSQL 14 or newer, or MySQL 8.0.17 or newer (for examp
 that may create tables in it, and a file with the user's password, then:
 
 ```bash
-docker run --rm -it --user "$(id -u)" -v "$PWD:/work" -w /work ghcr.io/servry/servry:1.0.0-alpha.6 \
+docker run --rm -it --user "$(id -u)" -v "$PWD:/work" -w /work ghcr.io/servry/servry:1.0.0-alpha.7 \
   node /app/apps/server/src/setup.ts
 ```
 

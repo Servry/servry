@@ -13,7 +13,7 @@ name: servry
 
 services:
   servry:
-    image: ${SERVRY_IMAGE:-ghcr.io/servry/servry}:${SERVRY_VERSION:-1.0.0-alpha.6}
+    image: ${SERVRY_IMAGE:-ghcr.io/servry/servry}:${SERVRY_VERSION:-1.0.0-alpha.7}
     restart: unless-stopped
     # Every setting in .env reaches Servry, such as SERVRY_PUBLIC_URL, sign-in (SERVRY_OIDC_*) and email
     # (SERVRY_SMTP_*). The values below win over .env.
