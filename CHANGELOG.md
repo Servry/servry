@@ -10,6 +10,16 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.7] - 2026-12-07
+
+### Added
+
+- Three more TM Forum Open APIs, read-only and under the same permissions as the REST API: TMF681 Communication v4 (`/tmf-api/communicationManagement/v4/communicationMessage`: replies on cases and, with the email module, email in and out; internal notes are never included and email stays staff-only), TMF683 Party Interaction v5 (`/tmf-api/partyInteraction/v5/partyInteraction`: every case as an inbound interaction through its channel, linked to the TMF621 ticket) and TMF623 SLA Management v2 (`/tmf-api/slaManagement/v2/sla` for SLA policies with a rule per priority, and `/slaViolation` for passed deadlines of open cases). The ODA Component now also exposes TMF681 and TMF683. See `packages/tmf-api/README.md`. ([#80](https://github.com/Servry/servry/pull/80))
+
+### Changed
+
+- Compose: every setting in `.env` now reaches Servry (`env_file`), so sign-in (`SERVRY_OIDC_*`), email (`SERVRY_SMTP_*`), events and `SERVRY_PUBLIC_URL` work by adding them to `.env`. Attached files are kept in a new `servrydata` volume (`SERVRY_ATTACHMENTS_DIR=/data/attachments`), in `compose.yaml` and `compose.connector.yaml`; before, Compose installations with PostgreSQL had no attachment storage. `.env.example` lists the optional settings. Download the new Compose file when you upgrade. A new step-by-step guide in `docs/guide/` covers installing, configuring, sign-in, integrating, operating and upgrading. ([#81](https://github.com/Servry/servry/pull/81))
+
 ## [1.0.0-alpha.6] - 2026-12-06
 
 ### Added
