@@ -29,6 +29,7 @@ permission rules gave access. All data in the video is fictional demo data from 
 | **Your service desk lives on someone else's platform.** Closed products price per seat, keep your data in their cloud and your processes in their scripting language. | Self-hosted and open source. Your data stays in your own SQLite, PostgreSQL or MySQL database, and every module and connector is free to use, change and share. |
 | **Nobody can say why someone sees a record.** Permissions spread over per-record scripts are hard to review or audit. | Permission rules are stored as data. One rule is both the SQL filter and the record check, and Servry explains for each record why a person may or may not see it. See the [access-control model](docs/07-access-control-model.md). |
 | **Integrations lock you in.** Vendor SDKs and product-specific connectors make every link hard to replace. | A REST API with tokens and the same permissions as any user, record changes sent as CloudEvents when an event sink is configured, OpenTelemetry and Prometheus for operations, and TM Forum Open APIs at the edge. Workflow tools such as Temporal, Flowable, Operaton or n8n can drive Servry from outside. |
+| **AI agents become another closed silo.** Agent platforms tie you to one vendor's agents, models and control tower. | Agents from any vendor connect through the [MCP server](docs/mcp.md) and other open standards, sign in as their own user under the same permissions, and every change they make is in the timeline. See [Servry in an AI-native organisation](docs/09-target-architecture-and-releases.md#servry-in-an-ai-native-organisation). |
 | **SLAs drift away from what was agreed.** Contract terms sit in the CRM while deadlines are tracked by hand in the ticket tool. | SLAs come from the customer's contract, in business hours with time zones, holidays and pausing while waiting for the customer. A CRM connector turns the CRM's SLA level into a contract, so Servry calculates the deadlines. |
 | **Running it is a project of its own.** Large platforms need many services and a long list of dependencies. | Node.js 24 and nothing else: no npm dependencies, no build step. Start with SQLite on a laptop; PostgreSQL and MySQL work today. A container image and a Helm chart run Servry on Kubernetes, with PostgreSQL run by the chart or your own database, and several replicas. |
 
@@ -39,6 +40,8 @@ permission rules gave access. All data in the video is fictional demo data from 
 - **Organisations that want to own their service tooling**, for example public bodies, schools, non-profits and
   companies that need their data on their own infrastructure.
 - **Telecom operators and others in the TM Forum ecosystem** that work with Open APIs and the ODA Canvas.
+- **AI-native organisations** that let AI agents from any vendor do part of the service work, and want those
+  agents under the same permissions, audit trail and open standards as their staff.
 - **Developers and integrators** who automate service processes and want stable, open interfaces instead of a
   vendor SDK.
 

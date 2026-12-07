@@ -68,6 +68,29 @@ Each layer has one job:
 - **Storage** is simply PostgreSQL, or through a connector another SQL database (see [Database](#database-simple-or-with-a-connector)), plus object storage and a search index.
 - **Running** is the cloud-native foundation: see [08 – Cloud-native integrations](08-cloud-native-integrations.md).
 
+## Servry in an AI-native organisation
+
+More and more organisations let AI agents do part of the service work: triage, answering questions, gathering
+facts, preparing changes. Large platforms answer this with their own agents and their own control tower, inside
+their own stack. Servry takes the opposite position:
+
+> **Servry is the open system of record where people and AI agents from any vendor work side by side, under the
+> same permissions, the same audit trail and open standards.**
+
+- **Bring your own agent and model.** Servry ships no mandatory AI provider or model. Agents connect through open,
+  vendor-neutral standards: MCP for tools and context, A2A for handing work between agents, OpenTelemetry for what
+  agents do, CloudEvents for changes and the REST API for everything else.
+- **An agent is a colleague, not a superuser.** An agent signs in as its own user, gets only the roles it needs,
+  and every change it makes is in the timeline, marked as made by an agent. The access-control model
+  ([07](07-access-control-model.md)) applies unchanged; there are no separate agent permissions.
+- **A person decides where it matters.** Agents can propose changes that a person confirms, in line with
+  [risk 9](06-risks-and-decisions.md) ("always a person who confirms").
+- **Visible and bounded.** What agents do can be followed with standard OpenTelemetry tooling, with limits per agent.
+
+What already works: the [MCP server](mcp.md) under the same permissions and audit, the REST API with tokens,
+CloudEvents, OIDC and SCIM, OpenTelemetry, queues and the knowledge base. The next steps are tasks
+[T30](../tasks/T30-agent-identity.md) to [T34](../tasks/T34-knowledge-as-mcp-resources.md), placed in the releases below.
+
 ## Releases
 
 Three large versions instead of many small steps. Within a version there are milestones; after each milestone a **pre-release** (e.g. `1.0.0-alpha.1`) appears that anyone can try. Feedback goes through issues and discussions in the repository.
@@ -83,7 +106,7 @@ A complete service desk that you run in production yourself.
 | **Install** | Compose on one machine or Helm in Kubernetes, also as an ODA component. Database: [simple or with a connector](#database-simple-or-with-a-connector) |
 | **Production** | Sign-in through OIDC (Keycloak, Dex, Entra), SCIM, multiple replicas, backup and restore, configuration as code |
 | **Work** | Cases, task index, queues and "my work", email in and out, requester portal, notifications, knowledge base, attachments, SLAs |
-| **Connect** | REST API; TM Forum Open APIs; CloudEvents; CRM connectors; alarms from Alertmanager and Zabbix create a case directly; MCP server for AI agents under the same permissions and audit |
+| **Connect** | REST API; TM Forum Open APIs; CloudEvents; CRM connectors; alarms from Alertmanager and Zabbix create a case directly; MCP server for AI agents under the same permissions and audit; agents as their own kind of user ([T30](../tasks/T30-agent-identity.md)) |
 | **Operate** | Prometheus, OpenTelemetry, access explanation per record |
 | **TM Forum** | TMF621 Trouble Ticket, TMF632 Party, TMF629 Customer, TMF651 Agreement, TMF688 Event, TMF669 Party Role, TMF672 User Roles and Permissions, TMF681 Communication, TMF683 Party Interaction, TMF623 SLA |
 
@@ -94,13 +117,21 @@ Milestones: **TM Forum edge** (alpha 1) → **production-ready**: storage layer 
 - a TMF621 client can create, search and follow cases, under the same permissions as in Servry;
 - APIs and the configuration format are stable: no breaking changes within 1.x (semver), and an upgrade within 1.x works without manual steps.
 
+### Servry 1.x — agents as colleagues
+
+Minor releases after 1.0 that build on the MCP server, without breaking 1.0 interfaces:
+
+- **Propose and confirm** ([T31](../tasks/T31-propose-and-confirm.md)): an agent proposes a change, a person confirms or rejects it; through REST, MCP and CloudEvents.
+- **Agents pick up work** ([T32](../tasks/T32-a2a-agent-card.md)): an A2A Agent Card, so agents can take tasks from queues like staff do.
+- **Agent observability and limits** ([T33](../tasks/T33-agent-observability-and-limits.md)): OpenTelemetry semantic conventions for generative AI and MCP, metrics per agent, and rate limits per agent user.
+
 ### Servry 2.0 — assurance and automation
 
 From outage to impact, and automating yourself without code.
 
 - **Service assurance:** CMDB and service model, alarm correlation, service problems with the affected accounts and services, proactive cases. TMF642 Alarm, TMF656 Service Problem, TMF638 Service Inventory, TMF639 Resource Inventory.
 - **Flow and Connect:** workflow engine (states, approvals, rules; BPMN later), connector framework with a fixed contract, Bridge agent for on-site systems (outbound connections only). Optionally TMF701 Process Flow.
-- **AI layer:** AI gateway (EU providers or local), RAG on knowledge and resolved cases, suggestions with evaluation, search and vector index.
+- **AI layer:** AI gateway (EU providers or local), RAG on knowledge and resolved cases (offered to any agent as MCP resources, [T34](../tasks/T34-knowledge-as-mcp-resources.md)), suggestions with evaluation, search and vector index.
 
 **Done when:** an outage in a service automatically produces a service problem and cases for the affected accounts, and an administrator can build an approval flow without code.
 
