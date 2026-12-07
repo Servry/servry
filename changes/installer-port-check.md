@@ -1,6 +1,6 @@
 ---
 type: fixed
-pr: 0
+pr: 88
 breaking: false
 ---
 `install.sh` no longer reports success when another program already uses the port: before starting it checks that the port is free on the machine (not only among containers, which matters with Colima and Podman machine), and afterwards it checks that the printed address reaches Servry itself. `--port` on a second run moves an existing installation to another port.
