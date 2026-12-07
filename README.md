@@ -89,8 +89,9 @@ administrator; see [sign-in](docs/sign-in.md). Create the first administrator wi
 node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.org
 ```
 
-To install for real, use [`compose.yaml`](compose.yaml) with PostgreSQL on one host or the Helm chart in
-Kubernetes; see [installation](docs/installation.md). For a database you already run, `node apps/server/src/setup.ts`
+To install for real, follow [the guide](docs/guide/README.md): install, configure, sign-in, integrate, operate and
+upgrade, step by step with a check after each. It uses [`compose.yaml`](compose.yaml) with PostgreSQL on one host or
+the Helm chart in Kubernetes; the reference is in [installation](docs/installation.md). For a database you already run, `node apps/server/src/setup.ts`
 checks it and writes the Helm values or Compose `.env`. Choose the database yourself with `SERVRY_DB_URL`: `sqlite:path`, `postgres://user@host:5432/db?sslmode=verify-full` or
 `mysql://user@host:3306/db?ssl-mode=verify-identity`. Supply the password through `SERVRY_DB_PASSWORD_FILE` or
 `SERVRY_DB_PASSWORD`, never in the URL.
@@ -181,6 +182,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | Document | Contents |
 |---|---|
 | [Quickstart](docs/quickstart.md) | Run the demo and follow one case from both sides |
+| [Guide](docs/guide/README.md) | Install, configure, sign-in, integrate, operate and upgrade Servry in production, step by step |
 | [01 – Feasibility](docs/01-feasibility.md) | Shared core, existing systems, migration and maintenance |
 | [02 – Product and feature map](docs/02-product-and-feature-map.md) | Vision, design rules, audiences and the feature map per module |
 | [03 – Architecture](docs/03-architecture.md) | Principles, platform choice, task base, data model, integration, AI, hosting |

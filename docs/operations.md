@@ -144,6 +144,14 @@ docker compose start servry
 backup. `--single-transaction` rolls everything back if the restore fails halfway. A restore into a fresh
 installation works the same way: start it with `docker compose up -d`, then follow the steps above.
 
+Attached files are in the `servrydata` volume, unless they go to S3-compatible storage. Back them up next to the
+dump, and restore them after the database:
+
+```bash
+docker compose exec -T servry tar -C /data -czf - . > servry-files-$(date +%F).tgz
+docker compose run --rm --no-deps -T servry tar -C /data -xzf - < servry-files-2026-12-06.tgz
+```
+
 ## Connector: an existing database
 
 With a [connector](installation.md#helm-connector), the owner of the database is responsible for its backup and
