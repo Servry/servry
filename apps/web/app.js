@@ -16,6 +16,7 @@ const ext = {
   links: new Map(), // table -> { list, record, newTitle }
   actions: new Map(), // table -> [(row, run, result) => nodes]
   refFilters: new Map(), // 'table.field' -> filter
+  refSearch: new Map(), // table -> [async (text) => [{ name, detail, pick: async () => id }]]
   newDefaults: new Map(), // table -> (row) => void
   loaded: new Set(),
 };
@@ -942,12 +943,114 @@ async function genericList(table, query) {
 }
 
 const refCache = new Map();
+const REF_LIST_MAX = 50;
+
+const refName = (t, r) => (t.display ? String(r[t.display] ?? shortId(r.id)) : shortId(r.id));
+
+/**
+ * A search field for a reference to a large table (T36): it searches the records the user may read as they type,
+ * and, where a module offers it (the CRM connectors), records outside Servry that the user may take over.
+ */
+function refSearchInput(f, row, filter) {
+  let value = row[f.name] ?? null;
+  const t = tableMeta(f.ref);
+  const listId = `ref-${f.name}-${Math.random().toString(36).slice(2, 8)}`;
+  const input = h('input', {
+    type: 'search',
+    value: value ? row._refs?.[f.name] || shortId(value) : '',
+    placeholder: `Search ${(t?.label || f.ref).toLowerCase()}…`,
+    autocomplete: 'off',
+    role: 'combobox',
+    'aria-autocomplete': 'list',
+    'aria-expanded': 'false',
+    'aria-controls': listId,
+  });
+  const list = h('ul', { class: 'ref-results', role: 'listbox', id: listId, hidden: true });
+  const show = (items) => {
+    list.replaceChildren(...items);
+    list.hidden = !items.length;
+    input.setAttribute('aria-expanded', String(!list.hidden));
+  };
+  const choose = (id, name) => {
+    value = id;
+    input.value = name;
+    show([]);
+  };
+  const option = (name, detail, pick) =>
+    h(
+      'li',
+      {
+        role: 'option',
+        tabindex: '0',
+        onclick: pick,
+        onkeydown: (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            pick();
+          }
+        },
+      },
+      name,
+      detail ? h('small', { class: 'muted' }, ` · ${detail}`) : null,
+    );
+  let timer;
+  let seq = 0;
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowDown' && !list.hidden) {
+      ev.preventDefault();
+      list.querySelector('li[tabindex]')?.focus();
+    }
+  });
+  input.addEventListener('input', () => {
+    value = null;
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) return show([]);
+    timer = setTimeout(async () => {
+      const mine = ++seq;
+      const params = new URLSearchParams({ q, limit: '20' });
+      if (filter) params.set('filter', JSON.stringify(filter));
+      const rows = (await api('GET', `/api/t/${f.ref}?${params}`).catch(() => ({ rows: [] }))).rows;
+      if (mine !== seq) return;
+      const items = rows.map((r) => option(refName(t, r), null, () => choose(r.id, refName(t, r))));
+      const providers = ext.refSearch.get(f.ref) ?? [];
+      if (providers.length && t?.canCreate && hasRole('staff')) {
+        const more = h('li', { class: 'ref-more' });
+        const button = h('button', { type: 'button', class: 'small' }, 'Search outside Servry');
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          const found = [];
+          for (const provider of providers) {
+            for (const r of await provider(q).catch((err) => (toast(err.message), []))) {
+              found.push(
+                option(r.name, r.detail, async () => {
+                  try {
+                    choose(await r.pick(), r.name);
+                  } catch (err) {
+                    toast(err.message);
+                  }
+                }),
+              );
+            }
+          }
+          if (mine !== seq) return;
+          more.replaceWith(...(found.length ? found : [h('li', { class: 'muted' }, 'Nothing found outside Servry either')]));
+        });
+        more.append(button);
+        items.push(more);
+      }
+      show(items.length ? items : [h('li', { class: 'muted' }, 'No matches')]);
+    }, 250);
+  });
+  return { el: h('div', { class: 'ref-search' }, input, list), get: () => (input.value.trim() ? value : null) };
+}
 async function refOptions(table, filter) {
   const key = `${table}:${JSON.stringify(filter || null)}`;
   if (refCache.has(key)) return refCache.get(key);
   const t = tableMeta(table);
   if (!t) return null;
-  const params = new URLSearchParams({ limit: '200' });
+  // Up to REF_LIST_MAX records become a list; a larger table gets a search field (T36).
+  const params = new URLSearchParams({ limit: String(REF_LIST_MAX + 1) });
   if (t.display && t.queryable.includes(t.display)) {
     params.set('sort', t.display);
     params.set('order', 'asc');
@@ -960,7 +1063,7 @@ async function refOptions(table, filter) {
     if (!filter) return null;
     return refOptions(table, null);
   }
-  const opts = rows.map((r) => ({ id: r.id, name: t.display ? String(r[t.display] ?? shortId(r.id)) : shortId(r.id) }));
+  const opts = rows.length > REF_LIST_MAX ? 'search' : rows.map((r) => ({ id: r.id, name: refName(t, r) }));
   refCache.set(key, opts);
   return opts;
 }
@@ -989,7 +1092,9 @@ async function fieldInput(table, f, row) {
     return { el, get: () => el.value || null };
   }
   if (f.type === 'reference') {
-    const opts = await refOptions(f.ref, ext.refFilters.get(`${table}.${f.name}`));
+    const filter = ext.refFilters.get(`${table}.${f.name}`);
+    const opts = await refOptions(f.ref, filter);
+    if (opts === 'search') return refSearchInput(f, row, filter);
     if (!opts) {
       const el = h('input', { type: 'text', value: v ?? '', placeholder: 'ID' });
       return { el, get: () => el.value.trim() || null };
@@ -1244,6 +1349,12 @@ const kit = Object.freeze({
   actions: (table, fn) => void ext.actions.set(table, [...(ext.actions.get(table) ?? []), fn]),
   /** Limit the options of a reference field, for example { kind: 'staff' }. */
   refFilter: (tableField, filter) => void ext.refFilters.set(tableField, filter),
+  /**
+   * Search outside Servry from a reference field to this table, for example in a CRM: provider(text) returns
+   * [{ name, detail, pick }], where pick() takes the record over and resolves to its Servry id. Shown only to users
+   * who may create records in the table.
+   */
+  refSearch: (table, provider) => void ext.refSearch.set(table, [...(ext.refSearch.get(table) ?? []), provider]),
   /** Fill in defaults on a new record before the form shows. */
   newDefaults: (table, fn) => void ext.newDefaults.set(table, fn),
   // Building blocks.

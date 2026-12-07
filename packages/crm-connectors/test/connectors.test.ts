@@ -327,3 +327,67 @@ test('A since parameter name that is not a plain name is refused', async () => {
     /query parameter name/,
   );
 });
+
+test('Lookup (T36): search the CRM from a reference field and take a record over, with the create permission', async (t) => {
+  const calls: string[] = [];
+  const crm = createHttp((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://crm.test');
+    calls.push(`${url.pathname}${url.search}`);
+    res.setHeader('content-type', 'application/json');
+    const q = (url.searchParams.get('name') ?? '').toLowerCase();
+    const people = [
+      { id: 'P1', fullName: 'Jade Smit', mail: 'jade@consumer.test' },
+      { id: 'P2', fullName: 'Jaap de Vries', mail: 'jaap@consumer.test' },
+    ].filter((x) => x.fullName.toLowerCase().includes(q));
+    res.end(JSON.stringify({ data: people }));
+  });
+  const crmBase = await listen(crm);
+  t.after(() => crm.close());
+
+  const p = await setup();
+  await p.records.create(SYSTEM_SUBJECT, 'crm_connector', {
+    id: 'crm-search',
+    name: 'Consumer CRM',
+    kind: 'json_rest',
+    source: 'consumer-crm',
+    base_url: `${crmBase}/api`,
+    mapping: {
+      contacts: { path: 'people', search: { path: 'people/search', param: 'name', items: 'data' }, fields: { external_id: 'id', name: 'fullName', email: 'mail' } },
+    },
+  });
+  const server = createServer(p, { dev: true });
+  const base = await listen(server);
+  t.after(() => server.close());
+  const as = (user: string, method: string, path: string, body?: unknown) =>
+    fetch(`${base}${path}`, { method, headers: { 'x-servry-user': user, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  // A case manager may create contacts, so may search and take over.
+  const found = await (await as('u-sam', 'GET', '/api/connectors/lookup?table=contact&q=ja')).json();
+  assert.deepEqual(found.failed, []);
+  assert.deepEqual(found.results.map((r: any) => [r.external_id, r.name, r.email, r.existing]), [
+    ['P1', 'Jade Smit', 'jade@consumer.test', null],
+    ['P2', 'Jaap de Vries', 'jaap@consumer.test', null],
+  ]);
+  assert.equal(calls[0], '/api/people/search?name=ja');
+
+  const taken = await as('u-sam', 'POST', '/api/connectors/crm-search/import', { table: 'contact', q: 'ja', external_id: 'P1' });
+  assert.equal(taken.status, 200, await taken.clone().text());
+  const { id, created } = await taken.json();
+  assert.equal(created, true);
+  const contact = (await p.records.load('contact', id))!;
+  assert.deepEqual([contact.name, contact.email, contact.account, contact.external_source], ['Jade Smit', 'jade@consumer.test', null, 'consumer-crm']);
+  // Found again, it is marked as already in Servry; taking it over twice creates nothing new.
+  const again = await (await as('u-sam', 'GET', '/api/connectors/lookup?table=contact&q=jade')).json();
+  assert.equal(again.results[0].existing, id);
+  assert.equal((await (await as('u-sam', 'POST', '/api/connectors/crm-search/import', { table: 'contact', q: 'jade', external_id: 'P1' })).json()).id, id);
+
+  // What is stored comes from the CRM: an id the search does not return is refused.
+  assert.equal((await as('u-sam', 'POST', '/api/connectors/crm-search/import', { table: 'contact', q: 'jade', external_id: 'P2' })).status, 404);
+  // An agent may not create contacts, so may not search or take over; a customer neither.
+  assert.equal((await as('u-fatima', 'GET', '/api/connectors/lookup?table=contact&q=ja')).status, 403);
+  assert.equal((await as('u-fatima', 'POST', '/api/connectors/crm-search/import', { table: 'contact', q: 'ja', external_id: 'P2' })).status, 403);
+  assert.equal((await as('u-linda', 'GET', '/api/connectors/lookup?table=contact&q=ja')).status, 403);
+  // Only accounts and contacts, and a sensible search text.
+  assert.equal((await as('u-sam', 'GET', '/api/connectors/lookup?table=user&q=ja')).status, 400);
+  assert.equal((await as('u-sam', 'GET', '/api/connectors/lookup?table=contact&q=j')).status, 400);
+});

@@ -19,6 +19,12 @@ export interface EntityMapping {
    * successful pull (ISO 8601, minus a safety margin), so only changed records are fetched.
    */
   since?: string;
+  /**
+   * Searching the CRM from a reference field (T36): `path` (default: the entity's path), `param` (the query
+   * parameter that takes the search text, e.g. 'q' or 'name') and `items` (default: the entity's items). The
+   * results go through the same `fields` mapping.
+   */
+  search?: { path?: string; param: string; items?: string };
   /** Servry field → path in the CRM record. */
   fields: Record<string, string>;
 }
@@ -208,8 +214,9 @@ export class CrmSync {
         continue;
       }
       await this.safely(`contact ${ext}`, async () => {
-        const account = await accountRow(c.account_external_id);
-        if (!account) throw new Error(`unknown account '${c.account_external_id}'`);
+        // A contact without an account in the CRM is a consumer (T35); a named account must exist.
+        const account = str(c.account_external_id) ? await accountRow(c.account_external_id) : null;
+        if (account === undefined) throw new Error(`unknown account '${c.account_external_id}'`);
         await this.upsert('contact', ext, { ...this.pick(c, CONTACT_FIELDS), account });
       });
     }
