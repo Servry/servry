@@ -1,6 +1,6 @@
 # T36 — Search fields for references, with search in the CRM
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T35
