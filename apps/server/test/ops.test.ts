@@ -109,6 +109,20 @@ test('The admin command creates the first administrator with an API token', asyn
     () => execFileSync(process.execPath, [cli, 'create-admin', '--name', 'Another one', '--email', 'admin@example.test'], { env: { ...process.env, ...target.env }, stdio: 'pipe' }),
     /already exists/,
   );
+
+  // A lost token: create-token issues a new one for the administrator, and the old one stops working.
+  const again = execFileSync(process.execPath, [cli, 'create-token', '--email', 'ADMIN@example.test'], { env: { ...process.env, ...target.env }, encoding: 'utf8' });
+  const fresh = /API token[^:]*: (servry_\S+)/.exec(again)?.[1];
+  assert.ok(fresh && fresh !== token, 'a new token is printed');
+  const p2 = await createPlatform({ db: target.db, dbOptions: target.dbOptions });
+  assert.ok((await p2.subjectForToken(fresh!))?.roles.includes('admin'));
+  assert.equal(await p2.subjectForToken(token!), null, 'the previous token no longer works');
+  await p2.close();
+
+  assert.throws(
+    () => execFileSync(process.execPath, [cli, 'create-token', '--email', 'nobody@example.test'], { env: { ...process.env, ...target.env }, stdio: 'pipe' }),
+    /No active administrator/,
+  );
 });
 
 test('The demo stays on in-memory SQLite, whatever database settings the shell passes on', async (t) => {
