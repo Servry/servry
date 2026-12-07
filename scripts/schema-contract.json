@@ -496,6 +496,9 @@
       },
       "last_result": {
         "type": "json"
+      },
+      "pull_cursor": {
+        "type": "datetime"
       }
     },
     "group": {
