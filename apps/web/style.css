@@ -271,3 +271,11 @@ ul.plain li { padding: 3px 0; }
 .portal-notice { margin: 10px 0; padding: 10px 14px; background: var(--warn-soft); border-color: #f1d9a8; }
 .portal details summary { cursor: pointer; color: var(--accent); margin: 4px 0 8px; }
 .portal a:focus-visible, .portal button:focus-visible, .portal summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Search field for references to large tables (T36) */
+.ref-search { position: relative; }
+.ref-results { position: absolute; z-index: 20; left: 0; right: 0; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.08); max-height: 280px; overflow: auto; }
+.ref-results li { padding: 6px 10px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.ref-results li[tabindex]:hover, .ref-results li[tabindex]:focus { background: var(--hover, #f2f4f7); outline: none; }
+.ref-results li.muted { cursor: default; color: var(--muted); }
+.ref-results .ref-more { cursor: default; }

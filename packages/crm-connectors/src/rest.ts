@@ -81,3 +81,35 @@ export async function fetchBatch(
   }
   return batch;
 }
+
+/** At most this many search results per connector. */
+export const SEARCH_LIMIT = 20;
+
+/**
+ * Searches one entity in the CRM (T36): one request to the search path with the text in the configured query
+ * parameter, mapped through the entity's field mapping. Returns at most SEARCH_LIMIT records.
+ */
+export async function searchEntity(
+  cfg: RestConfig,
+  key: 'accounts' | 'contacts',
+  text: string,
+  env: Record<string, string | undefined> = process.env,
+  fetchFn: typeof fetch = fetch,
+): Promise<Row[]> {
+  const m = cfg.mapping?.[key];
+  if (!m?.search) return [];
+  if (!/^https?:\/\//.test(cfg.base_url ?? '')) throw new ValidationError('base_url must start with http:// or https://');
+  if (!PARAM_NAME.test(m.search.param ?? '')) throw new ValidationError('mapping search.param must be a query parameter name');
+  const url = new URL(m.search.path ?? m.path ?? '', cfg.base_url.endsWith('/') ? cfg.base_url : `${cfg.base_url}/`);
+  if (url.origin !== new URL(cfg.base_url).origin) throw new ValidationError('mapping search.path must stay on the CRM');
+  url.searchParams.set(m.search.param, text);
+  const res = await tracedFetch(
+    fetchFn,
+    url.toString(),
+    { headers: headers(cfg, env), signal: AbortSignal.timeout(10_000), redirect: 'error' },
+    { 'servry.crm.entity': m.path ?? '' },
+  );
+  if (!res.ok) throw new Error(`The CRM search returned status ${res.status}`);
+  const items = getPath(await res.json(), m.search.items ?? m.items);
+  return mapItems(Array.isArray(items) ? items.slice(0, SEARCH_LIMIT) : [], m);
+}

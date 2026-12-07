@@ -5,6 +5,20 @@
 export default function register(kit) {
   const { h, api, toast, rerender, hasRole } = kit;
   kit.nav('crm_connector', { order: 200, staffOnly: true });
+
+  // T36: a reference field to accounts or contacts can also search the CRMs and take a record over.
+  for (const table of ['account', 'contact']) {
+    kit.refSearch(table, async (text) => {
+      const r = await api('GET', `/api/connectors/lookup?${new URLSearchParams({ table, q: text })}`);
+      if (r.failed.length) toast(`Could not search ${r.failed.join(', ')}`);
+      return r.results.map((x) => ({
+        name: x.name || x.external_id,
+        detail: [x.email, x.existing ? `already in Servry` : `from ${x.crm}`].filter(Boolean).join(' · '),
+        pick: async () =>
+          x.existing ?? (await api('POST', `/api/connectors/${encodeURIComponent(x.connector)}/import`, { table, q: text, external_id: x.external_id })).id,
+      }));
+    });
+  }
   kit.actions('crm_connector', (row, run, result) => {
     if (!hasRole('admin')) return [];
     const buttons = [];

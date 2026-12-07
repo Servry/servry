@@ -8,12 +8,12 @@ import type { ServryModule, Platform, Row, Subject } from '@servry/core';
 import { ForbiddenError, NotFoundError, SYSTEM_SUBJECT, UnauthorizedError, ValidationError, readCloudEvent, sha256 } from '@servry/core';
 import type { Batch, ConnectorMapping, SyncResult } from './sync.ts';
 import { CrmSync, mapItems } from './sync.ts';
-import { MAX_PAGES, fetchBatch } from './rest.ts';
+import { MAX_PAGES, fetchBatch, searchEntity } from './rest.ts';
 import { migrations } from './migrations/index.ts';
 
 export { CrmSync, getPath, mapItems } from './sync.ts';
 export type { Batch, ConnectorMapping, EntityMapping, SyncResult } from './sync.ts';
-export { fetchBatch, MAX_PAGES, SECRET_ENV } from './rest.ts';
+export { fetchBatch, MAX_PAGES, SEARCH_LIMIT, SECRET_ENV, searchEntity } from './rest.ts';
 
 /** Margin subtracted from the cursor on an incremental pull. */
 const SINCE_MARGIN_MS = 5 * 60_000;
@@ -57,6 +57,41 @@ function batchFromPush(body: unknown, mapping: ConnectorMapping): Batch {
   }
   return batch;
 }
+
+/** Tables that can be looked up in a CRM, with their entity in the mapping. */
+const LOOKUP: Record<string, 'accounts' | 'contacts'> = { account: 'accounts', contact: 'contacts' };
+
+function restConfig(c: Row) {
+  return {
+    base_url: String(c.base_url ?? ''),
+    auth_header: c.auth_header,
+    auth_scheme: c.auth_scheme,
+    secret_env: c.secret_env,
+    mapping: (c.mapping ?? {}) as ConnectorMapping,
+  };
+}
+
+/**
+ * Who may search the CRM and take a record over: staff who may create records in that table. Taking over creates
+ * the record, so this is the same permission as creating it by hand. Customers never search the CRM, not even a
+ * customer administrator who may add contacts to their own account: the CRM holds everyone's records.
+ */
+async function lookupTable(p: Platform, subject: Subject | null, table: unknown): Promise<'accounts' | 'contacts'> {
+  const entity = typeof table === 'string' ? LOOKUP[table] : undefined;
+  if (!entity) throw new ValidationError("table must be 'account' or 'contact'");
+  const access = subject?.roles.includes('staff') ? await p.access.tableAccess(subject, String(table)) : null;
+  if (!access?.canCreate) throw new ForbiddenError(`You may not add records to ${String(table)}`);
+  return entity;
+}
+
+function searchText(q: unknown): string {
+  const text = typeof q === 'string' ? q.trim() : '';
+  if (text.length < 2 || text.length > 100) throw new ValidationError('Search with 2 to 100 characters');
+  return text;
+}
+
+const searchable = (c: Row, entity: 'accounts' | 'contacts'): boolean =>
+  !!c.active && c.kind === 'json_rest' && !!((c.mapping ?? {}) as ConnectorMapping)[entity]?.search;
 
 export const crmConnectorsModule: ServryModule = {
   name: 'crm-connectors',
@@ -104,6 +139,68 @@ export const crmConnectorsModule: ServryModule = {
   ],
   // No extra policy: only administrators (core.admin.all) see and manage connectors.
   routes: [
+    {
+      // T36: search the CRMs for a record that is not in Servry yet, from a reference field.
+      method: 'GET',
+      path: '/api/connectors/lookup',
+      handler: async ({ platform: p, query, subject }) => {
+        const table = query.get('table');
+        const entity = await lookupTable(p, subject, table);
+        const text = searchText(query.get('q'));
+        const results: Row[] = [];
+        const failed: string[] = [];
+        for (const c of await p.records.find('crm_connector', {})) {
+          if (!searchable(c, entity)) continue;
+          let rows: Row[];
+          try {
+            rows = await searchEntity(restConfig(c), entity, text);
+          } catch {
+            // No details: the error may name the CRM's internals; the administrator sees them when syncing.
+            failed.push(String(c.name));
+            continue;
+          }
+          for (const r of rows) {
+            const ext = r.external_id === undefined || r.external_id === null ? '' : String(r.external_id);
+            if (!ext) continue;
+            const existing = (await p.records.find(String(table), { external_source: c.source, external_id: ext }))[0];
+            results.push({
+              connector: c.id,
+              crm: c.name,
+              external_id: ext,
+              name: r.name ?? null,
+              email: r.email ?? null,
+              existing: existing ? existing.id : null,
+            });
+          }
+        }
+        return { results, failed };
+      },
+    },
+    {
+      // Takes one search result over into Servry. The record is fetched from the CRM again by the same search, so
+      // what is stored always comes from the CRM, never from the request.
+      method: 'POST',
+      path: '/api/connectors/:id/import',
+      handler: async ({ platform: p, params, body, subject }) => {
+        const b = (body ?? {}) as Record<string, unknown>;
+        const entity = await lookupTable(p, subject, b.table);
+        const text = searchText(b.q);
+        const ext = typeof b.external_id === 'string' ? b.external_id : '';
+        if (!ext) throw new ValidationError('external_id is required');
+        const c = await loadConnector(p, params.id);
+        if (!searchable(c, entity)) throw new ValidationError('This connector cannot search this table');
+        const item = (await searchEntity(restConfig(c), entity, text)).find((r) => String(r.external_id ?? '') === ext);
+        if (!item) throw new NotFoundError('The CRM did not return this record for this search');
+        const result = await p.store.transaction(async () => {
+          const r = await new CrmSync(p, String(c.source), (c.tier_map ?? {}) as Record<string, string>).apply({ [entity]: [item] });
+          await p.addTimeline('crm_connector', String(c.id), 'import', subject!.id, { table: b.table, external_id: ext, ...r });
+          return r;
+        });
+        if (result.errors.length) throw new ValidationError(`Could not take the record over: ${result.errors.join('; ')}`);
+        const row = (await p.records.find(String(b.table), { external_source: c.source, external_id: ext }))[0];
+        return { id: row?.id ?? null, created: result.created > 0 };
+      },
+    },
     {
       method: 'POST',
       path: '/api/connectors/:id/sync',
