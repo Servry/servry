@@ -53,6 +53,9 @@ services:
   servry:
     image: ${SERVRY_IMAGE:-ghcr.io/servry/servry}:${SERVRY_VERSION:-1.0.0-alpha.6}
     restart: unless-stopped
+    # Every setting in .env reaches Servry, such as SERVRY_PUBLIC_URL, sign-in (SERVRY_OIDC_*) and email
+    # (SERVRY_SMTP_*). The values below win over .env: they wire Servry to the PostgreSQL of this file.
+    env_file: .env
     environment:
       HOST: 0.0.0.0
       SERVRY_OPS_HOST: 0.0.0.0
@@ -60,10 +63,13 @@ services:
       SERVRY_DB_PASSWORD: ${SERVRY_DB_PASSWORD:?Set SERVRY_DB_PASSWORD in .env (see .env.example)}
       SERVRY_DB_CA_FILE: /tls/server.crt
       SERVRY_MODULES: ${SERVRY_MODULES:-}
+      SERVRY_ATTACHMENTS_DIR: ${SERVRY_ATTACHMENTS_DIR:-/data/attachments}
     ports:
       - "${SERVRY_BIND:-127.0.0.1}:${SERVRY_PORT:-4310}:4310"
     volumes:
       - pgtls:/tls:ro
+      # Files attached to cases (unless SERVRY_ATTACHMENTS_S3_BUCKET in .env puts them in object storage).
+      - servrydata:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,3 +82,4 @@ services:
 volumes:
   pgdata:
   pgtls:
+  servrydata:
