@@ -31,7 +31,7 @@ Servry reads its settings from environment variables. Secrets may also come from
         valueFrom: { secretKeyRef: { name: servry-smtp, key: password } }
   ```
 
-  Apply with `helm upgrade servry oci://ghcr.io/servry/charts/servry --version 0.1.7 -f servry-values.yaml`.
+  Apply with `helm upgrade servry oci://ghcr.io/servry/charts/servry --version 0.1.8 -f servry-values.yaml`.
 
 ## Public address and TLS
 
