@@ -1,6 +1,6 @@
 # T35 — Consumers as customers: a case without an account
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T19

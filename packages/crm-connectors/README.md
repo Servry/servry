@@ -43,6 +43,13 @@ It is on by default. In a selection: `SERVRY_MODULES=case-management,crm-connect
    fetches everything again. A pull stops after 100 pages per entity; it then says so in `last_result.errors`
    and keeps the cursor, so the next sync continues. A sync never deletes records that the CRM did not return.
 
+5. **Search the CRM from a form (T36):** give an entity's mapping a `search` object, for example
+   `"search": { "path": "people/search", "param": "name", "items": "data" }`. A reference field to accounts or
+   contacts then offers "Search outside Servry" to staff who may create such records. Picking a result takes it
+   over through `POST /api/connectors/<id>/import`. Servry fetches the record from the CRM again for that, so what
+   is stored always comes from the CRM, and it is linked by `external_id` like a sync. A contact without an
+   account in the CRM becomes a consumer (T35). Customers never search the CRM.
+
 ## Check that it works
 
 After a push or a sync, the connector's `last_sync_at` and `last_result` show how many records were created,
@@ -52,6 +59,8 @@ updated and skipped, and its timeline records each run. The accounts and contact
 ## API and events
 
 - `POST /api/connectors/<id>/push`, `POST /api/connectors/<id>/sync`, `POST /api/connectors/<id>/push-token`.
+- `GET /api/connectors/lookup?table=account|contact&q=<text>` and `POST /api/connectors/<id>/import` with
+  `{ table, q, external_id }` (T36).
 - Synchronised records emit the usual CloudEvents (`io.servry.account.updated`, ...).
 
 ## Switch it off
