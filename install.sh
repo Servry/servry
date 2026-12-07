@@ -103,6 +103,40 @@ random_hex() {
   fi
 }
 
+# Whether something on this machine accepts connections on a TCP port of 127.0.0.1 (any program, not only
+# containers: with Colima or Podman machine a busy host port does not stop the container from starting).
+port_in_use() {
+  if command -v nc >/dev/null 2>&1; then
+    nc -z 127.0.0.1 "$1" >/dev/null 2>&1
+  elif command -v curl >/dev/null 2>&1; then
+    rc=0; curl -s -o /dev/null --max-time 3 "http://127.0.0.1:$1/" || rc=$?
+    [ "$rc" != 7 ] && [ "$rc" != 28 ]
+  else
+    rc=0; wget -q -T 3 -t 1 -O /dev/null "http://127.0.0.1:$1/" >/dev/null 2>&1 || rc=$?
+    [ "$rc" != 4 ]
+  fi
+}
+
+# Whether Servry itself answers on a port: its unauthenticated sign-in configuration is JSON with "oidc".
+servry_answers() {
+  if command -v curl >/dev/null 2>&1; then
+    body=$(curl -fsS --max-time 5 "http://$1:$2/api/auth/config" 2>/dev/null || true)
+  else
+    body=$(wget -q -T 5 -t 1 -O - "http://$1:$2/api/auth/config" 2>/dev/null || true)
+  fi
+  case "$body" in *'"oidc"'*) return 0 ;; *) return 1 ;; esac
+}
+
+set_env() { # set_env KEY VALUE: replace the line in .env, keeping it readable only by you
+  (
+    umask 077
+    grep -v "^$1=" .env > .env.tmp || true
+    echo "$1=$2" >> .env.tmp
+    mv .env.tmp .env
+    chmod 600 .env
+  )
+}
+
 say "Servry $VERSION with $COMPOSE in $DIR"
 
 # ---- Files ----
@@ -150,6 +184,13 @@ if [ -f .env ]; then
   PROJECT=$existing
   say "Keeping the existing .env (project $PROJECT)"
   grep -q '^SERVRY_DB_PASSWORD=..*' .env || fail ".env has no SERVRY_DB_PASSWORD"
+  # --port and --bind on a rerun change where this installation listens.
+  current=$(sed -n 's/^SERVRY_PORT=//p' .env | tail -n 1)
+  if [ -n "$PORT" ] && [ "$PORT" != "${current:-4310}" ]; then
+    port_in_use "$PORT" && fail "port $PORT is already in use on this machine; choose another with --port"
+    set_env SERVRY_PORT "$PORT"; say "Servry will listen on port $PORT"
+  fi
+  [ -z "$BIND" ] || set_env SERVRY_BIND "$BIND"
 else
   PROJECT=${PROJECT:-servry}
   # Volumes with this project name belong to another folder: their database has a password this new .env does
@@ -167,8 +208,8 @@ else
     fi
   fi
   p=${PORT:-4310}
-  if $ENGINE ps --format '{{.Ports}}' 2>/dev/null | grep -q ":$p->"; then
-    fail "port $p is already used by another container; choose another with --port"
+  if port_in_use "$p" || $ENGINE ps --format '{{.Ports}}' 2>/dev/null | grep -q ":$p->"; then
+    fail "port $p is already in use on this machine (by another program or container); choose a free one with --port, for example --port $((p + 1))"
   fi
   umask 077
   fetch "$BASE/.env.example" .env.example.tmp || { rm -f .env.example.tmp; fail "could not download $BASE/.env.example"; }
@@ -211,6 +252,20 @@ if [ "$status" != healthy ]; then
 fi
 say "Servry is healthy"
 
+# The container is healthy, but the address people open must reach this Servry and not another program.
+PORT=$(sed -n 's/^SERVRY_PORT=//p' .env | tail -n 1)
+BIND=$(sed -n 's/^SERVRY_BIND=//p' .env | tail -n 1)
+addr=${BIND:-127.0.0.1}
+[ "$addr" = 0.0.0.0 ] && addr=127.0.0.1
+i=0
+until servry_answers "$addr" "${PORT:-4310}"; do
+  i=$((i + 1))
+  if [ $i -ge 10 ]; then
+    fail "Servry runs, but http://$addr:${PORT:-4310} does not reach it: another program probably uses port ${PORT:-4310}. Run the installer again in this folder with a free port, for example: sh install.sh --dir $DIR --port $(( ${PORT:-4310} + 1 ))"
+  fi
+  sleep 2
+done
+
 # ---- First administrator ----
 
 out=$($COMPOSE exec -T servry node apps/server/src/cli.ts create-admin --name "$NAME" --email "$EMAIL" 2>&1) && created=1 || created=0
@@ -225,10 +280,6 @@ else
   esac
 fi
 
-PORT=$(sed -n 's/^SERVRY_PORT=//p' .env | tail -n 1)
-BIND=$(sed -n 's/^SERVRY_BIND=//p' .env | tail -n 1)
-addr=${BIND:-127.0.0.1}
-[ "$addr" = 0.0.0.0 ] && addr=127.0.0.1
 say ""
 say "Done. Open http://$addr:${PORT:-4310}, choose 'Sign in with token' and paste the token."
 say "Next: put TLS in front and configure Servry, see docs/guide/2-configure.md."
