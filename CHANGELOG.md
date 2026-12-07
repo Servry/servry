@@ -10,6 +10,16 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.10] - 2026-12-07
+
+### Added
+
+- CRM connectors can pull incrementally: set `since` in an entity's mapping to the CRM's "changed since" query parameter, and each sync after the first fetches only records changed since the previous successful pull (`pull_cursor` on the connector; `?full=true` fetches everything). A pull that reaches the 100-page limit now says so in its result instead of stopping silently, and keeps the cursor so the next sync continues. Accounts and contacts get an index on `external_id`, so synchronising a large CRM no longer scans the table for every record. ([#92](https://github.com/Servry/servry/pull/92))
+
+### Changed
+
+- The web menu no longer scrolls sideways: the top bar shows the items that fit, and the Menu button or Ctrl+K (⌘K on macOS) opens every menu item grouped by module, with a search field that filters as you type. ([#91](https://github.com/Servry/servry/pull/91))
+
 ## [1.0.0-alpha.9] - 2026-12-07
 
 ### Added

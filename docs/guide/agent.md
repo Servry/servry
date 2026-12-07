@@ -12,11 +12,11 @@ check every step, and it tells the agent what it must not do on its own.
 ````text
 Install Servry, an open-source service management product, on this machine and check that it works.
 
-Version: 1.0.0-alpha.9
+Version: 1.0.0-alpha.10
 Administrator email: admin@example.org
 
 Follow the official guide and nothing else:
-- Guide: https://github.com/Servry/servry/tree/v1.0.0-alpha.9/docs/guide (start with 1-install.md, way A,
+- Guide: https://github.com/Servry/servry/tree/v1.0.0-alpha.10/docs/guide (start with 1-install.md, way A,
   "Quick install with the installer").
 - Use exactly the version above; never "latest" or "main".
 
@@ -26,7 +26,7 @@ Steps:
    without Docker Desktop, Colima works. If something is missing, stop and tell me what to install; do not
    install system software yourself.
 2. Make a folder `servry` and work in it; the installation lives there. Download install.sh from
-   https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.9/install.sh, show me a short summary of what it
+   https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.10/install.sh, show me a short summary of what it
    does, and run it there with `sh install.sh --email <administrator email>`.
 3. Check the installation:
    - `<compose> ps` in the installation folder shows servry and postgres as healthy;
