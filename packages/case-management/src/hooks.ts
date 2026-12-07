@@ -44,8 +44,19 @@ async function defaultPolicy(p: Platform): Promise<Row | undefined> {
   return (await p.records.find('sla_policy', { is_default: true, active: true }))[0];
 }
 
+/** A personal contract of a contact, such as a consumer's subscription. */
+async function findContactContract(p: Platform, contactId: string, today: string): Promise<Row | undefined> {
+  return (await p.records.find('contract', { contact: contactId })).find(
+    (c) => c.active && (!c.start_date || c.start_date <= today) && (!c.end_date || c.end_date >= today),
+  );
+}
+
+/** The contract of the case: a personal contract of the contact first, then the account's (or a parent's). */
 async function applyEntitlement(p: Platform, row: Row, now: Date): Promise<void> {
-  const contract = row.account ? await findContract(p, String(row.account), now.toISOString().slice(0, 10)) : undefined;
+  const today = now.toISOString().slice(0, 10);
+  const contract =
+    (row.contact ? await findContactContract(p, String(row.contact), today) : undefined) ??
+    (row.account ? await findContract(p, String(row.account), today) : undefined);
   row.contract = contract?.id ?? null;
   row.sla_policy = contract?.sla_policy ?? (await defaultPolicy(p))?.id ?? null;
 }
@@ -73,9 +84,13 @@ export async function computeDues(p: Platform, row: Row): Promise<void> {
 }
 
 async function validateRelations(p: Platform, row: Row): Promise<void> {
+  if (!row.account && !row.contact) {
+    throw new ValidationError('A case needs an account or a contact', { fields: { account: 'Fill in an account or a contact' } });
+  }
   if (row.contact && row.account) {
     const contact = await p.records.load('contact', String(row.contact));
-    if (contact && !(await ancestors(p, String(row.account))).includes(String(contact.account))) {
+    // A contact without an account (a consumer) may still report for an account, e.g. as a contractor.
+    if (contact && contact.account && !(await ancestors(p, String(row.account))).includes(String(contact.account))) {
       throw new ValidationError('The contact does not belong to this account', { fields: { contact: 'Does not belong to this account' } });
     }
   }
@@ -116,8 +131,45 @@ async function notifyCase(p: Platform, row: Row, prev: Row | undefined, s: Subje
   }
 }
 
+/**
+ * A customer who is not anyone's contact yet reports their first case (allowed by cm.case.customer.create-first):
+ * create their contact, without an account, from the user record. A customer who is a contact but sent account
+ * and contact empty gets their own, as the field defaults would give. The subject of this request learns the new
+ * contact too, so the customer can read the case they just created.
+ */
+async function contactOnFirstCase(p: Platform, row: Row, s: Subject): Promise<void> {
+  if (!isCustomer(s) || row.contact) return;
+  if (Array.isArray(s.attrs.contact_ids) && s.attrs.contact_ids.length) {
+    // Already a contact (the form sent the fields empty): fill them in as the defaults would.
+    row.contact = String(s.attrs.contact_ids[0]);
+    if (!row.account && s.attrs.primary_account_id) row.account = String(s.attrs.primary_account_id);
+    return;
+  }
+  const user = await p.records.load('user', s.id);
+  if (!user) return;
+  const contact = await p.records.create(SYSTEM_SUBJECT, 'contact', {
+    name: String(user.name ?? user.email ?? s.id),
+    email: user.email ?? null,
+    user: s.id,
+  });
+  row.contact = contact.id;
+  s.attrs.contact_ids = [String(contact.id)];
+}
+
+const contractHooks: TableHooks = {
+  beforeCreate: async ({ row }: HookContext) => contractParty(row),
+  beforeUpdate: async ({ row }: HookContext) => contractParty(row),
+};
+
+function contractParty(row: Row): void {
+  if (!row.account && !row.contact) {
+    throw new ValidationError('A contract needs an account or a contact', { fields: { account: 'Fill in an account or a contact' } });
+  }
+}
+
 const caseHooks: TableHooks = {
   beforeCreate: async ({ platform: p, row, subject: s, now, changed }: HookContext) => {
+    await contactOnFirstCase(p, row, s);
     if (!row.number) row.number = `CS${String(await p.store.nextSequence('case')).padStart(7, '0')}`;
     if (isCustomer(s) && !changed.has('channel')) row.channel = 'portal';
     if (!changed.has('sla_policy')) await applyEntitlement(p, row, now);
@@ -157,7 +209,7 @@ const caseHooks: TableHooks = {
       if (row.status === 'cancelled') row.closed_at = stamp;
     }
 
-    if (changed.has('account')) await applyEntitlement(p, row, now);
+    if (changed.has('account') || changed.has('contact')) await applyEntitlement(p, row, now);
     if (
       row.priority !== before.priority ||
       row.sla_policy !== before.sla_policy ||
@@ -201,7 +253,7 @@ const noteHooks: TableHooks = {
   },
 };
 
-export const hooks: Record<string, TableHooks> = { case: caseHooks, case_note: noteHooks };
+export const hooks: Record<string, TableHooks> = { case: caseHooks, case_note: noteHooks, contract: contractHooks };
 
 /**
  * Derives the customer context per request from the user's contacts:
@@ -211,7 +263,7 @@ export const hooks: Record<string, TableHooks> = { case: caseHooks, case_note: n
 export const enrichCustomer: SubjectEnricher = async (subject, p) => {
   if (!subject.roles.includes('customer')) return;
   const contacts = await p.records.find('contact', { user: subject.id });
-  const adminRoots = [...new Set(contacts.filter((c) => c.is_account_admin).map((c) => String(c.account)))];
+  const adminRoots = [...new Set(contacts.filter((c) => c.is_account_admin && c.account).map((c) => String(c.account)))];
   let adminAccounts: string[] = [];
   if (adminRoots.length) {
     adminAccounts = (
@@ -225,8 +277,10 @@ export const enrichCustomer: SubjectEnricher = async (subject, p) => {
     ).map((r) => String(r.id));
   }
   subject.attrs.contact_ids = contacts.map((c) => String(c.id));
-  subject.attrs.account_ids = [...new Set([...contacts.map((c) => String(c.account)), ...adminAccounts])];
+  // Contacts without an account (consumers) add no account.
+  const withAccount = contacts.filter((c) => c.account);
+  subject.attrs.account_ids = [...new Set([...withAccount.map((c) => String(c.account)), ...adminAccounts])];
   subject.attrs.admin_account_ids = adminAccounts;
-  subject.attrs.primary_account_id = contacts[0] ? String(contacts[0].account) : null;
+  subject.attrs.primary_account_id = withAccount[0] ? String(withAccount[0].account) : null;
   if (adminAccounts.length) subject.roles.push('customer_admin');
 };

@@ -279,3 +279,27 @@ test('notifications are emailed to staff who asked for it, not to requesters', a
   await sender.flush();
   assert.equal(sent.length, 2);
 });
+
+test('new_contacts: an unknown sender becomes a contact without an account, and only they can add to their case', async (t) => {
+  const { p, post, sender, sent } = await setup(t);
+  await p.records.update(SYSTEM_SUBJECT, 'mail_inbox', 'mail-demo', { create_cases: 'new_contacts' });
+  const first = await post('From: Jade Smit <jade@consumer.test>\r\nSubject: Storing\r\nMessage-ID: <j-1@consumer.test>\r\n\r\nMijn internet ligt eruit.');
+  assert.equal(first.json.action, 'created');
+  const c = (await p.records.load('case', first.json.case))!;
+  assert.equal(c.account, null);
+  const contact = (await p.records.load('contact', String(c.contact)))!;
+  assert.deepEqual([contact.name, contact.email, contact.account], ['Jade Smit', 'jade@consumer.test', null]);
+  await sender.flush();
+  assert.equal(sent.length, 1, 'the new contact gets the confirmation');
+
+  // A second mail reuses the contact.
+  const again = await post('From: jade@consumer.test\r\nSubject: Nog een vraag\r\nMessage-ID: <j-2@consumer.test>\r\n\r\nEn de factuur?');
+  assert.equal((await p.records.load('case', again.json.case))!.contact, contact.id);
+  assert.equal((await p.records.find('contact', { email: 'jade@consumer.test' })).length, 1);
+
+  // Another consumer without an account cannot add to Jade's case by naming its number.
+  const other = await post('From: tim@consumer.test\r\nSubject: hoi\r\nMessage-ID: <t-1@consumer.test>\r\n\r\nx');
+  assert.equal(other.json.action, 'created');
+  const intrude = await post(`From: tim@consumer.test\r\nSubject: [${String(c.number)}] meelezen\r\nMessage-ID: <t-2@consumer.test>\r\n\r\nx`);
+  assert.deepEqual([intrude.json.action, intrude.json.reason], ['ignored', 'the sender is not a contact of this case']);
+});

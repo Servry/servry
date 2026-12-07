@@ -9,7 +9,11 @@ administrator sees the cases of their organisation.
 ## What is in it
 
 - Accounts with a hierarchy, contacts and contracts. A contract sets the SLA policy for its account and,
-  if it says so, for child accounts.
+  if it says so, for child accounts, or for one contact.
+- Consumers as customers: the account is optional. A contact without an account is a consumer, and a case
+  belongs to an account, a contact, or both. A consumer sees only their own cases and contact. Their first
+  case in the portal creates their contact from their user record, and an inbox set to `new_contacts` turns an
+  unknown email sender into a contact.
 - Cases with numbering, priority, category, channel, group and assignee; replies the customer sees and internal
   notes they don't.
 - Response and resolution SLAs from the contract; "waiting for customer" pauses the resolution SLA.
@@ -56,7 +60,7 @@ It shows, in plain language:
 
 - a search box over the knowledge base, when the [`knowledge`](../knowledge/README.md) module is on (requesters
   find only published articles with audience `public`);
-- a button to report a new case (for their own account, at normal priority);
+- a button to report a new case (for their own account, or as a consumer without one, at normal priority);
 - their open requests, with the ones that wait for their reply marked, and recently closed requests.
 
 From there they open a case to read the conversation and reply. Internal notes, the group, the SLA policy,

@@ -1,6 +1,6 @@
 # T35 — Consumers as customers: a case without an account
 
-status: in-progress
+status: review
 owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T19
@@ -13,7 +13,7 @@ Servry works for a customer base of a million consumers as well as for business 
 - Permissions: a customer without an account sees their own cases (as contact or requester) and their own contact record; customers with an account keep today's behaviour. Same rules for REST, TMF and MCP.
 - SLA: a case without an account gets its SLA from a contract on the contact, otherwise the default SLA policy. `contract.account` becomes optional and a contract can name a contact instead.
 - Contacts on first contact: the portal, incoming email and the API create the contact the first time a consumer gets in touch (matched on email address, then external id), instead of requiring every consumer to be synchronised in advance. Bulk CRM synchronisation stays for business customers.
-- TMF: TMF629 Customer and TMF632 Party expose a consumer as an Individual party; TMF621 and TMF683 accept a case for an individual without an organisation.
+- TMF: TMF632 Party already exposes every contact as an Individual; TMF621 and TMF683 accept a case for an individual without an organisation.
 - Migration: existing data stays valid (every existing case and contact already has an account).
 
 ## Acceptance criteria
@@ -25,3 +25,4 @@ Servry works for a customer base of a million consumers as well as for business 
 ## Not in scope
 - Searching the CRM from a reference field (T36).
 - Households or other groupings of consumers.
+- TMF629 Customer for individuals (today TMF629 lists accounts only); a follow-up.
