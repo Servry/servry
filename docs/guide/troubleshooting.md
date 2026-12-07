@@ -22,9 +22,15 @@ publishes the port on `127.0.0.1` only; set `SERVRY_BIND=0.0.0.0` in `.env` to r
 better, put a reverse proxy with TLS in front ([chapter 2](2-configure.md#public-address-and-tls)). Use
 `SERVRY_PORT` if 4310 is taken.
 
-**I lost the administrator token.** Create another administrator with a new email address
-(`create-admin --name ... --email ...`), then, with that token, issue a new token for the first one
-(`POST /api/users/<id>/token`) or deactivate it.
+**I lost the administrator token.** Issue a new one; the old one then stops working:
+`docker compose exec servry node apps/server/src/cli.ts create-token --email admin@example.org` (with Helm:
+`kubectl exec deploy/servry -- node apps/server/src/cli.ts create-token --email ...`). It works for active
+administrators; other users get a new token from an administrator (`POST /api/users/<id>/token`).
+
+**The token is not accepted on the sign-in page.** Check that you opened the address the installer printed, with
+its port: another program on another port does not know the token. Then check the token itself:
+`curl -s -H "Authorization: Bearer <token>" http://127.0.0.1:4310/api/me` shows the administrator. Running the
+installer again does not make a new token for an existing administrator; use `create-token` above.
 
 ## API
 
