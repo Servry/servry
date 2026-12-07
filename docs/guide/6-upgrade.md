@@ -25,7 +25,8 @@ At the end of this chapter Servry runs a newer 1.x version, and you know how to 
 Set the new version in `.env`, and pull and start it:
 
 ```bash
-sed -i 's/^SERVRY_VERSION=.*/SERVRY_VERSION=1.0.1/' .env      # the version you upgrade to
+grep -v '^SERVRY_VERSION=' .env > .env.new && mv .env.new .env && chmod 600 .env
+echo "SERVRY_VERSION=1.0.1" >> .env                            # the version you upgrade to
 docker compose pull servry
 docker compose up -d
 ```
@@ -65,7 +66,8 @@ If the new version does not start, or does not work well enough, go back to the 
 
   ```bash
   docker compose stop servry
-  sed -i 's/^SERVRY_VERSION=.*/SERVRY_VERSION=1.0.0/' .env       # the version you came from
+  grep -v '^SERVRY_VERSION=' .env > .env.new && mv .env.new .env && chmod 600 .env
+  echo "SERVRY_VERSION=1.0.0" >> .env                            # the version you came from
   docker compose exec -T postgres pg_restore -U servry -d servry --clean --if-exists --no-owner --single-transaction < servry-before-upgrade.dump
   docker compose up -d
   ```

@@ -10,7 +10,22 @@ Use a fixed version, never `latest`: `1.0.0-alpha.7` in the examples below. The
 
 ## A. Compose on one host
 
-Needs Docker 24 or newer with Compose v2, or Podman 4.7 or newer with `podman compose`.
+Needs Docker 24 or newer with Compose v2, or Podman 4.7 or newer with `podman compose`. Compose v2 comes as the
+`docker compose` plugin or as the standalone `docker-compose` command; both work, so where the guide says
+`docker compose`, type `docker-compose` if that is what you have. The old Compose v1 (`docker-compose` 1.x) does not
+work. `docker compose version` or `docker-compose version` tells you which you have.
+
+**On macOS** without Docker Desktop, [Colima](https://github.com/abiosoft/colima) works: `brew install colima docker
+docker-compose`. To try Servry in a separate environment that you can throw away afterwards, give it its own Colima
+profile:
+
+```bash
+colima start --profile servry      # a new VM; docker now talks to it (context colima-servry)
+# ... follow this guide ...
+colima delete --profile servry     # removes the VM with all containers, volumes and data
+docker context use colima          # back to your default Colima environment, if you have one
+```
+
 
 1. Make a folder and download the Compose file and the example settings of your version:
 
@@ -24,12 +39,18 @@ Needs Docker 24 or newer with Compose v2, or Podman 4.7 or newer with `podman co
 2. Set a database password and pin the version in `.env`:
 
    ```bash
-   sed -i "s|^SERVRY_DB_PASSWORD=.*|SERVRY_DB_PASSWORD=$(openssl rand -base64 32)|" .env
-   echo "SERVRY_VERSION=1.0.0-alpha.7" >> .env
+   grep -v '^SERVRY_DB_PASSWORD=' .env > .env.new
+   echo "SERVRY_DB_PASSWORD=$(openssl rand -hex 32)" >> .env.new
+   echo "SERVRY_VERSION=1.0.0-alpha.7" >> .env.new
+   mv .env.new .env
    chmod 600 .env
    ```
 
-   `.env` holds secrets from now on: keep it out of git and readable only by you. (On macOS, use `sed -i ''`.)
+   This works the same on Linux and macOS. **Check:** `ls -a` lists `.env` (files that start with a dot are
+   hidden from a plain `ls`), and `grep -E '^SERVRY_(DB_PASSWORD|VERSION)=' .env` shows a password of 64 characters
+   and the version.
+
+   `.env` holds secrets from now on: keep it out of git and readable only by you.
 
 3. Start Servry and PostgreSQL:
 

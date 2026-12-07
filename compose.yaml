@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Servry with PostgreSQL: the simple variant for one host (docs/installation.md).
 #
-#   1. cp .env.example .env   and set SERVRY_DB_PASSWORD (for example: openssl rand -base64 32)
+#   1. cp .env.example .env   and set SERVRY_DB_PASSWORD (for example: openssl rand -hex 32)
 #   2. docker compose up -d   (or: podman compose up -d)
 #   3. docker compose exec servry node apps/server/src/cli.ts create-admin --name "Admin" --email admin@example.org
 #
