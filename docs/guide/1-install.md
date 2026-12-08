@@ -41,7 +41,7 @@ sh install.sh --email you@example.org
 ```
 
 Options: `--dir` (default: the current folder), `--version`, `--email`, `--name`, `--port`, `--bind`, `--project`,
-`--reset`; `sh install.sh --help` lists them. Each folder is one installation: run the installer again in the same
+`--demo` (fictional [demo data](../demo-data.md), for example `--demo telecom-b2c,telecom-b2b`), `--reset`; `sh install.sh --help` lists them. Each folder is one installation: run the installer again in the same
 folder and it keeps what is there. If the host already has a Servry installation from another folder, the installer
 stops and offers three ways on: use that folder, install a second one next to it with its own `--project` and
 `--port`, or `--reset`, which deletes the other installation's data after you type its name. Before it starts, it checks that the port (4310 unless
@@ -161,5 +161,8 @@ curl -fsS -H "Authorization: Bearer $TOKEN" "$SERVRY/api/me"
 The answer names your administrator with the roles `admin` and `staff`. Open `http://127.0.0.1:4310` in a
 browser (for Compose on a remote host: `ssh -L 4310:127.0.0.1:4310 <host>`), choose **Sign in with token** and
 paste the token: you see the workspace with an empty case list.
+
+To try Servry with realistic cases first, load fictional [demo data](../demo-data.md), for example telecom
+consumers and business customers: `docker compose exec servry node apps/server/src/cli.ts seed telecom-b2c telecom-b2b`.
 
 Next: [2. Configure](2-configure.md).

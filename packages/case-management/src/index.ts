@@ -14,6 +14,8 @@ export { tables, CASE_STATUSES, OPEN_STATUSES } from './tables.ts';
 export { policies } from './policies.ts';
 export { ancestors, computeDues, enrichCustomer, findContract } from './hooks.ts';
 export { caseMetrics } from './metrics.ts';
+export { ScenarioError, findScenario, loadScenario, scenarios } from './scenarios/index.ts';
+export type { Scenario, ScenarioResult } from './scenarios/index.ts';
 
 export const caseManagementModule: ServryModule = {
   name: 'case-management',

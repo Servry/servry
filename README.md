@@ -185,6 +185,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | Document | Contents |
 |---|---|
 | [Quickstart](docs/quickstart.md) | Run the demo and follow one case from both sides |
+| [Demo data](docs/demo-data.md) | Load fictional scenarios (telecom consumers, telecom business customers, managed IT) into an installation |
 | [Guide](docs/guide/README.md) | Install, configure, sign-in, integrate, operate and upgrade Servry in production, step by step |
 | [01 – Feasibility](docs/01-feasibility.md) | Shared core, existing systems, migration and maintenance |
 | [02 – Product and feature map](docs/02-product-and-feature-map.md) | Vision, design rules, audiences and the feature map per module |
