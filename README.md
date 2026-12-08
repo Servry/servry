@@ -197,6 +197,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [08 – Cloud-native integrations](docs/08-cloud-native-integrations.md) | Events (CloudEvents, Strimzi, Knative), metrics, OpenTelemetry, Kubernetes |
 | [09 – Target architecture and releases](docs/09-target-architecture-and-releases.md) | Target architecture, TM Forum at the edge, Servry 1.0, 2.0 and 3.0 |
 | [10 – Modules and packaging](docs/10-modules-and-packaging.md) | Building blocks, the module contract, problem → module map, choosing modules, repository layout |
+| [11 – Service model and CMDB](docs/11-service-model.md) | Open specification of the service model: layers, CI classes, relation types, identification, mapping to TMF638/639 and CSDM |
 | [Installing on the ODA Canvas](docs/oda-canvas.md) | Servry as an ODA Component: the chart's `Component` resource, values and licence |
 | [Installation](docs/installation.md) | Compose with PostgreSQL, Helm with PostgreSQL in the chart or an existing database |
 | [Email](docs/email.md) | Cases by email: linking replies, templates, SMTP settings and setting up a relay such as Postfix |
