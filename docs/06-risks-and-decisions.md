@@ -110,6 +110,12 @@ The SQL database (see [decision 10](#10-database--decided-simple-and-with-a-conn
 
 See [10 – Modules and packaging](10-modules-and-packaging.md#repository-layout--decided-a).
 
+### 13. Service model — *decided: own open specification with CSDM layers*
+- **Chosen:** Servry defines its own service model and publishes it as an open specification: the layering of CSDM (business, design, technical, resource), one table for all configuration items with classes as data, relations with a fixed vocabulary, the customer as a party (account, contact or both), and a mapping to TMF638/639 and to CSDM. The contract is fixed before 1.0; the CMDB is built in 2.0.
+- **Rejected:** adopting CSDM itself as the model (a vendor publication, not an open standard, and it has no place for a service instance per consumer); TM Forum SID as the internal model (see [decision 9](#9-tm-forum--decided-at-the-edge)); a table per class (references in Servry point to one table, and every new class would need a schema change).
+
+See [11 – Service model and CMDB](11-service-model.md).
+
 ## Decision log
 
 | Date | Decision | By | Notes |
@@ -130,3 +136,4 @@ See [10 – Modules and packaging](10-modules-and-packaging.md#repository-layout
 | 2026-12-06 | **Modules in one repository, as separate packages**: an installation chooses its modules at run time (`SERVRY_MODULES`); packages are published and images built per module selection later; a module moves to its own repository only when the module contract is stable, it has its own maintainers or it needs its own release rhythm | Project owner | See [decision 12](#12-repository-layout-for-modules--decided-a-one-repository-separate-packages) and [10 – Modules and packaging](10-modules-and-packaging.md) |
 | 2026-12-07 | **AI-native positioning**: Servry is the open system of record where people and AI agents from any vendor work side by side, under the same permissions, audit trail and open standards (MCP, A2A, OpenTelemetry, CloudEvents); no mandatory AI provider or model | Project owner | See [Servry in an AI-native organisation](09-target-architecture-and-releases.md#servry-in-an-ai-native-organisation); tasks T30–T34 |
 | 2026-12-07 | **Consumers as customers before 1.0**: an account (organisation) becomes optional for contacts and cases, so a consumer can be a customer in their own right; contacts may be created on first contact instead of synchronising every consumer; reference fields get search, including search in the CRM through the connector | Project owner | Tasks [T35](../tasks/T35-consumer-customers.md) and [T36](../tasks/T36-reference-lookup.md); scales to large consumer bases without copying every person from the CRM |
+| 2026-12-08 | **Service model as an own open specification with CSDM layers**: one table for all configuration items, services included; classes and relation types as data; customer as a party; mapping to TMF638/639 and CSDM; names fixed before 1.0, CMDB built in 2.0 | Reviewer, on the project owner's instruction to decide | See [decision 13](#13-service-model--decided-own-open-specification-with-csdm-layers), [11](11-service-model.md), tasks [T38](../tasks/T38-service-model-contract.md) and [T39](../tasks/T39-cmdb-core.md) |

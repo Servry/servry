@@ -216,7 +216,7 @@ The connectors go per **family** (the same protocol and SQL dialect), not per pr
 | TMF683 Party Interaction **v5** (`/tmf-api/partyInteraction/v5`, read-only) | `case` as an inbound interaction through its channel, linked to the TMF621 ticket | 1.0 |
 | TMF623 SLA Management **v2** (`/tmf-api/slaManagement/v2`, read-only; no OpenAPI file published) | `sla_policy` as `sla` with a rule per priority; passed deadlines of open cases as `slaViolation` | 1.0 |
 | TMF642 Alarm, TMF656 Service Problem | Alarm intake and service problems | 2.0 |
-| TMF638 Service Inventory, TMF639 Resource Inventory | CMDB and service model (consume or provide) | 2.0 |
+| TMF638 Service Inventory, TMF639 Resource Inventory | CMDB and service model (consume or provide), mapped in [11 – Service model and CMDB](11-service-model.md#tmf638-service-inventory-and-tmf639-resource-inventory) | 2.0 |
 | TMF641 Service Ordering, TMF633 Service Catalog | Requests and catalogue (ITSM) | 3.0 |
 | TMF646 Appointment, TMF697 Work Order | Field | Module |
 

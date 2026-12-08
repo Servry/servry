@@ -128,7 +128,7 @@ task: { assignedTo: 'assigned_to', group: 'assignment_group', status: 'status', 
 
 `GET /api/work?view=mine|unassigned|group:<id>` (with `offset`, `limit` and `order=asc|desc`) builds one `UNION ALL` over those tables. Each part carries that table's own read filter, the same SQL filter as `GET /api/t/:table`, so the list only ever holds open records the user may open. The list is sorted by deadline, and items without one come last. A shared field the user may not filter on is left out: a table whose view fields are hidden from the user drops out of the list, and a hidden deadline does not count for sorting. Each item has `table`, `id`, `display`, `assignedTo`, `group`, `status`, `priority` and `due`, plus `record`, the record as `GET /api/t/:table/:id` presents it. The fields get an index automatically. The web workspace shows the list under "My work", with a tab per group of the user. Cases are the first such table; incidents and work orders will follow the same declaration.
 
-The **service model** follows the logic of ServiceNow's CSDM (business services, application services, technical services). It is published as an open specification so that other tools can use it too.
+The **service model** follows the layering of ServiceNow's CSDM (business services and offerings, applications, technical services, resources), as Servry's own open specification that other tools can use too: see [11 – Service model and CMDB](11-service-model.md).
 
 ## Integration: Connect and Bridge
 

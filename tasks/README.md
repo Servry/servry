@@ -9,7 +9,8 @@ Everything that needs to be built for [Servry 1.0](../docs/09-target-architectur
 3. **Then:** T05, T06 and T07 (after T04); T09, T10 and T11 (after T08); T14 (after T12); T16 (after T07); T19 (after T17); T20 (after T18); T25 (after T10 and T18).
 4. **Release and upgrades:** T28 can start now. T29 after T01; T05 also waits for T29.
 5. **Last:** T27.
-6. **AI-native organisations** (see [docs/09](../docs/09-target-architecture-and-releases.md#servry-in-an-ai-native-organisation)): T30 for 1.0, after T24. Then, for 1.x: T31, T32 and T33 (after T30). T34 belongs to the AI layer of Servry 2.0.
+6. **Service model** (see [docs/11](../docs/11-service-model.md)): T38 for 1.0, so the CMDB's names are fixed; T39 builds the CMDB in 2.0, after T38.
+7. **AI-native organisations** (see [docs/09](../docs/09-target-architecture-and-releases.md#servry-in-an-ai-native-organisation)): T30 for 1.0, after T24. Then, for 1.x: T31, T32 and T33 (after T30). T34 belongs to the AI layer of Servry 2.0.
 
 ```mermaid
 flowchart LR
@@ -29,6 +30,7 @@ flowchart LR
   T05 & T06 & T07 & T12 & T16 --> T27
   T24 --> T30 --> T31 & T32 & T33
   T21 & T24 --> T34
+  T38 --> T39
 ```
 
 ## Overview
@@ -74,6 +76,8 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T35](T35-consumer-customers.md) | Consumers as customers: a case without an account | milestone workspace and channels | T19 | done |
 | [T36](T36-reference-lookup.md) | Search fields for references, with search in the CRM | milestone workspace and channels | T35 | done |
 | [T37](T37-demo-scenarios.md) | Demo data scenarios for an installation | milestone workspace and channels | T35 | done |
+| [T38](T38-service-model-contract.md) | Fix the service model contract before 1.0 | milestone workspace and channels | — | open |
+| [T39](T39-cmdb-core.md) | CMDB and service model in Core | Servry 2.0 | T38 | open |
 
 ## Adding a new task
 
