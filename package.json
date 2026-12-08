@@ -1,7 +1,7 @@
 {
   "name": "servry",
   "private": true,
-  "version": "1.0.0-alpha.10",
+  "version": "1.0.0-alpha.11",
   "description": "Servry — service you own. Open-source service management that anyone can run, change and share.",
   "license": "AGPL-3.0-or-later",
   "type": "module",

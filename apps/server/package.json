@@ -1,17 +1,17 @@
 {
   "name": "@servry/server",
-  "version": "1.0.0-alpha.10",
+  "version": "1.0.0-alpha.11",
   "private": true,
   "description": "Servry server: loads the modules and serves the API and the web UI.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "dependencies": {
-    "@servry/core": "1.0.0-alpha.10",
-    "@servry/case-management": "1.0.0-alpha.10",
-    "@servry/alerts": "1.0.0-alpha.10",
-    "@servry/email": "1.0.0-alpha.10",
-    "@servry/crm-connectors": "1.0.0-alpha.10",
-    "@servry/knowledge": "1.0.0-alpha.10",
-    "@servry/tmf-api": "1.0.0-alpha.10"
+    "@servry/core": "1.0.0-alpha.11",
+    "@servry/case-management": "1.0.0-alpha.11",
+    "@servry/alerts": "1.0.0-alpha.11",
+    "@servry/email": "1.0.0-alpha.11",
+    "@servry/crm-connectors": "1.0.0-alpha.11",
+    "@servry/knowledge": "1.0.0-alpha.11",
+    "@servry/tmf-api": "1.0.0-alpha.11"
   }
 }
