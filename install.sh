@@ -26,6 +26,7 @@ PORT=
 BIND=
 PROJECT=
 RESET=0
+DEMO=
 
 usage() {
   cat <<EOF
@@ -38,6 +39,8 @@ Usage: sh install.sh [options]
   --port PORT      port on the host (default: 4310)
   --bind ADDRESS   address on the host (default: 127.0.0.1, only this machine)
   --project NAME   Compose project name, for a second installation on this host (default: servry)
+  --demo NAMES     also load fictional demo data: telecom-b2c, telecom-b2b and/or managed-it, separated
+                   by commas (see docs/demo-data.md); safe to repeat
   --reset          delete the data of an earlier installation with the same project name first;
                    asks you to type the project name to confirm
   -h, --help       show this help
@@ -56,6 +59,7 @@ while [ $# -gt 0 ]; do
     --port) [ $# -ge 2 ] || fail "--port needs a value"; PORT=$2; shift 2 ;;
     --bind) [ $# -ge 2 ] || fail "--bind needs a value"; BIND=$2; shift 2 ;;
     --project) [ $# -ge 2 ] || fail "--project needs a value"; PROJECT=$2; shift 2 ;;
+    --demo) [ $# -ge 2 ] || fail "--demo needs a value"; DEMO=$2; shift 2 ;;
     --reset) RESET=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; fail "unknown option: $1" ;;
@@ -65,6 +69,7 @@ done
 case "$VERSION" in *[!0-9A-Za-z.-]*|'') fail "not a version: $VERSION" ;; esac
 case "$EMAIL" in *@*.*) ;; *) fail "not an email address: $EMAIL" ;; esac
 case "$PORT" in *[!0-9]*) fail "not a port: $PORT" ;; esac
+case "$DEMO" in *[!a-z0-9,-]*) fail "not a list of demo scenarios: $DEMO" ;; esac
 case "$PROJECT" in *[!a-z0-9_-]*|[!a-z0-9]*) fail "not a project name (lower-case letters, digits, - and _): $PROJECT" ;; esac
 
 # ---- Prerequisites ----
@@ -282,6 +287,11 @@ else
       say "Lost the token? A new one (the old one then stops working): $COMPOSE exec servry node apps/server/src/cli.ts create-token --email $EMAIL" ;;
     *) printf '%s\n' "$out" >&2; fail "could not create the administrator" ;;
   esac
+fi
+
+if [ -n "$DEMO" ]; then
+  # shellcheck disable=SC2046 # one argument per scenario
+  $COMPOSE exec -T servry node apps/server/src/cli.ts seed $(printf '%s' "$DEMO" | tr ',' ' ') || fail "could not load the demo data"
 fi
 
 say ""

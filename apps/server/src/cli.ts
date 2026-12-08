@@ -6,13 +6,16 @@
 //   node apps/server/src/cli.ts backup <file>
 //   node apps/server/src/cli.ts config export <folder>
 //   node apps/server/src/cli.ts config import <folder> [--dry-run] [--prune]
+//   node apps/server/src/cli.ts seed --list | <scenario> [<scenario> ...]
 //
 // --oidc-subject links the administrator to the 'sub' claim of the OIDC provider, so they can sign in there
 // (see docs/sign-in.md). create-scim-token prints a new token for SCIM provisioning (see docs/scim.md); the previous
 // SCIM token stops working. backup writes a consistent copy of a SQLite database to a new file, also while
 // Servry runs (see docs/operations.md for PostgreSQL and MySQL). config exports the configuration tables (SLA
 // policies, groups, CRM connectors, alert sources) to one JSON file each, and imports them with a preview first; see
-// docs/03-architecture.md (configuration as code).
+// docs/03-architecture.md (configuration as code). seed loads fictional demo data of one or more scenarios, such as
+// telecom consumers or business customers, also into an installation that is in use; loading it again adds nothing
+// (see docs/demo-data.md).
 //
 // In Kubernetes: kubectl exec deploy/<name> -- node apps/server/src/cli.ts create-admin --name ... --email ...
 
@@ -38,10 +41,11 @@ function usage(): never {
   console.error('       node apps/server/src/cli.ts backup <file>');
   console.error('       node apps/server/src/cli.ts config export <folder>');
   console.error('       node apps/server/src/cli.ts config import <folder> [--dry-run] [--prune]');
+  console.error('       node apps/server/src/cli.ts seed --list | <scenario> [<scenario> ...]');
   process.exit(2);
 }
 
-if (!['create-admin', 'create-token', 'create-scim-token', 'backup', 'config'].includes(command)) usage();
+if (!['create-admin', 'create-token', 'create-scim-token', 'backup', 'config', 'seed'].includes(command)) usage();
 if (command === 'backup') {
   if (rest.length !== 1 || rest[0].startsWith('--')) usage();
   try {
@@ -83,6 +87,37 @@ if (command === 'config') {
     if (!(err instanceof ConfigError)) throw err;
     console.error(err.message);
     process.exitCode = 1;
+  } finally {
+    await platform.close();
+  }
+  process.exit(process.exitCode ?? 0);
+}
+if (command === 'seed') {
+  const { ScenarioError, findScenario, loadScenario, scenarios } = await import('@servry/case-management');
+  if (rest.length === 1 && rest[0] === '--list') {
+    for (const s of scenarios) console.log(`${s.name.padEnd(14)} ${s.description}`);
+    process.exit(0);
+  }
+  if (!rest.length || rest.some((a) => a.startsWith('--'))) usage();
+  try {
+    for (const name of rest) findScenario(name);
+  } catch (err) {
+    if (!(err instanceof ScenarioError)) throw err;
+    console.error(err.message);
+    process.exit(2);
+  }
+  const platform = await open();
+  try {
+    if (!platform.modules.some((m) => m.name === 'case-management')) {
+      console.error('Demo data needs the case-management module; it is not in SERVRY_MODULES.');
+      process.exitCode = 1;
+    } else {
+      for (const name of new Set(rest)) {
+        const r = await loadScenario(platform, name);
+        const skipped = r.skipped ? `, ${r.skipped} skipped because their module is not loaded` : '';
+        console.log(`${r.scenario}: ${r.created} record(s) created, ${r.existing} already there${skipped}.`);
+      }
+    }
   } finally {
     await platform.close();
   }
