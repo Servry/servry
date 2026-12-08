@@ -11,8 +11,6 @@ Service management tools describe the same things: what an organisation offers, 
 - maps it to the open standards that do exist for exchanging inventory: **TM Forum TMF638 Service Inventory and TMF639 Resource Inventory** (Apache 2.0), and to **CloudEvents** for changes;
 - copies no text, diagrams or table definitions from any vendor. Concept names such as "business service" are common industry terms.
 
-**About "CAST".** We know of no service or CMDB model by that name. CAST is the name of a company that sells software intelligence tools, which is not related. We read the request as the CSDM layering, which this specification follows.
-
 ## Principles
 
 1. **One table for all configuration items.** Every CI, from a business service to a SIM card, is a row in `configuration_item`, typed by a class. References in Servry point to exactly one table, so a case, an alarm or a contract can point to "a CI" without knowing its class. Class-specific attributes live in a JSON field described by the class.
@@ -175,7 +173,7 @@ One relation per (`from_ci`, `type`, `to_ci`). Indexes on (`from_ci`, `type`) an
 
 ### `ci_class` and `ci_relation_type` (configuration)
 
-`ci_class`: `name` (the identifier), `label`, `parent` (→ `ci_class`), `layer`, `abstract` (boolean), `attribute_schema` (json), `identification` (json, see below), `tmf_type` (`Service`, `PhysicalResource`, `LogicalResource` or empty), `deprecated` (boolean).
+`ci_class`: `name` (the identifier; seeded classes also use it as their `id`, so `configuration_item.class` holds `server`, not a generated id), `label`, `parent` (→ `ci_class`), `layer`, `abstract` (boolean), `attribute_schema` (json), `identification` (json, see below), `tmf_type` (`Service`, `PhysicalResource`, `LogicalResource` or empty), `deprecated` (boolean).
 
 `ci_relation_type`: `name`, `label`, `inverse_label`, `impact` (choice: `none`, `to_from`, `from_to`), `allowed` (json: a list of `{from, to}` class pairs; a class matches its subclasses), `max_per_from` (integer, empty for unlimited), `deprecated` (boolean).
 
