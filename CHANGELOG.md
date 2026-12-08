@@ -10,6 +10,14 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.11] - 2026-12-08
+
+### Added
+
+- Consumers as customers (T35): the account is now optional on contacts, cases and contracts, so a consumer can be a customer without an organisation. A case needs an account, a contact, or both. A consumer sees only their own cases, contact and personal contracts. Their first case in the portal creates their contact from their user record, and a mail inbox set to `new_contacts` turns an unknown sender into a contact. A contract can name a contact instead of an account; a personal contract comes before the account's when the SLA is chosen. Integrations: the `account` field of cases and contacts (and of `io.servry.case.status_changed`) can now be null. Also fixed: by email, a contact without an account could add to another accountless case by naming its number. ([#93](https://github.com/Servry/servry/pull/93))
+- Search fields for references (T36): in the web forms, a reference to a table with more than 50 records the user may read becomes a search field that searches as you type, instead of a list that stopped at 200 records. With the CRM connectors, staff who may create accounts or contacts can also search the CRM from that field (`search` in the connector's mapping) and take a record over in one step (`GET /api/connectors/lookup`, `POST /api/connectors/<id>/import`). A synchronised contact without an account in the CRM now becomes a consumer instead of an error. ([#96](https://github.com/Servry/servry/pull/96))
+- Demo data you can choose: `node apps/server/src/cli.ts seed telecom-b2c telecom-b2b managed-it` (or `install.sh --demo telecom-b2c`) loads fictional scenarios into an installation that is already in use, and loading again adds nothing; see docs/demo-data.md. ([#97](https://github.com/Servry/servry/pull/97))
+
 ## [1.0.0-alpha.10] - 2026-12-07
 
 ### Added
