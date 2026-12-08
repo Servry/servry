@@ -1,6 +1,6 @@
 # T37 — Demo data scenarios for an installation
 
-status: review
+status: done
 owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T35

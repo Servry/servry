@@ -73,7 +73,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T34](T34-knowledge-as-mcp-resources.md) | Knowledge and resolved cases as MCP resources | Servry 2.0 | T21, T24 | open |
 | [T35](T35-consumer-customers.md) | Consumers as customers: a case without an account | milestone workspace and channels | T19 | done |
 | [T36](T36-reference-lookup.md) | Search fields for references, with search in the CRM | milestone workspace and channels | T35 | done |
-| [T37](T37-demo-scenarios.md) | Demo data scenarios for an installation | milestone workspace and channels | T35 | review |
+| [T37](T37-demo-scenarios.md) | Demo data scenarios for an installation | milestone workspace and channels | T35 | done |
 
 ## Adding a new task
 
