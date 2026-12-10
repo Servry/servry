@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { OidcConfigError, OidcProvider, SYSTEM_SUBJECT, createServer, oidcConfigFromEnv, type OidcConfig } from '@servry/core';
+import { OidcConfigError, OidcProvider, SYSTEM_SUBJECT, createServer, log, oidcConfigFromEnv, subjectRef, type OidcConfig } from '@servry/core';
 import { createPlatform } from '../src/app.ts';
 import { testDb } from '../../../packages/core/test/helpers/db.ts';
 
@@ -258,6 +258,31 @@ test('OIDC: a user without a link cannot sign in unless automatic creation is on
   const { signIn, fp } = await start(t);
   fp.idToken = (nonce) => fp.token({ nonce, sub: 'sub-unknown' });
   assert.equal((await signIn()).session, null);
+});
+
+test('OIDC: a refused sign-in logs the reason and a subject reference, never the subject', async (t) => {
+  const { p, signIn, fp } = await start(t);
+  const lines: string[] = [];
+  log.configure({ format: 'json', write: (line) => lines.push(line) });
+  t.after(() => log.reset());
+
+  fp.idToken = (nonce) => fp.token({ nonce, sub: 'noor@example.test' });
+  assert.equal((await signIn()).session, null);
+  const unlinked = lines.map((l) => JSON.parse(l)).find((r) => String(r.msg).includes('no Servry user is linked'));
+  assert.ok(unlinked, 'refusal logged');
+  assert.match(unlinked.msg, /automatic creation is off/);
+  assert.equal(subjectRef('noor@example.test'), createHash('sha256').update('noor@example.test').digest('hex').slice(0, 12));
+  assert.ok(JSON.stringify(unlinked).includes(subjectRef('noor@example.test')));
+  assert.ok(!lines.some((l) => l.includes('noor@example.test')), 'the subject itself is not logged');
+
+  lines.length = 0;
+  await p.records.update(SYSTEM_SUBJECT, 'user', 'u-fatima', { active: false });
+  fp.idToken = (nonce) => fp.token({ nonce });
+  assert.equal((await signIn()).session, null);
+  const inactive = lines.map((l) => JSON.parse(l)).find((r) => String(r.msg).includes('deactivated'));
+  assert.ok(inactive, 'deactivated user logged');
+  assert.ok(JSON.stringify(inactive).includes('u-fatima'));
+  assert.ok(!lines.some((l) => l.includes('sub-fatima')));
 });
 
 test('OIDC: automatic creation with roles and groups from the groups claim', async (t) => {

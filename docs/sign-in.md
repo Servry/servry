@@ -117,6 +117,22 @@ ends, and API tokens keep working.
   to `2` in the manifest, so tokens carry the v2 issuer above. Their `aud` is then the application (client) id;
   put that in `SERVRY_OIDC_AUDIENCE`.
 
+## When a sign-in is refused
+
+Servry logs why it refused a sign-in, without the token or the subject itself, which may be personal data:
+
+| Log message | What to do |
+|---|---|
+| `missing, expired, reused or mismatched state` | The sign-in took longer than 10 minutes, or the browser blocked the login cookie. Try again. |
+| `expired`, `not yet valid`, `wrong audience`, `wrong issuer`, `invalid signature`, … | Check `SERVRY_OIDC_ISSUER`, `SERVRY_OIDC_CLIENT_ID` and the server clock. |
+| `the token has no '<claim>' claim` | `SERVRY_OIDC_SUBJECT_CLAIM` names a claim the provider does not send. |
+| `no Servry user is linked to this subject` | Link a user (**OIDC subject**) or turn on `SERVRY_OIDC_AUTO_CREATE`. |
+| `more than one Servry user is linked to the same subject` | Remove the subject from all but one user. |
+| `the linked Servry user is deactivated` | Activate the user (attribute `servry.user` holds its id) if this is intended. |
+
+The attribute `servry.oidc.subject_ref` holds the first 12 hex characters of the SHA-256 of the subject. To check
+whether a refusal belongs to a known subject, compute it: `printf %s '<sub>' | sha256sum | cut -c1-12`.
+
 ## Not in this version
 
 - Front-channel and back-channel logout from the provider: a session ends at **Sign out**, when it expires or
