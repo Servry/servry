@@ -1,0 +1,159 @@
+{
+  "$comment": "Servry service model, see docs/11-service-model.md. Licence: AGPL-3.0-or-later.",
+  "specification": "servry-service-model",
+  "version": "1.0.0",
+  "kind": "relation-types",
+  "description": "Relation types. Direction is from the dependent or the part to what it relies on. allowed: class pairs, a class matching its subclasses, '*' any class; null means any pair. same_layer: both CIs must be in the same layer. impact: to_from, from_to or none. max_per_from: null for unlimited.",
+  "relation_types": [
+    {
+      "name": "offering_of",
+      "label": "is an offering of",
+      "inverse_label": "has offering",
+      "impact": "from_to",
+      "allowed": [
+        {
+          "from": "business_offering",
+          "to": "business_service"
+        },
+        {
+          "from": "technical_offering",
+          "to": "technical_service"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": 1
+    },
+    {
+      "name": "instance_of",
+      "label": "is an instance of",
+      "inverse_label": "has instance",
+      "impact": "to_from",
+      "allowed": [
+        {
+          "from": "service_instance",
+          "to": "business_offering"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": 1
+    },
+    {
+      "name": "depends_on",
+      "label": "depends on",
+      "inverse_label": "is needed by",
+      "impact": "to_from",
+      "allowed": null,
+      "same_layer": false,
+      "max_per_from": null
+    },
+    {
+      "name": "runs_on",
+      "label": "runs on",
+      "inverse_label": "hosts",
+      "impact": "to_from",
+      "allowed": [
+        {
+          "from": "application_service",
+          "to": "resource"
+        },
+        {
+          "from": "software_installation",
+          "to": "resource"
+        },
+        {
+          "from": "database_instance",
+          "to": "resource"
+        },
+        {
+          "from": "container_workload",
+          "to": "resource"
+        },
+        {
+          "from": "virtual_machine",
+          "to": "resource"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": null
+    },
+    {
+      "name": "part_of",
+      "label": "is part of",
+      "inverse_label": "contains",
+      "impact": "from_to",
+      "allowed": null,
+      "same_layer": true,
+      "max_per_from": null
+    },
+    {
+      "name": "connected_to",
+      "label": "is connected to",
+      "inverse_label": "is connected to",
+      "impact": "none",
+      "allowed": [
+        {
+          "from": "resource",
+          "to": "resource"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": null
+    },
+    {
+      "name": "implements",
+      "label": "implements",
+      "inverse_label": "is implemented by",
+      "impact": "none",
+      "allowed": [
+        {
+          "from": "application_service",
+          "to": "business_application"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": 1
+    },
+    {
+      "name": "supports",
+      "label": "supports",
+      "inverse_label": "is supported by",
+      "impact": "none",
+      "allowed": [
+        {
+          "from": "business_application",
+          "to": "business_capability"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": null
+    },
+    {
+      "name": "processes",
+      "label": "processes",
+      "inverse_label": "is processed by",
+      "impact": "none",
+      "allowed": [
+        {
+          "from": "business_application",
+          "to": "information_object"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": null
+    },
+    {
+      "name": "member_of",
+      "label": "is a member of",
+      "inverse_label": "has member",
+      "impact": "none",
+      "allowed": [
+        {
+          "from": "*",
+          "to": "ci_group"
+        }
+      ],
+      "same_layer": false,
+      "max_per_from": null
+    }
+  ]
+}

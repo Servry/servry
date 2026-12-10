@@ -1,7 +1,7 @@
 # T38 — Fix the service model contract before 1.0
 
-status: open
-owner: —
+status: done
+owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: —
 

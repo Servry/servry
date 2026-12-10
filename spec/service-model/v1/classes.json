@@ -1,0 +1,571 @@
+{
+  "$comment": "Servry service model, see docs/11-service-model.md. Licence: AGPL-3.0-or-later.",
+  "specification": "servry-service-model",
+  "version": "1.0.0",
+  "kind": "classes",
+  "description": "Classes with layer, parent, abstract flag, TMF type, attribute schema (JSON Schema 2020-12 subset) and identification rules (lists of identifier schemes that must all match, tried in order; empty: not fixed in version 1).",
+  "layers": [
+    "business",
+    "design",
+    "technical",
+    "resource"
+  ],
+  "classes": [
+    {
+      "name": "business_service",
+      "label": "Business service",
+      "layer": "business",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": "Service",
+      "description": "A service as the people who use it know it, not tied to one technology.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "business_offering",
+      "label": "Business offering",
+      "layer": "business",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": "Service",
+      "description": "A variant of a business service with its own commitments; customers subscribe to an offering.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "service_instance",
+      "label": "Service instance",
+      "layer": "business",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": "Service",
+      "description": "One customer's use of an offering: a subscription, a connection, a mailbox.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "business_capability",
+      "label": "Business capability",
+      "layer": "design",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": null,
+      "description": "Something the organisation is able to do.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "business_application",
+      "label": "Business application",
+      "layer": "design",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": null,
+      "description": "An application as the organisation owns and plans it, independent of its installations.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "business_owner": {
+            "type": "string"
+          },
+          "data_classification": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "confidential",
+              "secret"
+            ]
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "information_object",
+      "label": "Information object",
+      "layer": "design",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": null,
+      "description": "A kind of information an application processes, with its classification.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "application_service",
+      "label": "Application service",
+      "layer": "technical",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": "Service",
+      "description": "A deployed, running instance of a business application in one environment.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "technical_service",
+      "label": "Technical service",
+      "layer": "technical",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": "Service",
+      "description": "A platform or infrastructure service that other services build on.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "technical_offering",
+      "label": "Technical offering",
+      "layer": "technical",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": "Service",
+      "description": "A variant of a technical service with its own support group and commitments.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "ci_group",
+      "label": "CI group",
+      "layer": "technical",
+      "parent": null,
+      "abstract": false,
+      "tmf_type": null,
+      "description": "A named set of CIs, listed (member_of) or described by a filter.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "resource",
+      "label": "Resource",
+      "layer": "resource",
+      "parent": null,
+      "abstract": true,
+      "tmf_type": null,
+      "description": "Root of the resource layer.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "physical_resource",
+      "label": "Physical resource",
+      "layer": "resource",
+      "parent": "resource",
+      "abstract": true,
+      "tmf_type": "PhysicalResource",
+      "description": "Something you can touch.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "logical_resource",
+      "label": "Logical resource",
+      "layer": "resource",
+      "parent": "resource",
+      "abstract": true,
+      "tmf_type": "LogicalResource",
+      "description": "Something that exists in software or configuration.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {}
+      },
+      "identification": []
+    },
+    {
+      "name": "server",
+      "label": "Server",
+      "layer": "resource",
+      "parent": "physical_resource",
+      "abstract": false,
+      "tmf_type": "PhysicalResource",
+      "description": "A physical computer that runs workloads.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "manufacturer": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "serial_number": {
+            "type": "string"
+          },
+          "asset_tag": {
+            "type": "string"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "fqdn": {
+            "type": "string"
+          },
+          "os_name": {
+            "type": "string"
+          },
+          "os_version": {
+            "type": "string"
+          },
+          "cpu_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "memory_mb": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "identification": [
+        [
+          "serial_number"
+        ],
+        [
+          "cloud_resource_id"
+        ],
+        [
+          "fqdn"
+        ]
+      ]
+    },
+    {
+      "name": "network_device",
+      "label": "Network device",
+      "layer": "resource",
+      "parent": "physical_resource",
+      "abstract": false,
+      "tmf_type": "PhysicalResource",
+      "description": "A router, switch, firewall, access point or similar.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "manufacturer": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "serial_number": {
+            "type": "string"
+          },
+          "asset_tag": {
+            "type": "string"
+          },
+          "management_ip": {
+            "type": "string",
+            "description": "IPv4 or IPv6 address"
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "storage_device",
+      "label": "Storage device",
+      "layer": "resource",
+      "parent": "physical_resource",
+      "abstract": false,
+      "tmf_type": "PhysicalResource",
+      "description": "A storage array or appliance.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "manufacturer": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "serial_number": {
+            "type": "string"
+          },
+          "asset_tag": {
+            "type": "string"
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "end_user_device",
+      "label": "End-user device",
+      "layer": "resource",
+      "parent": "physical_resource",
+      "abstract": false,
+      "tmf_type": "PhysicalResource",
+      "description": "A laptop, phone, tablet or customer-premises device such as a modem.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "manufacturer": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "serial_number": {
+            "type": "string"
+          },
+          "asset_tag": {
+            "type": "string"
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "virtual_machine",
+      "label": "Virtual machine",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "A virtual machine on a hypervisor or in a cloud.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "fqdn": {
+            "type": "string"
+          },
+          "os_name": {
+            "type": "string"
+          },
+          "os_version": {
+            "type": "string"
+          },
+          "cpu_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "memory_mb": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "container_cluster",
+      "label": "Container cluster",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "A container orchestration cluster, such as a Kubernetes cluster.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "distribution": {
+            "type": "string"
+          },
+          "kubernetes_version": {
+            "type": "string"
+          },
+          "api_endpoint": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "container_workload",
+      "label": "Container workload",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "A workload in a cluster, such as a Kubernetes Deployment or StatefulSet.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "database_instance",
+      "label": "Database instance",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "A running database server or managed database.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "engine": {
+            "type": "string"
+          },
+          "engine_version": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "software_installation",
+      "label": "Software installation",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "A software product installed on a host, with version.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "purl": {
+            "type": "string",
+            "description": "Package URL"
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "cloud_resource",
+      "label": "Cloud resource",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "A resource at a cloud provider not covered by another class.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "resource_type": {
+            "type": "string"
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "network_segment",
+      "label": "Network segment",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "A network, VLAN or IP prefix.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "cidr": {
+            "type": "string"
+          },
+          "vlan_id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          }
+        }
+      },
+      "identification": []
+    },
+    {
+      "name": "certificate",
+      "label": "Certificate",
+      "layer": "resource",
+      "parent": "logical_resource",
+      "abstract": false,
+      "tmf_type": "LogicalResource",
+      "description": "An X.509 certificate, with its expiry.",
+      "attribute_schema": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "not_after": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fingerprint_sha256": {
+            "type": "string"
+          }
+        }
+      },
+      "identification": []
+    }
+  ]
+}

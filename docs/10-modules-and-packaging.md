@@ -94,6 +94,10 @@ These rules apply to every module, existing and new:
    vendor-neutral standard. A connector for a specific product sits behind such a standard and is optional.
 6. **A setup guide per module:** each package has a README with the same sections: *Problem it solves*,
    *Needs*, *Switch it on*, *Configure*, *Check that it works*, *API and events*, *Switch it off*.
+7. **Reserved table names.** `configuration_item`, `ci_class`, `ci_relation`, `ci_relation_type`, `ci_identifier`
+   and `ci_data_source` belong to the CMDB module (`cmdb`, Servry 2.0) and `location` to `core`. The schema
+   registry refuses them from any other module at start-up (`RESERVED_TABLES` in `packages/core/src/schema.ts`).
+   See the [service model](11-service-model.md); add classes and relation types as data under a namespace instead.
 
 ## Problem → module
 
