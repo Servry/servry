@@ -14,8 +14,10 @@ record's timeline, marked **via MCP**.
 
 ## 1. Give the agent its own user
 
-Create a user for the agent, so its work is easy to tell apart in the timeline and you can give it only the
-roles it needs. A staff user with the role `agent` can work on cases; a user without roles sees almost nothing.
+Create a user for the agent and set its `actor_type` to `agent` (the default is `person`), so its work is easy
+to tell apart and you can give it only the roles it needs. Changes by that user carry `actor_type: agent` in the
+record timeline (shown as "AI agent" in the web interface) and in the `data` of record CloudEvents, next to `via`.
+`actor_type` changes no permissions. A staff user with the role `agent` can work on cases; a user without roles sees almost nothing.
 The access-control model ([07](07-access-control-model.md)) applies unchanged: there are no separate MCP
 permissions.
 

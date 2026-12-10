@@ -122,11 +122,14 @@ events:
     "table": "case",
     "id": "8d3f…",
     "actor": "u-fatima",
+    "actor_type": "person",
     "record": { "number": "CS0000042", "status": "in_progress", "priority": "2", "...": "..." },
     "changes": { "status": { "from": "new", "to": "in_progress" } }
   }
 }
 ```
+
+`actor_type` is `person` or `agent` (an AI agent's user, see [MCP](mcp.md)); it is absent when a system process made the change, such as an SLA or CRM synchronisation. Consumers that do not know it can ignore it.
 
 `traceparent` is the CloudEvents extension for tracing: the trace of the request that made the change. A broker or consumer with OpenTelemetry can use it to follow the chain from request to workflow. The extension is only present when there was a trace, that is when the caller sent a `traceparent` or when Servry exports traces itself.
 

@@ -108,6 +108,7 @@ export class EventBus {
     row: Row,
     actor: string,
     changes?: Record<string, { from: unknown; to: unknown }>,
+    actorType?: 'person' | 'agent',
   ): Promise<void> {
     if (!this.enabled || this.muted) return;
     const def = this.p.schema.get(table);
@@ -117,7 +118,8 @@ export class EventBus {
     await this.emit({
       type: `${EVENT_TYPE_PREFIX}.${table}.${action}`,
       subject: `${table}/${row.id}`,
-      data: { table, id: row.id, actor, record, ...(changes ? { changes } : {}) },
+      // actor_type (T30) is an addition: 'agent' for an AI agent's user, 'person' for a person, absent for system processes.
+      data: { table, id: row.id, actor, ...(actorType ? { actor_type: actorType } : {}), record, ...(changes ? { changes } : {}) },
     });
   }
 

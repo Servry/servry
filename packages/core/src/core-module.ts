@@ -36,6 +36,19 @@ export const coreModule: ServryModule = {
             { value: 'system', label: 'System' },
           ],
         },
+        // Whether a person or an AI agent works under this user (T30). Independent of kind: an agent can work as staff
+        // or for a customer. It changes no permissions; it marks the agent's work in the timeline and in events.
+        {
+          name: 'actor_type',
+          type: 'choice',
+          label: 'Person or agent',
+          required: true,
+          default: 'person',
+          choices: [
+            { value: 'person', label: 'Person' },
+            { value: 'agent', label: 'AI agent' },
+          ],
+        },
         { name: 'roles', type: 'json', label: 'Roles', default: [] },
         { name: 'active', type: 'boolean', label: 'Active', default: true },
         { name: 'api_token_hash', type: 'string', label: 'Token hash', secret: true },

@@ -1,7 +1,7 @@
 # T30 — Agents as their own kind of user
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 1.0 · milestone workspace and channels
 depends on: T24
 

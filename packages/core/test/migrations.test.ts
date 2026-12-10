@@ -83,7 +83,7 @@ test('Pending migrations run once, in order, and are recorded', async (t) => {
   const list = [migration(1, 'first'), migration(2, 'second')];
   const first = await start(t, target, list);
   assert.deepEqual(ran, ['1-first', '2-second']);
-  const rows = await first.store.all(`SELECT "module", "number", "name", "checksum", "servry_version" FROM "_servry_migration" ORDER BY "number"`);
+  const rows = await first.store.all(`SELECT "module", "number", "name", "checksum", "servry_version" FROM "_servry_migration" WHERE "module" <> 'core' ORDER BY "number"`);
   assert.deepEqual(
     rows.map((r) => [r.module, Number(r.number), r.name, r.checksum, r.servry_version]),
     [
@@ -141,7 +141,7 @@ test('A failing migration stops start-up and is not recorded', async (t) => {
     /Migration widgets 0001 \(broken\) failed: boom/,
   );
   const p = await start(t, target, [], '1.0.0');
-  assert.equal((await p.store.all(`SELECT * FROM "_servry_migration"`)).length, 0);
+  assert.equal((await p.store.all(`SELECT * FROM "_servry_migration" WHERE "module" <> 'core'`)).length, 0);
   if (testDbKind() !== 'mysql') {
     // In a transaction, the partial work is rolled back with it. MySQL migrations must be safe to run again instead.
     assert.equal((await p.store.all(`SELECT * FROM "widget"`)).length, 0);
@@ -170,7 +170,7 @@ test('Applied migrations of a module that is not loaded do not block start-up', 
   await (await start(t, target, [migration(1, 'first')], '1.0.0')).close();
   const p = await Platform.create({ ...target, modules: [coreModule], version: '1.0.0' });
   t.after(() => p.close());
-  const status = await migrationStatus(p.store, [{ name: 'core', migrations: [] }], '1.0.0');
+  const status = await migrationStatus(p.store, [{ name: 'core', migrations: coreModule.migrations ?? [] }], '1.0.0');
   assert.deepEqual(status.problems, []);
   assert.deepEqual(status.otherModules.map((m) => [m.module, m.number, m.state]), [['widgets', 1, 'module-not-loaded']]);
 });

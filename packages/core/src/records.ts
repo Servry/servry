@@ -41,9 +41,13 @@ export interface TimelineEntry {
 
 type NameCache = Map<string, string | null>;
 
-/** Adds the channel (such as 'mcp') to timeline data, so the audit shows how a change was made. */
+/**
+ * Adds the channel (such as 'mcp') and, for an AI agent, actor_type 'agent' to timeline data, so the audit shows
+ * how a change was made and whether an agent made it.
+ */
 function withVia(s: Subject, data: Record<string, unknown>): Record<string, unknown> {
-  return s.via ? { ...data, via: s.via } : data;
+  const out = s.via ? { ...data, via: s.via } : data;
+  return s.actorType === 'agent' ? { ...out, actor_type: 'agent' } : out;
 }
 
 function same(f: FieldDef, a: unknown, b: unknown): boolean {
@@ -245,7 +249,7 @@ export class RecordService {
         }
       }
       await this.p.addTimeline(table, row.id, 'created', String(row.created_by ?? s.id), withVia(s, { fields: logged }), row.created_at);
-      await this.p.events.recordChanged(table, 'created', row, String(row.created_by ?? s.id));
+      await this.p.events.recordChanged(table, 'created', row, String(row.created_by ?? s.id), undefined, s.actorType);
       await this.hooks(table, 'afterCreate', { ...ctx, row });
       return this.presentAfterWrite(s, table, row.id);
     });
@@ -301,7 +305,7 @@ export class RecordService {
       }
       if (Object.keys(changes).length) {
         await this.p.addTimeline(table, id, 'updated', s.id, withVia(s, { changes }));
-        await this.p.events.recordChanged(table, 'updated', next, s.id, changes);
+        await this.p.events.recordChanged(table, 'updated', next, s.id, changes, s.actorType);
       }
       await this.hooks(table, 'afterUpdate', { ...ctx, row: next });
       return this.presentAfterWrite(s, table, id);
@@ -328,7 +332,7 @@ export class RecordService {
       await this.hooks(table, 'beforeDelete', ctx);
       await this.p.store.run(`DELETE FROM ${q(table)} WHERE "id" = ?`, [id]);
       await this.p.addTimeline(table, id, 'deleted', s.id, withVia(s, { display: def.display ? current[def.display] : null }));
-      await this.p.events.recordChanged(table, 'deleted', current, s.id);
+      await this.p.events.recordChanged(table, 'deleted', current, s.id, undefined, s.actorType);
       await this.hooks(table, 'afterDelete', ctx);
     });
   }

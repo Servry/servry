@@ -7,6 +7,7 @@
 //   import * as m0001 from './0001-convert-sla-state.ts';
 //   export const migrations = [defineMigration(new URL('./0001-convert-sla-state.ts', import.meta.url), m0001)];
 
-import type { Migration } from '../migrations.ts';
+import { defineMigration, type Migration } from '../migrations.ts';
+import * as m0001 from './0001-user-actor-type.ts';
 
-export const migrations: Migration[] = [];
+export const migrations: Migration[] = [defineMigration(new URL('./0001-user-actor-type.ts', import.meta.url), m0001)];
