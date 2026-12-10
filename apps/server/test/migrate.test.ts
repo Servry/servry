@@ -49,7 +49,9 @@ test('migrate-status lists the modules, the schema_version and whether Servry ca
   assert.equal(text.code, 0, text.out);
   assert.match(text.out, new RegExp(`^Servry ${SERVRY_VERSION.replace(/\./g, '\\.')}$`, 'm'));
   assert.match(text.out, new RegExp(`schema_version: ${SERVRY_VERSION.replace(/\./g, '\\.')}`));
-  for (const { name: m } of await loadModules()) assert.match(text.out, new RegExp(`^${m}\\n  \\(no migrations\\)`, 'm'));
+  // Core has migrations of its own (0001 since T30); every module is listed with its applied migrations or none.
+  assert.match(text.out, /^core\n  applied  0001 user-actor-type/m);
+  for (const { name: m } of await loadModules()) assert.match(text.out, new RegExp(`^${m}\\n  (\\(no migrations\\)|applied )`, 'm'));
   assert.match(text.out, /Servry can start; the database is up to date\./);
 
   const json = run(['migrate-status', '--json'], target.env);
@@ -65,19 +67,19 @@ test('The server refuses a newer database with a clear message and a non-zero ex
   await onStore(target, async (sql) => {
     await sql(`UPDATE "_servry_meta" SET "value" = '99.1.0' WHERE "key" = 'schema_version'`);
     await sql(
-      `INSERT INTO "_servry_migration" ("module", "number", "name", "checksum", "applied_at", "servry_version") VALUES ('core', 1, 'from-the-future', 'abc', '2030-01-01T00:00:00.000Z', '99.1.0')`,
+      `INSERT INTO "_servry_migration" ("module", "number", "name", "checksum", "applied_at", "servry_version") VALUES ('core', 99, 'from-the-future', 'abc', '2030-01-01T00:00:00.000Z', '99.1.0')`,
     );
   });
 
   const status = run(['migrate-status'], target.env);
   assert.equal(status.code, 1, status.out);
-  assert.match(status.out, /applied  0001 from-the-future .*UNKNOWN TO THIS VERSION/);
+  assert.match(status.out, /applied  0099 from-the-future .*UNKNOWN TO THIS VERSION/);
   assert.match(status.out, /Servry would refuse to start on this database:/);
 
   const server = run([], target.env);
   assert.equal(server.code, 1, server.out);
   assert.match(server.out, /Servry cannot start on this database/);
-  assert.match(server.out, /Migration core 0001 \(from-the-future\) was applied by Servry 99\.1\.0/);
+  assert.match(server.out, /Migration core 0099 \(from-the-future\) was applied by Servry 99\.1\.0/);
   assert.match(server.out, /Start Servry 99\.1 or later, or restore the backup made before the upgrade/);
   assert.doesNotMatch(server.out, /is running at/, 'the server did not start listening');
 });

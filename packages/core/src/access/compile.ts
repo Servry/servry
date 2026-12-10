@@ -19,6 +19,8 @@ export interface Subject {
   system?: boolean;
   /** The channel the request came through when it is not the REST API or web interface, such as 'mcp'. Recorded in the timeline. */
   via?: string;
+  /** 'agent' when an AI agent works under this user (T30); recorded in the timeline and in CloudEvents. */
+  actorType?: 'person' | 'agent';
 }
 
 export const MAX_DEPTH = 4;

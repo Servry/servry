@@ -1039,6 +1039,13 @@
           "system"
         ]
       },
+      "actor_type": {
+        "type": "choice",
+        "choices": [
+          "person",
+          "agent"
+        ]
+      },
       "roles": {
         "type": "json"
       },

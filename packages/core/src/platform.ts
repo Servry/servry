@@ -341,6 +341,7 @@ export class Platform {
       roles: [...roles],
       groups: [],
       attrs: { kind: user.kind, email: user.email },
+      actorType: user.actor_type === 'agent' ? 'agent' : 'person',
     };
     for (const e of this.enrichers) await e(subject, this);
     subject.roles = [...new Set(subject.roles)];
