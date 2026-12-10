@@ -4,7 +4,7 @@ At the end of this chapter Servry runs with PostgreSQL, and you have a first adm
 Pick **one** of the three ways. All details and the other variants (an existing database with Compose, SQLite)
 are in [Installation](../installation.md).
 
-Use a fixed version, never `latest`: `1.0.0-alpha.12` in the examples below. The
+Use a fixed version, never `latest`: `1.0.0-beta.1` in the examples below. The
 [releases page](https://github.com/Servry/servry/releases) lists the versions; images and charts are signed (see
 [Verify a release](../releasing.md#verify-a-release)).
 
@@ -35,7 +35,7 @@ waits until it is healthy and creates the first administrator. It works with `sh
 
 ```bash
 mkdir servry && cd servry           # the installation lives in this folder
-curl -fsSLO https://raw.githubusercontent.com/Servry/servry/v1.0.0-alpha.12/install.sh
+curl -fsSLO https://raw.githubusercontent.com/Servry/servry/v1.0.0-beta.1/install.sh
 less install.sh                     # read what it does before you run it
 sh install.sh --email you@example.org
 ```
@@ -56,7 +56,7 @@ do the installation, see [installing with an AI agent](agent.md).
 
    ```bash
    mkdir servry && cd servry
-   V=v1.0.0-alpha.12
+   V=v1.0.0-beta.1
    curl -fsSLO "https://raw.githubusercontent.com/Servry/servry/$V/compose.yaml"
    curl -fsSL -o .env "https://raw.githubusercontent.com/Servry/servry/$V/.env.example"
    ```
@@ -66,7 +66,7 @@ do the installation, see [installing with an AI agent](agent.md).
    ```bash
    grep -v '^SERVRY_DB_PASSWORD=' .env > .env.new
    echo "SERVRY_DB_PASSWORD=$(openssl rand -hex 32)" >> .env.new
-   echo "SERVRY_VERSION=1.0.0-alpha.12" >> .env.new
+   echo "SERVRY_VERSION=1.0.0-beta.1" >> .env.new
    mv .env.new .env
    chmod 600 .env
    ```
@@ -110,11 +110,11 @@ Needs Kubernetes 1.29 or newer, Helm 3.8 or newer and a default StorageClass. Op
    ```bash
    kubectl create namespace servry
    kubectl config set-context --current --namespace servry
-   helm install servry oci://ghcr.io/servry/charts/servry --version 0.1.12 --set database.mode=simple
+   helm install servry oci://ghcr.io/servry/charts/servry --version 0.1.13 --set database.mode=simple
    kubectl rollout status deploy/servry --timeout 5m
    ```
 
-   The chart version (`0.1.12`) belongs to Servry `1.0.0-alpha.12`; `helm show chart` shows the `appVersion`.
+   The chart version (`0.1.13`) belongs to Servry `1.0.0-beta.1`; `helm show chart` shows the `appVersion`.
    With CloudNativePG installed, the chart creates a `Cluster`; otherwise it runs one PostgreSQL StatefulSet with a
    generated password and a private CA.
 
@@ -140,7 +140,7 @@ When you already run PostgreSQL 14 or newer, or MySQL 8.0.17 or newer (for examp
 that may create tables in it, and a file with the user's password, then:
 
 ```bash
-docker run --rm -it --user "$(id -u)" -v "$PWD:/work" -w /work ghcr.io/servry/servry:1.0.0-alpha.12 \
+docker run --rm -it --user "$(id -u)" -v "$PWD:/work" -w /work ghcr.io/servry/servry:1.0.0-beta.1 \
   node /app/apps/server/src/setup.ts
 ```
 
