@@ -10,6 +10,13 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-alpha.12] - 2026-12-10
+
+### Added
+
+- AI agents as their own kind of user (T30): a user has `actor_type` `person` (the default; existing users are set to it by core migration 0001) or `agent`. Changes by an agent's user are marked `actor_type: agent` in the record timeline, shown as "AI agent" in the web interface, and record CloudEvents carry `actor_type` (`person` or `agent`) next to `actor` as a backwards-compatible addition. It grants or removes no permissions. ([#100](https://github.com/Servry/servry/pull/100))
+- Service model contract (T38): the open service model of docs/11 is published in machine-readable form under `spec/service-model/v1/` (classes, relation types, identifier schemes and JSON Schemas for a configuration item and a relation). The schema registry now reserves the table names `configuration_item`, `ci_class`, `ci_relation`, `ci_relation_type`, `ci_identifier` and `ci_data_source` for the CMDB module and `location` for core; another module that defines one fails at start-up with a clear message. No tables are added. ([#101](https://github.com/Servry/servry/pull/101))
+
 ## [1.0.0-alpha.11] - 2026-12-08
 
 ### Added
