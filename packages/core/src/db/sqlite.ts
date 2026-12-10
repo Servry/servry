@@ -63,6 +63,10 @@ export class SqliteDriver implements DbDriver<Dialect> {
   }
 
   private run(sql: string, params: SqlValue[]): QueryResult {
+    // A deferred BEGIN takes the write lock only at the first write. In WAL mode, when another process (such as
+    // `cli.ts create-admin` next to a running server) wrote in between, that upgrade fails at once with
+    // SQLITE_BUSY and busy_timeout does not help. BEGIN IMMEDIATE takes the write lock up front and waits for it.
+    if (sql === 'BEGIN' && !this.readOnly) sql = 'BEGIN IMMEDIATE';
     try {
       const s = this.stmt(sql);
       if (s.columns().length) return { rows: s.all(...params) as Row[], affected: 0 };
