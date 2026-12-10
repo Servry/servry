@@ -13,7 +13,7 @@ spec:
   groups:
     - name: servry
       rules:
-        - alert: ServryEventsAchterstand
+        - alert: ServryEventsBacklog
           expr: servry_outbox_oldest_pending_age_seconds{namespace="{{ .Release.Namespace }}"} > 300
           for: 10m
           labels:
@@ -21,14 +21,14 @@ spec:
           annotations:
             summary: Servry events have not been delivered for more than 5 minutes
             description: Check that the receiver (broker or Kafka Bridge) is reachable. Nothing is lost; the events wait in the outbox.
-        - alert: ServryEventsOpgegeven
+        - alert: ServryEventsDead
           expr: increase(servry_events_dead_total{namespace="{{ .Release.Namespace }}"}[15m]) > 0
           labels:
             severity: warning
           annotations:
             summary: Servry gave up on events after repeated failed deliveries
             description: See the _outbox table (status dead, column last_error).
-        - alert: ServryServerfouten
+        - alert: ServryServerErrors
           expr: |
             sum(rate(servry_http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
               / sum(rate(servry_http_requests_total{namespace="{{ .Release.Namespace }}"}[5m])) > 0.05
