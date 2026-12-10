@@ -44,7 +44,7 @@ Important metrics:
   `docker compose exec servry node -e "fetch('http://127.0.0.1:9464/metrics').then(r=>r.text()).then(console.log)"`.
 - **Helm:** pods carry `prometheus.io/scrape` annotations. With the Prometheus Operator, set
   `metrics.serviceMonitor.enabled: true`, and `metrics.prometheusRule.enabled: true` for ready-made alerts on the
-  event backlog, given-up events and server errors.
+  event backlog (`ServryEventsBacklog`), given-up events (`ServryEventsDead`) and server errors (`ServryServerErrors`).
 
 ## Logs
 
