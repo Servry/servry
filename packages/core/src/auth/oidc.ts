@@ -364,6 +364,15 @@ function claimValues(claims: JwtClaims, name: string): string[] {
  * system actions (like the create-admin command), so they go through RecordService with SYSTEM_SUBJECT and appear
  * on the timeline and as events like every other change.
  */
+/**
+ * A short, stable reference to a subject for logs: the first 12 hex characters of its SHA-256. It lets an operator
+ * match a refused sign-in to a user (`printf %s '<sub>' | sha256sum | cut -c1-12`) without writing the subject,
+ * which may be personal data such as an e-mail address, to the log.
+ */
+export function subjectRef(sub: string): string {
+  return createHash('sha256').update(sub).digest('hex').slice(0, 12);
+}
+
 export async function linkUser(platform: Platform, cfg: OidcConfig, claims: JwtClaims, interactive: boolean): Promise<string | null> {
   const sub = cfg.subjectClaim === 'sub' ? claims.sub : claims[cfg.subjectClaim];
   if (typeof sub !== 'string' || !sub) {
@@ -380,13 +389,17 @@ export async function linkUser(platform: Platform, cfg: OidcConfig, claims: JwtC
     }
   }
   if (found.length > 1) {
-    log.warn('OIDC sign-in refused: more than one Servry user is linked to the same subject');
+    log.warn('OIDC sign-in refused: more than one Servry user is linked to the same subject', {
+      'servry.oidc.subject_ref': subjectRef(sub),
+    });
     return null;
   }
   let user = found[0];
   if (!user) {
     if (!interactive || !cfg.autoCreate) {
-      log.info('OIDC sign-in refused: no Servry user is linked to this subject');
+      log.info(`OIDC sign-in refused: no Servry user is linked to this subject${interactive ? ' and automatic creation is off' : ''}`, {
+        'servry.oidc.subject_ref': subjectRef(sub),
+      });
       return null;
     }
     const name = [claims.name, claims.preferred_username, claims.email].find((v) => typeof v === 'string' && v.trim());
@@ -398,6 +411,7 @@ export async function linkUser(platform: Platform, cfg: OidcConfig, claims: JwtC
       oidc_subject: sub,
     });
   } else if (!user.active) {
+    log.info('OIDC sign-in refused: the linked Servry user is deactivated', { 'servry.user': String(user.id) });
     return null;
   } else if (interactive && cfg.roleMap) {
     const roles = mappedRoles(cfg, claims);
