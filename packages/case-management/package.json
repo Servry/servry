@@ -1,6 +1,6 @@
 {
   "name": "@servry/case-management",
-  "version": "1.0.0-alpha.12",
+  "version": "1.0.0-beta.1",
   "description": "Case Management for Servry: accounts, contacts, contracts, cases and SLAs.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -8,6 +8,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@servry/core": "1.0.0-alpha.12"
+    "@servry/core": "1.0.0-beta.1"
   }
 }

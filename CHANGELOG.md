@@ -10,6 +10,21 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-beta.1] - 2026-12-10
+
+### Upgrade notes
+
+- The alerts in the Helm chart's PrometheusRule (`metrics.prometheusRule.enabled`) have English names, in line with the project language: `ServryEventsAchterstand` is now `ServryEventsBacklog`, `ServryEventsOpgegeven` is now `ServryEventsDead` and `ServryServerfouten` is now `ServryServerErrors`. Expressions, labels, annotations and metric names are unchanged. If your Alertmanager routes, inhibitions or silences match on `alertname`, update them to the new names when you upgrade. ([#104](https://github.com/Servry/servry/pull/104))
+
+### Changed
+
+- **Breaking:** The alerts in the Helm chart's PrometheusRule (`metrics.prometheusRule.enabled`) have English names, in line with the project language: `ServryEventsAchterstand` is now `ServryEventsBacklog`, `ServryEventsOpgegeven` is now `ServryEventsDead` and `ServryServerfouten` is now `ServryServerErrors`. Expressions, labels, annotations and metric names are unchanged. If your Alertmanager routes, inhibitions or silences match on `alertname`, update them to the new names when you upgrade. ([#104](https://github.com/Servry/servry/pull/104))
+- OIDC sign-in: the log now says why a sign-in was refused in every case, including a deactivated user (with its Servry id in `servry.user`), and carries `servry.oidc.subject_ref`, the first 12 hex characters of the SHA-256 of the subject, so an operator can match a refusal to a subject without the subject (often an e-mail address) being logged. docs/sign-in.md lists the messages and what to do. ([#105](https://github.com/Servry/servry/pull/105))
+
+### Fixed
+
+- SQLite: a transaction now takes the write lock at its start (`BEGIN IMMEDIATE`) and waits for it up to the busy timeout. Before, a second process writing to the same database file, such as `cli.ts create-admin` right after the server started, could fail at once with "database is locked". PostgreSQL and MySQL are unchanged. ([#103](https://github.com/Servry/servry/pull/103))
+
 ## [1.0.0-alpha.12] - 2026-12-10
 
 ### Added
