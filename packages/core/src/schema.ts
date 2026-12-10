@@ -108,12 +108,31 @@ export const SYSTEM_FIELDS: FieldDef[] = [
 
 const NAME = /^[a-z][a-z0-9_]*$/;
 
+/**
+ * Table names reserved for the service model (docs/11-service-model.md), with the modules
+ * that may define them. No other module may take these names, so the CMDB in 2.0 needs no
+ * renaming or migration of 1.x data.
+ */
+export const RESERVED_TABLES: Readonly<Record<string, readonly string[]>> = {
+  configuration_item: ['cmdb'],
+  ci_class: ['cmdb'],
+  ci_relation: ['cmdb'],
+  ci_relation_type: ['cmdb'],
+  ci_identifier: ['cmdb'],
+  ci_data_source: ['cmdb'],
+  location: ['core'],
+};
+
 export class SchemaRegistry {
   private tables = new Map<string, TableDef>();
 
   define(def: TableDef, module: string): void {
     if (!NAME.test(def.name)) throw new Error(`Invalid table name: '${def.name}'`);
     if (this.tables.has(def.name)) throw new Error(`Table '${def.name}' is already defined`);
+    const owners = Object.hasOwn(RESERVED_TABLES, def.name) ? RESERVED_TABLES[def.name] : undefined;
+    if (owners && !owners.includes(module)) {
+      throw new Error(`Table name '${def.name}' is reserved for module '${owners.join("' or '")}' (see docs/11-service-model.md); module '${module}' cannot define it`);
+    }
     const table: TableDef = { ...def, module, fields: [], computed: [...(def.computed ?? [])] };
     this.tables.set(def.name, table);
     this.addFields(def.name, [...SYSTEM_FIELDS, ...def.fields]);

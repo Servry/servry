@@ -2,6 +2,8 @@
 
 Status: **draft specification, version 1**. The CMDB itself is built for [Servry 2.0](09-target-architecture-and-releases.md#servry-20--assurance-and-automation). This page fixes its contract before 1.0, so that 1.x adds nothing that a later CMDB would have to rename or migrate. See [decision 13](06-risks-and-decisions.md#13-service-model--decided-own-open-specification-with-csdm-layers) and tasks [T38](../tasks/T38-service-model-contract.md) (1.0) and [T39](../tasks/T39-cmdb-core.md) (2.0).
 
+The machine-readable form of version 1 is in [`spec/service-model/v1/`](../spec/service-model/v1/): `classes.json`, `relation-types.json`, `identifier-schemes.json`, and JSON Schemas (2020-12) for a configuration item and a relation as they are exchanged. A test (`scripts/service-model-spec.test.ts`) keeps those files and this page in step; change both together.
+
 ## Why an own specification
 
 Service management tools describe the same things: what an organisation offers, which applications and platforms deliver it, and which resources those run on. The most widely used layering for this is the Common Service Data Model (CSDM) of ServiceNow. It is useful as a shared vocabulary, but it is a vendor publication and not an open standard. Servry therefore:

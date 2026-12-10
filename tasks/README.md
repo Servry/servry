@@ -68,7 +68,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T28](T28-release-pipeline.md) | Release pipeline: versioning, changelog and signed artifacts | before milestone TM Forum edge | — (can start now) | done |
 | [T29](T29-migration-registry.md) | Migration registry, downgrade protection and upgrade test | milestone production-ready | T01 | done |
 | [T27](T27-documentation-1.0.md) | Documentation for Servry 1.0: install, operate, upgrade | last step | T05, T06, T07, T12, T16 | done |
-| [T30](T30-agent-identity.md) | Agents as their own kind of user | milestone workspace and channels | T24 | review |
+| [T30](T30-agent-identity.md) | Agents as their own kind of user | milestone workspace and channels | T24 | done |
 | [T31](T31-propose-and-confirm.md) | Propose and confirm: a person approves an agent's change | Servry 1.x | T30 | open |
 | [T32](T32-a2a-agent-card.md) | A2A: agents pick up work from queues | Servry 1.x | T30 | open |
 | [T33](T33-agent-observability-and-limits.md) | Agent observability and limits | Servry 1.x | T30 | open |
@@ -76,7 +76,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T35](T35-consumer-customers.md) | Consumers as customers: a case without an account | milestone workspace and channels | T19 | done |
 | [T36](T36-reference-lookup.md) | Search fields for references, with search in the CRM | milestone workspace and channels | T35 | done |
 | [T37](T37-demo-scenarios.md) | Demo data scenarios for an installation | milestone workspace and channels | T35 | done |
-| [T38](T38-service-model-contract.md) | Fix the service model contract before 1.0 | milestone workspace and channels | — | open |
+| [T38](T38-service-model-contract.md) | Fix the service model contract before 1.0 | milestone workspace and channels | — | done |
 | [T39](T39-cmdb-core.md) | CMDB and service model in Core | Servry 2.0 | T38 | open |
 
 ## Adding a new task

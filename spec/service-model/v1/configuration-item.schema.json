@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://servry.org/spec/service-model/v1/configuration-item.schema.json",
+  "title": "Configuration item",
+  "description": "A configuration item as exchanged (Servry service model 1.0.0). References are ids.",
+  "x-servry-version": "1.0.0",
+  "type": "object",
+  "required": [
+    "name",
+    "class"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "class": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
+    },
+    "layer": {
+      "enum": [
+        "business",
+        "design",
+        "technical",
+        "resource"
+      ]
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "lifecycle": {
+      "enum": [
+        "planned",
+        "in_build",
+        "active",
+        "suspended",
+        "retiring",
+        "retired"
+      ]
+    },
+    "operational_status": {
+      "enum": [
+        "operational",
+        "degraded",
+        "down",
+        "maintenance",
+        "unknown"
+      ]
+    },
+    "environment": {
+      "enum": [
+        "production",
+        "acceptance",
+        "test",
+        "development",
+        "disaster_recovery",
+        null
+      ]
+    },
+    "account": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "account id"
+    },
+    "contact": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "contact id"
+    },
+    "support_group": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "group id"
+    },
+    "owner": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "user id"
+    },
+    "location": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "location id"
+    },
+    "sla_policy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "sla_policy id"
+    },
+    "version": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "start_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "end_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Class-specific attributes, validated against the class's attribute_schema"
+    },
+    "external_source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "external_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "last_seen_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "attribute_sources": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "identifiers": {
+      "type": "array",
+      "description": "ci_identifier rows of this CI",
+      "items": {
+        "type": "object",
+        "required": [
+          "scheme",
+          "value"
+        ],
+        "properties": {
+          "scheme": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

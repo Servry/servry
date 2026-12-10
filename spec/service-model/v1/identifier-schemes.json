@@ -1,0 +1,64 @@
+{
+  "$comment": "Servry service model, see docs/11-service-model.md. Licence: AGPL-3.0-or-later.",
+  "specification": "servry-service-model",
+  "version": "1.0.0",
+  "kind": "identifier-schemes",
+  "description": "Identifier schemes for identification; one ci_identifier row per (scheme, value).",
+  "schemes": [
+    {
+      "name": "serial_number",
+      "value": "Manufacturer serial, prefixed by the manufacturer: <manufacturer>:<serial>",
+      "normalisation": "lower case, trimmed"
+    },
+    {
+      "name": "asset_tag",
+      "value": "The organisation's own asset number",
+      "normalisation": "trimmed"
+    },
+    {
+      "name": "mac_address",
+      "value": "A network interface's MAC",
+      "normalisation": "lower case, colon-separated"
+    },
+    {
+      "name": "fqdn",
+      "value": "Fully qualified domain name",
+      "normalisation": "lower case, no trailing dot"
+    },
+    {
+      "name": "cloud_resource_id",
+      "value": "The provider's resource identifier",
+      "normalisation": "as reported"
+    },
+    {
+      "name": "kubernetes_uid",
+      "value": "metadata.uid of a Kubernetes object",
+      "normalisation": "as reported"
+    },
+    {
+      "name": "purl",
+      "value": "Package URL of a software installation, with its host",
+      "normalisation": "as specified by purl"
+    },
+    {
+      "name": "imei",
+      "value": "Mobile device identifier",
+      "normalisation": "digits only"
+    },
+    {
+      "name": "iccid",
+      "value": "SIM identifier",
+      "normalisation": "digits only"
+    },
+    {
+      "name": "msisdn",
+      "value": "Subscriber number",
+      "normalisation": "digits only, E.164 without +"
+    },
+    {
+      "name": "external",
+      "value": "<source>:<id> for a source that has its own ids",
+      "normalisation": "as reported"
+    }
+  ]
+}
