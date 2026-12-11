@@ -9,9 +9,10 @@ deadlines, and who may see what. It runs on infrastructure you control, stores e
 database, and connects to other tools only through open standards. Every module is free under the
 AGPL-3.0-or-later; there is no closed enterprise edition.
 
-**Status:** early development, heading for the first alpha (`1.0.0-alpha.1`). Not ready for production use
-yet. **Try it** with the [quickstart](docs/quickstart.md), and share what you find in an
-[issue](https://github.com/Servry/servry/issues/new/choose).
+**Status:** beta. [`1.0.0-beta.1`](https://github.com/Servry/servry/releases) is out: every feature planned for 1.0
+is in, and the road to 1.0 is about feedback and fixes. Not recommended for production use until 1.0.
+**Try it** with the [quickstart](docs/quickstart.md) or the [installation guide](docs/guide/1-install.md), and
+share what you find in an [issue](https://github.com/Servry/servry/issues/new/choose).
 
 ## See it in action
 
