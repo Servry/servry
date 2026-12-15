@@ -16,6 +16,14 @@ share what you find in an [issue](https://github.com/Servry/servry/issues/new/ch
 
 ## See it in action
 
+[![A 78-second animated introduction to Servry: open standards at every edge, AI agents under the same permissions, modules and an end-to-end test on every change](docs/media/servry-product-animation-poster.jpg)](docs/media/servry-product-animation.mp4)
+
+**[▶ Watch the 78-second introduction (with voice-over)](docs/media/servry-product-animation.mp4)**: what Servry
+does and what sets it apart: one permission model that explains itself, AI agents from any vendor through MCP,
+open standards such as CloudEvents, OIDC, SCIM and TM Forum Open APIs, automation from Temporal, Flowable,
+Operaton or n8n, modules you choose, and an [end-to-end test](docs/proving-it-works.md) on every change. Voice:
+Kokoro TTS (Apache-2.0); the music was generated for the video.
+
 [![A 2½-minute tour of Servry: an agent logs a case, the SLA starts, a customer sees only what they may see, and the permission rules explain why](docs/media/servry-demo-preview.gif)](docs/media/servry-demo.mp4)
 
 **[▶ Watch the full product tour (2½ min, no sound, English captions)](docs/media/servry-demo.mp4)**: an agent
