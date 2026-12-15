@@ -210,6 +210,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [Database migrations](docs/migrations.md) | How migrations and upgrades work |
 | [Releasing](docs/releasing.md) | Versioning, changelog and signed release artifacts |
 | [Issue intake](docs/issue-intake.md) | How an issue moves forward |
+| [How we prove it works](docs/proving-it-works.md) | The end-to-end journey in CI, from a customer's report to resolution through REST, TMF621, MCP and CloudEvents, and what checks each promise |
 
 ## Licence
 
