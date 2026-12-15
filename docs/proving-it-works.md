@@ -2,7 +2,8 @@
 
 Servry makes a few promises: one permission model behind every interface, open standards at every edge, and AI
 agents that work as accountable users. This page says how each promise is checked, so you can verify it yourself
-instead of taking our word for it. Every check below runs on every pull request in CI.
+instead of taking our word for it. Every check below runs in CI on every pull request, except the
+upgrade test, which runs in the release workflow. The image smoke test runs on every pull request and again at release.
 
 ## The end-to-end journey
 
@@ -39,8 +40,8 @@ node --test apps/server/test/e2e-journey.test.ts
 |---|---|
 | One rule is both the SQL filter and the record check | Tests in `packages/core/test/` for the policy engine, and the portal tests in [`apps/server/test/portal.test.ts`](../apps/server/test/portal.test.ts) |
 | The same SQL works in SQLite, PostgreSQL and MySQL | The `test-postgres` and `test-mysql` CI jobs, which run the storage tests against several server versions |
-| The container image and the Helm chart start and answer | The smoke test in [`scripts/ci/smoke-test.sh`](../scripts/ci/smoke-test.sh), run against the image in CI and in every release |
-| Upgrades keep existing data | The upgrade test from the previous release, see [migrations](migrations.md) |
+| The container image and the Helm chart start and answer | The smoke test in [`scripts/ci/smoke-test.sh`](../scripts/ci/smoke-test.sh), run against the image on every pull request and again in every release |
+| Upgrades keep existing data | The upgrade test from the previous release, run in the release workflow; see [migrations](migrations.md) |
 | TM Forum APIs follow their specifications | Tests in `packages/tmf-api/test/` |
 | MCP follows the protocol and the user's permissions | [`packages/case-management/test/mcp.test.ts`](../packages/case-management/test/mcp.test.ts) |
 | Events are delivered in order, retried, and never lost in a failed change | [`apps/server/test/events.test.ts`](../apps/server/test/events.test.ts) |
