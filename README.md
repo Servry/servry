@@ -69,9 +69,9 @@ permission rules gave access. All data in the video is fictional demo data from 
   OpenID Connect sign-in, SCIM provisioning and Helm today. No proprietary
   protocols or vendor SDKs. See [cloud-native integrations](docs/08-cloud-native-integrations.md).
 - **What works today and what is next.** Servry Core, Case Management, CRM connectors and the first TM Forum
-  Open APIs work on SQLite, PostgreSQL and MySQL, with sign-in through OpenID Connect, email in and out, notifications and a knowledge base. The requester portal and more are listed
-  under [Not built yet](#not-built-yet); the [roadmap](docs/09-target-architecture-and-releases.md) shows
-  what Servry 1.0, 2.0 and 3.0 will contain.
+  Open APIs work on SQLite, PostgreSQL and MySQL, with sign-in through OpenID Connect, email in and out,
+  notifications, a knowledge base and a requester portal. What is still missing is listed under
+  [Not built yet](#not-built-yet); the [roadmap](docs/09-target-architecture-and-releases.md) shows what Servry 1.0, 2.0 and 3.0 will contain.
 
 People who know platforms such as ServiceNow will recognise the scope: one shared platform with service desk,
 customer service and IT service management on top. Servry is not a copy of any product. It takes its own
@@ -178,8 +178,7 @@ for the pattern.
 
 ### Not built yet
 
-Reporting, a dedicated requester portal, translations of the user interface into other
-languages, and an admin UI for permission rules. Most of these are planned for Servry 1.0 in [the backlog](tasks/README.md).
+Reporting, translations of the user interface into other languages, and an admin UI for permission rules. Most of these are planned for Servry 1.0 in [the backlog](tasks/README.md).
 
 ## Contributing
 

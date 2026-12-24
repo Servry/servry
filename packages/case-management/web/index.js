@@ -7,7 +7,7 @@ const OPEN = ['new', 'in_progress', 'awaiting_customer'];
 
 export default function register(kit) {
   const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, label, display } = kit;
-  const { fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel, attachmentsPanel } = kit;
+  const { drafts, fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel, attachmentsPanel } = kit;
 
   const requester = () => hasRole('customer') && !hasRole('staff');
   kit.nav('case', { order: 10, href: '#/cases', label: () => (requester() ? 'My cases' : 'Cases') });
@@ -101,8 +101,8 @@ export default function register(kit) {
     const [row, notes, timeline] = await Promise.all([
       api('GET', `/api/t/case/${encodeURIComponent(id)}`),
       noteMeta
-        ? api('GET', `/api/t/case_note?${new URLSearchParams({ filter: JSON.stringify({ case: id }), sort: 'created_at', order: 'asc', limit: '200' })}`)
-        : { rows: [] },
+        ? loadNotes(id)
+        : { rows: [], total: 0 },
       api('GET', `/api/t/case/${encodeURIComponent(id)}/timeline`),
     ]);
     const t = tableMeta('case');
@@ -145,7 +145,7 @@ export default function register(kit) {
           'div',
           { class: 'main-col' },
           h('div', { class: 'card' }, h('h2', {}, 'Case'), mainForm),
-          h('div', { class: 'card' }, h('h2', {}, 'Conversation'), notesView(id, notes.rows)),
+          h('div', { class: 'card' }, h('h2', {}, 'Conversation'), notesView(id, notes)),
           h('div', { class: 'card' }, h('h2', {}, 'Files'), attachmentsPanel('case', id, row._access.write.length > 0)),
           h('div', { class: 'card' }, h('h2', {}, 'Timeline'), timelineView('case', row, timeline)),
         ),
@@ -271,13 +271,40 @@ export default function register(kit) {
     return h('div', {}, form, results);
   }
 
-  function notesView(caseId, notes) {
+  /** The newest messages first, so the latest ones always show; `offset` skips the ones already loaded. */
+  const loadNotes = (caseId, offset = 0) =>
+    api('GET', `/api/t/case_note?${new URLSearchParams({ filter: JSON.stringify({ case: caseId }), sort: 'created_at', order: 'desc', limit: '200', offset: String(offset) })}`);
+
+  function notesView(caseId, first) {
     const meta = tableMeta('case_note');
-    const list = h(
-      'div',
-      { class: 'notes' },
-      notes.length
-        ? notes.map((n) =>
+    const loaded = new Map(first.rows.map((n) => [n.id, n])); // newest first; by id, as new messages shift the offset
+    let total = first.total;
+    const earlier = h('button', {
+      type: 'button',
+      onclick: async () => {
+        earlier.disabled = true;
+        try {
+          const more = await loadNotes(caseId, loaded.size);
+          for (const n of more.rows) if (!loaded.has(n.id)) loaded.set(n.id, n);
+          total = more.total;
+          draw();
+        } catch (e) {
+          toast(e.message);
+        }
+        earlier.disabled = false;
+      },
+    });
+    const list = h('div', { class: 'notes' });
+    const draw = () => {
+      const notes = [...loaded.values()].reverse();
+      const left = total - notes.length;
+      earlier.textContent = `Show earlier messages (${left})`;
+      list.replaceChildren(
+        ...(left > 0 ? [earlier] : []),
+        ...(notes.length ? notes.map(noteItem) : [h('p', { class: 'muted' }, 'No messages yet.')]),
+      );
+    };
+    const noteItem = (n) =>
             h(
               'div',
               { class: `note ${n.kind === 'work_note' ? 'work' : ''}` },
@@ -289,10 +316,8 @@ export default function register(kit) {
                 h('span', { class: 'muted', title: fmtDate(n.created_at) }, fmtRelative(n.created_at)),
               ),
               h('div', { class: 'note-body' }, n.body),
-            ),
-          )
-        : h('p', { class: 'muted' }, 'No messages yet.'),
-    );
+            );
+    draw();
     if (!meta?.canCreate) return list;
     const canKind = meta.createFields.includes('kind');
     const placeholder = canKind ? 'Write a reply to the customer or an internal note…' : 'Write a reply…';
@@ -300,6 +325,16 @@ export default function register(kit) {
     const kind = canKind
       ? h('select', { 'aria-label': 'Kind of message' }, h('option', { value: 'comment' }, 'Reply (visible to customer)'), h('option', { value: 'work_note' }, 'Internal note'))
       : null;
+    // Keep what was typed together with its kind: an internal note must never come back as a reply to the customer.
+    const draftKey = `case_note/${caseId}`;
+    const draft = drafts.get(draftKey);
+    if (draft && draft.kind === (kind ? draft.kind : null)) {
+      body.value = draft.text;
+      if (kind) kind.value = draft.kind;
+    }
+    const keepDraft = () => (body.value.trim() ? drafts.set(draftKey, { text: body.value, kind: kind?.value ?? null }) : drafts.remove(draftKey));
+    body.addEventListener('input', keepDraft);
+    kind?.addEventListener('change', keepDraft);
     const err = h('div');
     const form = h(
       'form',
@@ -310,6 +345,7 @@ export default function register(kit) {
           if (!body.value.trim()) return;
           try {
             await api('POST', '/api/t/case_note', { case: caseId, body: body.value, ...(kind ? { kind: kind.value } : {}) });
+            drafts.remove(draftKey);
             toast('Posted');
             rerender();
           } catch (e) {

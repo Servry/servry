@@ -149,7 +149,7 @@ test('modules bring their part of the workspace, served only for loaded modules 
     t.after(() => server.close());
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   };
-  const full = await serve('case-management,crm-connectors');
+  const full = await serve('case-management,crm-connectors,tmf-api,alerts');
   const js = await fetch(`${full}/modules/case-management/index.js`);
   assert.equal(js.status, 200);
   assert.match(js.headers.get('content-type') ?? '', /^text\/javascript/);
@@ -160,7 +160,8 @@ test('modules bring their part of the workspace, served only for loaded modules 
   assert.equal((await fetch(`${full}/modules/case-management/`)).status, 404);
   assert.equal((await fetch(`${full}/modules/case-management/..%2f..%2fpackage.json`)).status, 404);
   assert.equal((await fetch(`${full}/modules/case-management/..%2fsrc%2findex.ts`)).status, 404);
-  assert.equal((await fetch(`${full}/modules/tmf-api/index.js`)).status, 404, 'a module without a web part');
+  assert.equal((await fetch(`${full}/modules/tmf-api/index.js`)).status, 200);
+  assert.equal((await fetch(`${full}/modules/alerts/index.js`)).status, 404, 'a module without a web part');
 
   const engine = await serve('core');
   assert.equal((await fetch(`${engine}/modules/case-management/index.js`)).status, 404, 'a module that is not loaded');

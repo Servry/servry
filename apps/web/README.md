@@ -56,6 +56,7 @@ export default function register(kit) {
 
 | Building blocks | |
 |---|---|
+| `drafts` | Unsaved text of the signed-in user, kept in this browser tab until it is saved, the tab closes or the user signs out: `get(key)`, `set(key, value)`, `remove(key)`. Remove a draft once it is saved |
 | `h`, `api`, `toast`, `errorBox`, `noAccess`, `rerender`, `setQuery`, `searchBox` | DOM, API calls and page helpers (`setQuery` goes back to the first page for any key other than `page`) |
 | `pageParams(query, size)`, `pager(data)` | Paging for a list: `limit` and `offset` for the REST API from `?page=`, and the range, total and First/Previous/Next controls for its response |
 | `hasRole`, `me`, `tableMeta`, `fieldMeta`, `label`, `display`, `shortId` | The signed-in user and the table metadata from `/api/meta` |
