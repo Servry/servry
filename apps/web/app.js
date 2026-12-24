@@ -7,6 +7,8 @@
 // /modules/<name>/index.js for every loaded module that has a web part and passes it the kit at the bottom of this
 // file. See apps/web/README.md.
 
+import { createDrafts } from './drafts.js';
+
 /** What the loaded modules added to the workspace (see the kit at the bottom). */
 const ext = {
   routes: new Map(), // first hash segment -> async (parts, query) => view
@@ -29,6 +31,8 @@ const state = {
   meta: null,
   me: null,
 };
+
+const drafts = createDrafts(() => sessionStorage, () => state.me?.subject.id);
 
 // ---------- helpers ----------
 
@@ -133,6 +137,10 @@ function toast(text) {
 }
 
 function errorBox(e) {
+  if (e.status === 401) {
+    // The page stays as it is, so whatever was typed can still be read or copied.
+    return h('div', { class: 'error' }, h('strong', {}, 'Your session has expired'), h('div', {}, 'Sign in again to continue.'), h('button', { type: 'button', onclick: sessionExpired }, 'Sign in'));
+  }
   const details = e.details?.fields ? Object.values(e.details.fields).filter((x) => typeof x === 'string') : [];
   return h(
     'div',
@@ -220,7 +228,19 @@ async function loadModuleParts() {
   }
 }
 
-async function renderLogin() {
+/** Leaves the workspace for the sign-in page, for example when the session cookie or token is no longer valid. */
+function sessionExpired() {
+  routeSeq++; // a page that is still loading must not replace the sign-in page
+  localStorage.removeItem('servry.token');
+  state.token = null;
+  clearInterval(bell.timer);
+  navState.entries = [];
+  document.getElementById('nav').replaceChildren();
+  document.getElementById('who').replaceChildren();
+  return renderLogin(true);
+}
+
+async function renderLogin(expired = false) {
   const config = await api('GET', '/api/auth/config').catch(() => ({ oidc: null }));
   const failed = new URLSearchParams(location.search).get('signin') === 'failed';
   const input = h('input', { type: 'password', placeholder: 'API token', autocomplete: 'off' });
@@ -238,7 +258,8 @@ async function renderLogin() {
         },
       },
       h('h1', {}, 'Sign in'),
-      failed ? h('div', { class: 'error' }, 'Signing in did not work. Try again, or ask an administrator whether your account is linked to Servry.') : null,
+      expired ? h('p', { role: 'status' }, 'Your session has expired. Sign in again to continue where you were.') : null,
+      failed && !expired ? h('div', { class: 'error' }, 'Signing in did not work. Try again, or ask an administrator whether your account is linked to Servry.') : null,
       config.oidc
         ? [
             h('a', { class: 'button primary', href: `${config.oidc.login}?${new URLSearchParams({ return: back })}` }, `Sign in with ${config.oidc.name}`),
@@ -252,6 +273,7 @@ async function renderLogin() {
 }
 
 async function signOut() {
+  drafts.clear();
   if (state.token) {
     localStorage.removeItem('servry.token');
     return location.reload();
@@ -579,7 +601,11 @@ function parseHash() {
   return { parts: path.split('/').filter(Boolean), query: new URLSearchParams(qs || '') };
 }
 
+/** Counts page changes, so a page that loads slowly never replaces a page opened after it. */
+let routeSeq = 0;
+
 async function route() {
+  const mine = ++routeSeq;
   const app = document.getElementById('app');
   const { parts, query } = parseHash();
   renderWho();
@@ -597,8 +623,10 @@ async function route() {
     else if (parts[0] === 'policies') view = await policiesView();
     else if (parts[0] === 'work') view = await workView(query);
     else view = h('div', { class: 'empty' }, 'Page not found. The module that provides this page may not be loaded.');
-    app.replaceChildren(view);
+    if (mine === routeSeq) app.replaceChildren(view);
   } catch (e) {
+    if (mine !== routeSeq) return;
+    if (e.status === 401) return sessionExpired();
     app.replaceChildren(errorBox(e));
   }
 }
@@ -1143,6 +1171,8 @@ async function fieldInput(table, f, row) {
 async function recordForm(table, row, fields, writable, onSave) {
   const inputs = new Map();
   const rows = [];
+  const draftKey = (name) => `${table}/${row.id}/${name}`;
+  let restored = false;
   for (const name of fields) {
     const f = fieldMeta(table, name);
     if (!f) continue;
@@ -1151,6 +1181,16 @@ async function recordForm(table, row, fields, writable, onSave) {
     if (editable) {
       const input = await fieldInput(table, f, row);
       inputs.set(name, input);
+      if (f.type === 'text' && row.id) {
+        // Unsaved long text comes back, unless someone changed the field in the meantime.
+        const base = row[name] ?? '';
+        const draft = drafts.get(draftKey(name));
+        if (draft && draft.base === base) {
+          input.el.value = draft.text;
+          restored = true;
+        } else if (draft) drafts.remove(draftKey(name));
+        input.el.addEventListener('input', () => (input.el.value === base ? drafts.remove(draftKey(name)) : drafts.set(draftKey(name), { base, text: input.el.value })));
+      }
       control = input.el;
     } else {
       control = h('div', { class: 'readonly' }, display(table, row, name));
@@ -1174,13 +1214,29 @@ async function recordForm(table, row, fields, writable, onSave) {
             if (JSON.stringify(val ?? null) !== JSON.stringify(old) && !(val === '' && old === null)) changes[name] = val;
           }
           if (!Object.keys(changes).length && row.id) return toast('No changes');
-          await onSave(changes);
+          // Before onSave, which redraws the page; put back when saving fails.
+          const kept = row.id ? Object.keys(changes).map((name) => [draftKey(name), drafts.get(draftKey(name))]) : [];
+          for (const [key] of kept) drafts.remove(key);
+          try {
+            await onSave(changes);
+          } catch (e) {
+            for (const [key, draft] of kept) if (draft) drafts.set(key, draft);
+            throw e;
+          }
         } catch (e) {
           err.replaceChildren(errorBox(e));
         }
       },
     },
     rows,
+    restored
+      ? h(
+          'p',
+          { class: 'muted small', role: 'status' },
+          'Your unsaved text is still here. ',
+          h('button', { type: 'button', class: 'link', onclick: () => { for (const name of inputs.keys()) drafts.remove(draftKey(name)); route(); } }, 'Discard it'),
+        )
+      : null,
     err,
     h('div', { class: 'form-actions' }, h('button', { class: 'primary' }, row.id ? 'Save' : 'Create')),
   );
@@ -1364,6 +1420,8 @@ const kit = Object.freeze({
   errorBox,
   noAccess,
   rerender: () => route(),
+  /** Unsaved text of the signed-in user in this tab: get(key), set(key, value), remove(key). */
+  drafts,
   setQuery,
   searchBox,
   pageParams,

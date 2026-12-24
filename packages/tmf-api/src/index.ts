@@ -2,6 +2,7 @@
 // Module TM Forum Open APIs: the TMF APIs as a translation layer over Servry records (decision 9, "TM Forum at the edge").
 // Each API uses the same login, tokens and access-control model as the REST API.
 
+import { fileURLToPath } from 'node:url';
 import type { ServryModule } from '@servry/core';
 import { tmf621Routes } from './tmf621.ts';
 import { partyRoutes } from './party.ts';
@@ -34,6 +35,7 @@ export const tmfApiModule: ServryModule = {
   dependsOn: ['core', 'case-management'],
   tables: hubModulePart.tables,
   policies: hubModulePart.policies,
+  web: { dir: fileURLToPath(new URL('../web/', import.meta.url)) },
   hooks: hubModulePart.hooks,
   // Delivers TMF621 notifications to /hub subscribers; independent of the CloudEvents sink.
   services: (platform) => [new HubDispatcher(platform)],
