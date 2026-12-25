@@ -53,8 +53,11 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
-async function api(method, path, body) {
-  const headers = { accept: 'application/json' };
+/** ETag of every record read from the API, so saving can tell whether someone else changed it (see saveRecord). */
+const etags = new WeakMap();
+
+async function api(method, path, body, extraHeaders = {}) {
+  const headers = { accept: 'application/json', ...extraHeaders };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (state.token) headers.authorization = `Bearer ${state.token}`;
   else if (state.user) headers['x-servry-user'] = state.user;
@@ -67,7 +70,33 @@ async function api(method, path, body) {
     err.details = data.details;
     throw err;
   }
+  const etag = res.headers.get('etag');
+  if (etag && data && typeof data === 'object') etags.set(data, etag);
   return data;
+}
+
+const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * Saves changes to a record that was read as `row`. When someone else changed other fields in the meantime, both
+ * changes are kept. When they changed a field in `changes`, nothing is saved and the error has `conflict`: the
+ * record as it is now and the names of those fields; recordForm shows them and lets the user choose.
+ */
+async function saveRecord(table, row, changes) {
+  const path = `/api/t/${encodeURIComponent(table)}/${encodeURIComponent(row.id)}`;
+  let etag = etags.get(row);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await api('PATCH', path, changes, etag ? { 'if-match': etag } : {});
+    } catch (e) {
+      if (e.status !== 412) throw e;
+      const current = await api('GET', path);
+      const fields = Object.keys(changes).filter((f) => !sameValue(current[f], row[f]) && !sameValue(current[f], changes[f]));
+      if (fields.length) throw Object.assign(e, { conflict: { current, fields } });
+      if (attempt >= 3) throw e;
+      etag = etags.get(current);
+    }
+  }
 }
 
 const dtf = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -1167,65 +1196,110 @@ async function fieldInput(table, f, row) {
   return { el, get: () => el.value };
 }
 
-/** Form: editable fields as inputs, the rest read-only. Sends only changed fields. */
+/**
+ * Form: editable fields as inputs, the rest read-only. Sends only changed fields to onSave(changes, base), where base
+ * is the record the changes were made on, for saveRecord(table, base, changes).
+ */
 async function recordForm(table, row, fields, writable, onSave) {
   const inputs = new Map();
   const rows = [];
   const draftKey = (name) => `${table}/${row.id}/${name}`;
   let restored = false;
+  let base = row;
+  /** The input for a field, starting from the value in base; unsaved long text comes back from the drafts. */
+  const addInput = async (name) => {
+    const f = fieldMeta(table, name);
+    const input = await fieldInput(table, f, base);
+    inputs.set(name, input);
+    if (f.type === 'text' && row.id) {
+      // Unsaved long text comes back, unless someone changed the field in the meantime.
+      const saved = base[name] ?? '';
+      const draft = drafts.get(draftKey(name));
+      if (draft && draft.base === saved) {
+        input.el.value = draft.text;
+        restored = true;
+      } else if (draft) drafts.remove(draftKey(name));
+      input.el.addEventListener('input', () => (input.el.value === saved ? drafts.remove(draftKey(name)) : drafts.set(draftKey(name), { base: saved, text: input.el.value })));
+    }
+    return input.el;
+  };
   for (const name of fields) {
     const f = fieldMeta(table, name);
     if (!f) continue;
     const editable = writable.includes(name) && !f.system && !tableMeta(table).computed.some((c) => c.name === name);
-    let control;
-    if (editable) {
-      const input = await fieldInput(table, f, row);
-      inputs.set(name, input);
-      if (f.type === 'text' && row.id) {
-        // Unsaved long text comes back, unless someone changed the field in the meantime.
-        const base = row[name] ?? '';
-        const draft = drafts.get(draftKey(name));
-        if (draft && draft.base === base) {
-          input.el.value = draft.text;
-          restored = true;
-        } else if (draft) drafts.remove(draftKey(name));
-        input.el.addEventListener('input', () => (input.el.value === base ? drafts.remove(draftKey(name)) : drafts.set(draftKey(name), { base, text: input.el.value })));
-      }
-      control = input.el;
-    } else {
-      control = h('div', { class: 'readonly' }, display(table, row, name));
-    }
+    const control = editable ? await addInput(name) : h('div', { class: 'readonly' }, display(table, row, name));
     rows.push(h('label', { class: `field ${f.type === 'text' || f.type === 'json' ? 'wide' : ''}` }, h('span', {}, label(table, name), f.required && editable ? ' *' : ''), control));
   }
   const err = h('div');
   if (!inputs.size) return h('div', { class: 'form' }, rows);
+
+  /** Someone else changed a field that this form changes too: show what they saved and let the user choose. */
+  const conflictBox = ({ current, fields: names }) => {
+    const again = async (keepTheirs) => {
+      // Their values become the starting point, with the old ETag: the next save still checks all other fields.
+      const next = { ...base, _refs: { ...base._refs } };
+      for (const name of names) {
+        next[name] = current[name];
+        next._refs[name] = current._refs?.[name];
+      }
+      if (etags.has(base)) etags.set(next, etags.get(base));
+      base = next;
+      if (keepTheirs) {
+        for (const name of names) {
+          const old = inputs.get(name).el;
+          drafts.remove(draftKey(name));
+          old.replaceWith(await addInput(name));
+        }
+        if (!Object.keys(changed()).length) return route();
+      }
+      return submit();
+    };
+    return h(
+      'div',
+      { class: 'error', role: 'alert' },
+      h('strong', {}, `${current._refs?.updated_by || 'Someone else'} changed this record while you were editing`),
+      h('div', {}, 'Your changes are not saved yet. The record now has:'),
+      h('ul', {}, names.map((name) => h('li', {}, `${label(table, name)}: `, h('strong', {}, display(table, current, name))))),
+      h('div', { class: 'conflict-actions' }, h('button', { type: 'button', onclick: () => again(true) }, 'Keep theirs'), h('button', { type: 'button', onclick: () => again(false) }, 'Replace with mine')),
+    );
+  };
+
+  const changed = () => {
+    const changes = {};
+    for (const [name, input] of inputs) {
+      const val = input.get();
+      const old = base[name] ?? null;
+      if (!sameValue(val, old) && !(val === '' && old === null)) changes[name] = val;
+    }
+    return changes;
+  };
+
+  const submit = async () => {
+    err.replaceChildren();
+    try {
+      const changes = changed();
+      if (!Object.keys(changes).length && row.id) return toast('No changes');
+      // Before onSave, which redraws the page; put back when saving fails.
+      const kept = row.id ? Object.keys(changes).map((name) => [draftKey(name), drafts.get(draftKey(name))]) : [];
+      for (const [key] of kept) drafts.remove(key);
+      try {
+        await onSave(changes, base);
+      } catch (e) {
+        for (const [key, draft] of kept) if (draft) drafts.set(key, draft);
+        throw e;
+      }
+    } catch (e) {
+      err.replaceChildren(e.conflict ? conflictBox(e.conflict) : errorBox(e));
+    }
+  };
+
   return h(
     'form',
     {
       class: 'form',
-      onsubmit: async (ev) => {
+      onsubmit: (ev) => {
         ev.preventDefault();
-        err.replaceChildren();
-        try {
-          const changes = {};
-          for (const [name, input] of inputs) {
-            const val = input.get();
-            const old = row[name] ?? null;
-            if (JSON.stringify(val ?? null) !== JSON.stringify(old) && !(val === '' && old === null)) changes[name] = val;
-          }
-          if (!Object.keys(changes).length && row.id) return toast('No changes');
-          // Before onSave, which redraws the page; put back when saving fails.
-          const kept = row.id ? Object.keys(changes).map((name) => [draftKey(name), drafts.get(draftKey(name))]) : [];
-          for (const [key] of kept) drafts.remove(key);
-          try {
-            await onSave(changes);
-          } catch (e) {
-            for (const [key, draft] of kept) if (draft) drafts.set(key, draft);
-            throw e;
-          }
-        } catch (e) {
-          err.replaceChildren(errorBox(e));
-        }
+        return submit();
       },
     },
     rows,
@@ -1256,13 +1330,13 @@ async function formView(table, id) {
     ? stored.filter((f) => t.createFields.includes(f))
     : [...stored.filter((f) => f in row && !fieldMeta(table, f).system), ...t.computed.map((c) => c.name).filter((f) => f in row)];
   const writable = isNew ? t.createFields : row._access.write;
-  const form = await recordForm(table, row, fields, writable, async (changes) => {
+  const form = await recordForm(table, row, fields, writable, async (changes, base) => {
     if (isNew) {
       const created = await api('POST', `/api/t/${table}`, changes);
       toast('Created');
       location.hash = recordLink(table, created.id);
     } else {
-      await api('PATCH', `/api/t/${table}/${encodeURIComponent(id)}`, changes);
+      await saveRecord(table, base, changes);
       toast('Saved');
       route();
     }
@@ -1440,6 +1514,7 @@ const kit = Object.freeze({
   slaBadge,
   slaMeter,
   recordForm,
+  saveRecord,
   formView,
   timelineView,
   explainPanel,

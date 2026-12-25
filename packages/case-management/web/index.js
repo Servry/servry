@@ -7,7 +7,7 @@ const OPEN = ['new', 'in_progress', 'awaiting_customer'];
 
 export default function register(kit) {
   const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, label, display } = kit;
-  const { drafts, fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, formView, timelineView, explainPanel, attachmentsPanel } = kit;
+  const { drafts, fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, saveRecord, formView, timelineView, explainPanel, attachmentsPanel } = kit;
 
   const requester = () => hasRole('customer') && !hasRole('staff');
   kit.nav('case', { order: 10, href: '#/cases', label: () => (requester() ? 'My cases' : 'Cases') });
@@ -111,13 +111,13 @@ export default function register(kit) {
     );
     // Customers can only change the status to close or reopen a resolved case (the API enforces this).
     const sideWritable = !hasRole('staff') && row.status !== 'resolved' ? row._access.write.filter((f) => f !== 'status') : row._access.write;
-    const form = await recordForm('case', row, sideFields, sideWritable, async (changes) => {
-      await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
+    const form = await recordForm('case', row, sideFields, sideWritable, async (changes, base) => {
+      await saveRecord('case', base, changes);
       toast('Saved');
       rerender();
     });
-    const mainForm = await recordForm('case', row, ['subject', 'description', 'resolution_notes'].filter((f) => f in row), row._access.write, async (changes) => {
-      await api('PATCH', `/api/t/case/${encodeURIComponent(id)}`, changes);
+    const mainForm = await recordForm('case', row, ['subject', 'description', 'resolution_notes'].filter((f) => f in row), row._access.write, async (changes, base) => {
+      await saveRecord('case', base, changes);
       toast('Saved');
       rerender();
     });

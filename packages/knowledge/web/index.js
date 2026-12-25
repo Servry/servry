@@ -6,7 +6,7 @@ import { parseMarkdown, toDom } from './markdown.js';
 
 export default function register(kit) {
   const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, display } = kit;
-  const { fmtDate, fmtRelative, recordForm, formView } = kit;
+  const { fmtDate, fmtRelative, recordForm, saveRecord, formView } = kit;
 
   kit.nav('kb_article', { order: 50, href: '#/kb', label: 'Knowledge' });
   kit.nav('kb_article_case', { hidden: true });
@@ -82,8 +82,8 @@ export default function register(kit) {
 
     let body;
     if (editing) {
-      body = await recordForm('kb_article', row, ['title', 'category', 'audience', 'status', 'body'], row._access.write, async (changes) => {
-        await api('PATCH', `/api/t/kb_article/${encodeURIComponent(id)}`, changes);
+      body = await recordForm('kb_article', row, ['title', 'category', 'audience', 'status', 'body'], row._access.write, async (changes, base) => {
+        await saveRecord('kb_article', base, changes);
         toast('Saved');
         setQuery('edit', '');
       });

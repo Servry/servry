@@ -45,6 +45,11 @@ export interface Dialect {
   /** Sort term for ORDER BY. NULL sorts first in ascending order and last in descending order, as in SQLite. */
   orderBy(expr: string, direction: 'ASC' | 'DESC'): string;
   /**
+   * Suffix for a SELECT inside a transaction that locks the rows it reads until the transaction ends, and reads
+   * their latest committed version. Empty for SQLite, where a transaction holds the write lock from the start.
+   */
+  readonly forUpdate: string;
+  /**
    * Case-insensitive "contains" match of a column against one parameter. The parameter is `%text%` with
    * `!`, `%` and `_` escaped by `!` (see escapeLike), which works in every dialect.
    */
@@ -140,6 +145,7 @@ export const sqliteDialect: Dialect = {
   fieldType: (field) => SQLITE_FIELD_TYPES[field.type],
   column: (spec) => columnDef(spec, SQLITE_KINDS, q),
   createTable: (table, definitions) => `CREATE TABLE IF NOT EXISTS ${q(table)} (${definitions.join(', ')})`,
+  forUpdate: '',
   orderBy: (expr, direction) => `${expr} ${direction}`,
   // LIKE in SQLite is already case-insensitive for ASCII.
   containsInsensitive: (column) => `${column} LIKE ? ESCAPE '!'`,
@@ -206,6 +212,7 @@ export const postgresDialect: Dialect = {
   fieldType: (field) => PG_FIELD_TYPES[field.type],
   column: (spec) => columnDef(spec, PG_KINDS, q),
   createTable: (table, definitions) => `CREATE TABLE IF NOT EXISTS ${q(table)} (${definitions.join(', ')})`,
+  forUpdate: ' FOR UPDATE',
   orderBy: (expr, direction) => `${expr} ${direction} NULLS ${direction === 'ASC' ? 'FIRST' : 'LAST'}`,
   containsInsensitive: (column) => `${column} ILIKE ? ESCAPE '!'`,
   async columns(db, table) {
@@ -294,6 +301,7 @@ export const mysqlDialect: Dialect = {
   column: (spec) => columnDef(spec, MYSQL_KINDS, bq),
   createTable: (table, definitions) =>
     `CREATE TABLE IF NOT EXISTS ${bq(table)} (${definitions.join(', ')}) ${MYSQL_TABLE_OPTIONS}`,
+  forUpdate: ' FOR UPDATE',
   orderBy: (expr, direction) => `${expr} ${direction}`,
   containsInsensitive: (column) => `LOWER(${column}) LIKE LOWER(?) ESCAPE '!'`,
   async columns(db, table) {
