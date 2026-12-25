@@ -2,14 +2,14 @@
 // One place that all records pass through: read, create, update and delete,
 // always with access control, validation, module hooks and a timeline (audit).
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { FieldDef, Row, TableDef } from './schema.ts';
 import type { SqlValue } from './db.ts';
 import { checkIntegerRange, escapeLike, fromDb, q, rowFromDb, toDb } from './db.ts';
 import type { Subject } from './access/compile.ts';
 import { toSql } from './access/compile.ts';
 import { condFields, parseCondition } from './access/policy.ts';
-import { ForbiddenError, NotFoundError, ValidationError } from './errors.ts';
+import { ForbiddenError, NotFoundError, PreconditionFailedError, ValidationError } from './errors.ts';
 import type { HookContext, Platform, TableHooks } from './platform.ts';
 
 export interface ListOptions {
@@ -66,9 +66,9 @@ export class RecordService {
     return this.p.schema.get(table);
   }
 
-  /** Reads a record without access control (internal use only). */
-  async load(table: string, id: string): Promise<Row | undefined> {
-    const raw = await this.p.store.get(`SELECT * FROM ${q(table)} WHERE "id" = ?`, [id]);
+  /** Reads a record without access control (internal use only). `lock` keeps others from changing it until the transaction ends. */
+  async load(table: string, id: string, opts: { lock?: boolean } = {}): Promise<Row | undefined> {
+    const raw = await this.p.store.get(`SELECT * FROM ${q(table)} WHERE "id" = ?${opts.lock ? this.p.store.dialect.forUpdate : ''}`, [id]);
     return raw ? rowFromDb(this.def(table), raw) : undefined;
   }
 
@@ -255,12 +255,27 @@ export class RecordService {
     });
   }
 
-  async update(s: Subject, table: string, id: string, patch: unknown): Promise<Row> {
+  /**
+   * Version of a record as this user sees it, for ETag and If-Match. `visible` is a record as present() returns it, or
+   * the stored record limited to the readable fields. It covers the stored fields only: a change to a field the user
+   * may not read does not show, and neither do calculated fields, such as the time left on an SLA, nor
+   * updated_at and updated_by, which say nothing about what changed.
+   */
+  version(table: string, visible: Row): string {
+    const values = this.def(table)
+      .fields.filter((f) => f.name in visible && f.name !== 'updated_at' && f.name !== 'updated_by')
+      .map((f) => [f.name, toDb(f, visible[f.name])]);
+    return createHash('sha256').update(JSON.stringify(values)).digest('base64url').slice(0, 27);
+  }
+
+  /** `ifVersion`: save only when the record still has one of these versions (see version()). */
+  async update(s: Subject, table: string, id: string, patch: unknown, opts: { ifVersion?: string[] } = {}): Promise<Row> {
     const def = this.def(table);
     const input = this.checkInput(s, def, patch);
     return this.p.store.transaction(async () => {
       const now = this.p.now();
-      const current = await this.load(table, id);
+      // The lock makes checking the version and saving one step, also with several Servry processes.
+      const current = await this.load(table, id, { lock: !!opts.ifVersion });
       if (!current || !(await this.p.access.canRow(s, table, 'read', current))) throw new NotFoundError();
       const proposed = this.normalize(def, { ...current, ...input });
       const changed = new Set(
@@ -271,6 +286,13 @@ export class RecordService {
         if (!(await this.p.access.canRow(s, table, 'update', current))) {
           throw new ForbiddenError('You are not allowed to change this record');
         }
+      }
+      if (opts.ifVersion) {
+        const readable = await this.p.access.readableFields(s, table, current);
+        const visible = Object.fromEntries(Object.entries(current).filter(([k]) => readable.has(k)));
+        if (!opts.ifVersion.includes(this.version(table, visible))) throw new PreconditionFailedError();
+      }
+      if (!s.system) {
         if (changed.size) {
           const writable = await this.p.access.writableFields(s, table, 'update', current);
           const blocked = [...changed].filter((k) => !writable.has(k));

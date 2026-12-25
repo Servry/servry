@@ -33,6 +33,14 @@ export class ForbiddenError extends ServryError {
   }
 }
 
+/** The record changed since the version in If-Match (RFC 9110); nothing was saved. */
+export class PreconditionFailedError extends ServryError {
+  constructor(message = 'This record was changed in the meantime; read it again and retry') {
+    super(412, message);
+    this.name = 'PreconditionFailedError';
+  }
+}
+
 /** Also used when a record exists but is not readable, so its existence does not leak. */
 export class NotFoundError extends ServryError {
   constructor(message = 'Not found') {

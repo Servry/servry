@@ -61,7 +61,8 @@ export default function register(kit) {
 | `pageParams(query, size)`, `pager(data)` | Paging for a list: `limit` and `offset` for the REST API from `?page=`, and the range, total and First/Previous/Next controls for its response |
 | `hasRole`, `me`, `tableMeta`, `fieldMeta`, `label`, `display`, `shortId` | The signed-in user and the table metadata from `/api/meta` |
 | `fmtDate`, `fmtRelative`, `statusBadge`, `slaBadge`, `slaMeter` | Formatting, status and SLA display |
-| `recordForm`, `formView`, `timelineView`, `explainPanel` | Forms, the timeline and the access explanation |
+| `recordForm`, `formView`, `timelineView`, `explainPanel` | Forms, the timeline and the access explanation. `recordForm` calls `onSave(changes, base)` |
+| `saveRecord(table, base, changes)` | Saves with the ETag of the record as it was read. Changes that someone else made to other fields are kept; when they changed the same field, nothing is saved and `recordForm` lets the user choose. Use it instead of a plain `PATCH` |
 
 Rules for a module part: call only the REST API (through `api`), never rely on hiding something in the page for
 security, write user-facing text in English, and start the file with the SPDX header.

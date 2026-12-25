@@ -59,6 +59,20 @@ bot "$SERVRY/api/t/case/$CASE/timeline"
 The timeline shows the change with **Automation** as the actor. A request the user may not do is answered with 403
 and a message that names the reason; a record the user may not see is answered with 404.
 
+### Do not overwrite someone else's change
+
+A single record comes with an `ETag` header that identifies its current version. Send it back in `If-Match` and
+Servry saves only when nobody changed the record since you read it; otherwise it answers 412, saves nothing, and you
+read the record again. Without `If-Match` the last save wins.
+
+```bash
+ETAG=$(bot -D - -o /dev/null "$SERVRY/api/t/case/$CASE" | tr -d '\r' | sed -n 's/^[Ee][Tt]ag: //p')
+bot -X PATCH "$SERVRY/api/t/case/$CASE" -H "If-Match: $ETAG" -d '{"priority": "2"}'
+```
+
+The answers to `POST` and `PATCH` have the new `ETag`. It covers the stored fields you may read, except `updated_at`
+and `updated_by`; calculated fields such as the time left on an SLA, and fields hidden from you, do not change it.
+
 ## CloudEvents
 
 Servry sends every change as a [CloudEvent](https://cloudevents.io) to one address (the sink), over HTTP. Event

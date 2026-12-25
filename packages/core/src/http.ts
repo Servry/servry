@@ -5,6 +5,7 @@ import { createServer as createHttpServer, type IncomingMessage, type Server, ty
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { Platform, Route, RouteContext } from './platform.ts';
+import type { Row } from './schema.ts';
 import type { Subject } from './access/compile.ts';
 import { ServryError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from './errors.ts';
 import { tracer, type Span } from './otel/trace.ts';
@@ -122,6 +123,21 @@ function sameOrigin(req: IncomingMessage): boolean {
   }
 }
 
+/** Versions in an If-Match header (RFC 9110), or undefined when there is no condition: no header, or `*`. */
+function ifMatch(req: IncomingMessage): string[] | undefined {
+  const header = req.headers['if-match']?.trim();
+  if (header === undefined || header === '*') return undefined;
+  if (!/^(?:W\/)?"[^"]*"(?:\s*,\s*(?:W\/)?"[^"]*")*$/.test(header)) throw new ValidationError('If-Match must hold an ETag in double quotes');
+  // Servry sends strong ETags only. A proxy that compresses the response makes them weak (W/) without changing the
+  // value, so a weak one is accepted; otherwise saving behind such a proxy would always fail.
+  return [...header.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+}
+
+/** Sends a record with its ETag. A record the user can no longer read after a change has only an id, and no ETag. */
+function sendRecord(res: ServerResponse, platform: Platform, table: string, status: number, row: Row): void {
+  send(res, status, row, row._access ? { etag: `"${platform.records.version(table, row)}"` } : {});
+}
+
 const isAdmin = (s: Subject): boolean => s.roles.includes('admin');
 
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
@@ -218,18 +234,21 @@ function coreRoutes(opts: ServerOptions): Route[] {
       path: '/api/t/:table',
       handler: async ({ subject, platform, params, body, res }) => {
         const row = await platform.records.create(subject!, params.table, body);
-        send(res, 201, row);
+        sendRecord(res, platform, params.table, 201, row);
       },
     },
     {
       method: 'GET',
       path: '/api/t/:table/:id',
-      handler: ({ subject, platform, params }) => platform.records.get(subject!, params.table, params.id),
+      handler: async ({ subject, platform, params, res }) =>
+        sendRecord(res, platform, params.table, 200, await platform.records.get(subject!, params.table, params.id)),
     },
     {
       method: 'PATCH',
       path: '/api/t/:table/:id',
-      handler: ({ subject, platform, params, body }) => platform.records.update(subject!, params.table, params.id, body),
+      // With If-Match, the change is saved only when nobody changed the record since that ETag; otherwise 412.
+      handler: async ({ subject, platform, params, body, req, res }) =>
+        sendRecord(res, platform, params.table, 200, await platform.records.update(subject!, params.table, params.id, body, { ifVersion: ifMatch(req) })),
     },
     {
       method: 'DELETE',
