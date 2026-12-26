@@ -10,7 +10,7 @@
 # Core is always included; a missing dependency stops the build. See docs/10-modules-and-packaging.md.
 
 # Pinned to a version and digest so a release can be rebuilt and verified; Dependabot proposes updates.
-FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
 LABEL org.opencontainers.image.title="Servry" \
       org.opencontainers.image.description="Servry — service you own. Open-source service management." \
