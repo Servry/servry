@@ -92,11 +92,11 @@ done
 echo "First base backup completed"
 
 step "User A, the restore point, user B"
-kubectl exec deploy/servry -- node apps/server/src/cli.ts create-admin --name "Fictional Before" --email before@example.org | head -1
+kubectl exec deploy/servry -- node apps/server/src/cli.ts create-admin --name "Fictional Before" --email before@example.org | sed -n 1p
 sleep 2
 target=$(psql_db 'SELECT now()::text')
 sleep 2
-kubectl exec deploy/servry -- node apps/server/src/cli.ts create-admin --name "Fictional After" --email after@example.org | head -1
+kubectl exec deploy/servry -- node apps/server/src/cli.ts create-admin --name "Fictional After" --email after@example.org | sed -n 1p
 wal=$(psql_db 'SELECT pg_walfile_name(pg_switch_wal())')
 for _ in $(seq 60); do
   archived=$(psql_db 'SELECT coalesce(last_archived_wal, $$$$) FROM pg_stat_archiver')
