@@ -10,6 +10,19 @@ container image and the application version of the Helm chart. See [docs/releasi
 Changes that are merged but not released yet are in [`changes/`](changes/), one file per pull request.
 `npm run release:prepare` bundles them into a new section below when a release is prepared.
 
+## [1.0.0-rc.1] - 2026-12-28
+
+### Added
+
+- Two people who edit the same record no longer overwrite each other without a warning. The web interface keeps both changes when they are in different fields, and otherwise shows what the other person saved and lets you choose. In the REST API, a single record has an `ETag`, and `PATCH` with `If-Match` answers 412 when the record changed in the meantime; requests without `If-Match` work as before. ([#118](https://github.com/Servry/servry/pull/118))
+- Operations guide: a restore exercise that brings back the database together with the attachments, on disk or in S3-compatible storage, and checks the digest and the permissions of a restored file. ([#123](https://github.com/Servry/servry/pull/123))
+
+### Fixed
+
+- Web interface: a half-written reply or long text field is no longer lost when you save another part of the case, open another page or have to sign in again; a case with more than 200 messages shows the newest ones; a slow page no longer replaces the page you opened after it; an expired session leads to the sign-in page; and customers no longer see "TMF event subscriptions" in the menu. ([#113](https://github.com/Servry/servry/pull/113))
+- Web interface: rows in lists open with the keyboard and in a new tab, and are announced as links by a screen reader; on a phone every row is a card, so no column falls outside the screen. ([#121](https://github.com/Servry/servry/pull/121))
+- The demo SLA policies are called Bronze, Silver and Gold instead of Brons, Zilver and Goud. This applies to new demo data only; an existing installation keeps its names, and record ids such as `sla-goud` stay the same. ([#122](https://github.com/Servry/servry/pull/122))
+
 ## [1.0.0-beta.1] - 2026-12-10
 
 ### Upgrade notes
