@@ -9,8 +9,9 @@ Everything that needs to be built for [Servry 1.0](../docs/09-target-architectur
 3. **Then:** T05, T06 and T07 (after T04); T09, T10 and T11 (after T08); T14 (after T12); T16 (after T07); T19 (after T17); T20 (after T18); T25 (after T10 and T18).
 4. **Release and upgrades:** T28 can start now. T29 after T01; T05 also waits for T29.
 5. **Last:** T27.
-6. **Service model** (see [docs/11](../docs/11-service-model.md)): T38 for 1.0, so the CMDB's names are fixed; T39 builds the CMDB in 2.0, after T38.
+6. **Service model** (see [docs/11](../docs/11-service-model.md)): T38 for 1.0, so the CMDB's names are fixed; T39 builds the CMDB in 2.0, after T38 and T40.
 7. **AI-native organisations** (see [docs/09](../docs/09-target-architecture-and-releases.md#servry-in-an-ai-native-organisation)): T30 for 1.0, after T24. Then, for 1.x: T31, T32 and T33 (after T30). T34 belongs to the AI layer of Servry 2.0.
+8. **Assurance** (see [docs/12](../docs/12-telecom-architecture.md)), after 1.0 and one task at a time. Foundation: T40, T39, T41. See and understand: T42 to T50. Advise and recover: T31, then T51 to T55.
 
 ```mermaid
 flowchart LR
@@ -30,7 +31,13 @@ flowchart LR
   T05 & T06 & T07 & T12 & T16 --> T27
   T24 --> T30 --> T31 & T32 & T33
   T21 & T24 --> T34
-  T38 --> T39
+  T38 & T40 --> T39 --> T41 --> T42 --> T44
+  T39 --> T43
+  T41 & T44 --> T45 --> T46
+  T41 & T44 --> T47 --> T48 --> T49
+  T46 & T49 --> T50
+  T31 & T50 --> T51 --> T52 --> T54 --> T55
+  T31 & T48 --> T53
 ```
 
 ## Overview
@@ -77,7 +84,23 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T36](T36-reference-lookup.md) | Search fields for references, with search in the CRM | milestone workspace and channels | T35 | done |
 | [T37](T37-demo-scenarios.md) | Demo data scenarios for an installation | milestone workspace and channels | T35 | done |
 | [T38](T38-service-model-contract.md) | Fix the service model contract before 1.0 | milestone workspace and channels | — | done |
-| [T39](T39-cmdb-core.md) | CMDB and service model in Core | Servry 2.0 | T38 | open |
+| [T39](T39-cmdb-core.md) | CMDB and service model in Core | Servry 2.0 | T38, T40 | open |
+| [T40](T40-customer-module.md) | Customer data as its own module | Servry 2.0 | — | open |
+| [T41](T41-service-relations-and-impact.md) | Relations and impact analysis | Servry 2.0 | T39 | open |
+| [T42](T42-simulated-provider.md) | Simulated provider for tests and demos | Servry 2.0 | T41 | open |
+| [T43](T43-service-import.md) | Import customers and services | Servry 2.0 | T39 | open |
+| [T44](T44-measurement-sources.md) | Connect measurement sources | Servry 2.0 | T42 | open |
+| [T45](T45-service-health.md) | Service health per customer service | Servry 2.0 | T41, T44 | open |
+| [T46](T46-customer-service-view.md) | What a customer has and whether it works | Servry 2.0 | T45 | open |
+| [T47](T47-alarm-correlation.md) | Alarm correlation | Servry 2.0 | T41, T44 | open |
+| [T48](T48-service-problems.md) | Service problems and affected customers | Servry 2.0 | T47 | open |
+| [T49](T49-customer-notices-and-maintenance.md) | Customer notices and planned maintenance | Servry 2.0 | T48 | open |
+| [T50](T50-assurance-end-to-end-test.md) | Assurance end-to-end test | Servry 2.0 | T46, T49 | open |
+| [T51](T51-runbooks.md) | Runbooks and the first executor | Servry 2.0 | T31, T50 | open |
+| [T52](T52-limits-and-emergency-stop.md) | Limits and emergency stop | Servry 2.0 | T51 | open |
+| [T53](T53-diagnosis-with-evidence.md) | Diagnosis with evidence | Servry 2.0 | T31, T48 | open |
+| [T54](T54-first-recovery-scenarios.md) | First three recovery scenarios | Servry 2.0 | T52 | open |
+| [T55](T55-earned-autonomy.md) | Earned autonomy per scenario | Servry 2.0 | T54 | open |
 
 ## Adding a new task
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Planned for Servry 3.0, after Case Management and assurance |
+| **Status** | Planned for Servry 3.0, after Case Management, assurance and the [telecom products](../docs/12-telecom-architecture.md) |
 | **ServiceNow equivalent** | IT Service Management (ITSM) |
 | **Depends on** | [Servry Core](core.md); built together with it |
 | **Leads to** | Servry CMDB & ITOM, Servry Assets, Servry SecOps |

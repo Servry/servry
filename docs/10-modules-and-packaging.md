@@ -113,7 +113,8 @@ This is the map the README shows. "Planned" items link to the backlog.
 | Turn monitoring alarms into cases | `alerts` | case-management | alpha |
 | Handle cases by email | `email` ([docs](email.md)) | case-management | alpha |
 | Let AI agents work on cases under the same permissions | `core`: MCP server ([docs](mcp.md)) | — | alpha |
-| Go from an alarm to the affected service and its cases | service assurance and CMDB | core | 2.0 |
+| See what each customer has and whether it works, and go from an alarm to the affected customers | service assurance and CMDB | core, customer data | 2.0 |
+| Sell, deliver and bill telecom services | telecom products, in their own repository ([docs](12-telecom-architecture.md)) | core, customer data | after assurance |
 | Handle incidents, problems and changes | ITSM | core | 3.0 |
 
 ## Choosing modules when you run Servry
