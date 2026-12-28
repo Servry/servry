@@ -21,12 +21,29 @@ if ! command -v kubeconform >/dev/null 2>&1; then
   PATH="$dir:$PATH"
 fi
 
+# Schemas are downloaded from GitHub, and that fails at random. Keep every downloaded schema in a cache, and try again
+# only when a download failed. A manifest that does not match its schema fails at once.
+work=$(mktemp -d)
+mkdir "$work/schemas"
+ATTEMPTS=5
+
 validate() {
   echo "== helm template $*"
-  helm template servry "$chart" "$@" |
-    kubeconform -strict -summary ${KUBECONFORM_SKIP:+-skip "$KUBECONFORM_SKIP"} \
-      -schema-location default \
-      -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+  helm template servry "$chart" "$@" > "$work/manifests.yaml"
+  attempt=1
+  while ! kubeconform -strict -summary ${KUBECONFORM_SKIP:+-skip "$KUBECONFORM_SKIP"} -cache "$work/schemas" \
+    -schema-location default \
+    -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+    "$work/manifests.yaml" > "$work/result.txt" 2>&1; do
+    cat "$work/result.txt"
+    if ! grep -q 'failed downloading schema' "$work/result.txt" || [ "$attempt" -ge "$ATTEMPTS" ]; then
+      return 1
+    fi
+    echo "A schema download failed (attempt $attempt of $ATTEMPTS); trying again."
+    sleep $((attempt * 5))
+    attempt=$((attempt + 1))
+  done
+  cat "$work/result.txt"
 }
 
 validate

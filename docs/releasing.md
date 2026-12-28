@@ -99,7 +99,8 @@ prepared, the files are bundled into [`CHANGELOG.md`](../CHANGELOG.md) in
    4. a Trivy scan finds no critical vulnerability that has a fix;
    5. the chart installs in a kind cluster with that image and the smoke test passes there;
    6. the SQLite upgrade check from T29 passes from the previous release (or, before the first release, from
-      commit `cb0c014`) on this exact commit.
+      commit `cb0c014`) on this exact commit;
+   7. the Helm chart is packaged, and kubeconform passes on that package, which is the one that gets published.
 
    The `release-candidate` job passes only when every gate passed; the run summary says **Publishable** or
    **Non-publishable**. Only then does the workflow build the image for `linux/amd64` and `linux/arm64`, push and
