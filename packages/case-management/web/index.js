@@ -6,7 +6,7 @@
 const OPEN = ['new', 'in_progress', 'awaiting_customer'];
 
 export default function register(kit) {
-  const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, label, display } = kit;
+  const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, listTable, pageParams, pager, hasRole, tableMeta, label, display } = kit;
   const { drafts, fmtDate, fmtRelative, statusBadge, slaBadge, slaMeter, recordForm, saveRecord, formView, timelineView, explainPanel, attachmentsPanel } = kit;
 
   const requester = () => hasRole('customer') && !hasRole('staff');
@@ -79,17 +79,9 @@ export default function register(kit) {
         searchBox(q),
       ),
       data.rows.length
-        ? h(
-            'table',
-            { class: 'list' },
-            h('thead', {}, h('tr', {}, cols.map((f) => h('th', {}, label('case', f))))),
-            h(
-              'tbody',
-              {},
-              data.rows.map((row) =>
-                h('tr', { class: 'clickable', onclick: () => (location.hash = `#/cases/${row.id}`) }, cols.map((f) => h('td', { class: `c-${f}` }, cell(row, f)))),
-              ),
-            ),
+        ? listTable(
+            cols.map((f) => label('case', f)),
+            data.rows.map((row) => ({ href: `#/cases/${row.id}`, cells: cols.map((f) => h('td', { class: `c-${f}` }, cell(row, f))) })),
           )
         : h('div', { class: 'empty' }, 'No cases found.'),
       pager(data),
