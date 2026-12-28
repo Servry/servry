@@ -146,7 +146,7 @@ test('TMF623: SLA policies with one rule per priority and deadline', async (t) =
   const s = res.json;
   assert.equal(s['@type'], 'SLA');
   assert.equal(s.href, `${SLA}/sla-brons`);
-  assert.equal(s.name, 'Brons');
+  assert.equal(s.name, 'Bronze');
   assert.equal(s.state, 'active');
   const rule = s.rule.find((r: any) => r.id === 'p1-response');
   assert.deepEqual(
@@ -175,7 +175,7 @@ test('TMF623: open cases past a deadline are SLA violations, like the Prometheus
   await p.records.update(sam, 'case', String(waiting.id), { status: 'awaiting_customer' });
   assert.equal((await call(VIOL, { user: 'u-sam' })).json.length, 0, 'nothing late yet');
 
-  // Zorggroep Oost has the 24x7 Goud policy: after 5 hours priority 1 (15 min / 4 h) is late on both deadlines,
+  // Zorggroep Oost has the 24x7 Gold policy: after 5 hours priority 1 (15 min / 4 h) is late on both deadlines,
   // priority 4 (4 h / 48 h) only on the first response.
   advance(5 * 60);
   const list = await call(VIOL, { user: 'u-sam' });
