@@ -185,7 +185,7 @@ jobs:
 
   # The release-candidate check: passes only when every gate passed, including the upgrade check.
   release-candidate:
-    needs: [check, verify, image, upgrade]
+    needs: [check, verify, image, upgrade, chart]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -194,13 +194,14 @@ jobs:
           VERIFY: ${{ needs.verify.result }}
           IMAGE: ${{ needs.image.result }}
           UPGRADE: ${{ needs.upgrade.result }}
+          CHART: ${{ needs.chart.result }}
           UPGRADE_STATUS: ${{ needs.upgrade.outputs.status || 'unavailable' }}
           TAG: ${{ needs.check.outputs.tag }}
           PREVIOUS: ${{ needs.check.outputs.previous }}
           PUBLISH: ${{ needs.check.outputs.publish }}
         run: |
           ok=true
-          for result in "$CHECK" "$VERIFY" "$IMAGE" "$UPGRADE"; do [ "$result" = success ] || ok=false; done
+          for result in "$CHECK" "$VERIFY" "$IMAGE" "$UPGRADE" "$CHART"; do [ "$result" = success ] || ok=false; done
           [ "$UPGRADE_STATUS" = passed ] || ok=false
           {
             echo "## Release candidate ${TAG:-(unknown)} at ${GITHUB_SHA}"
@@ -211,6 +212,7 @@ jobs:
             echo "| 2. npm test, npm run rules, helm lint, kubeconform | $VERIFY |"
             echo "| 3, 4, 6. image start, Trivy scan, kind install and smoke test | $IMAGE |"
             echo "| 7. SQLite upgrade check (T29) from ${PREVIOUS:-?} | $UPGRADE_STATUS |"
+            echo "| 8. packaged Helm chart, kubeconform | $CHART |"
             echo
             if [ "$PUBLISH" = true ]; then
               echo "Mode: **publish** (tag on main). The publishing jobs run only if this check passes."
