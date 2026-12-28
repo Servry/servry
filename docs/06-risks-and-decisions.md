@@ -116,6 +116,15 @@ See [10 – Modules and packaging](10-modules-and-packaging.md#repository-layout
 
 See [11 – Service model and CMDB](11-service-model.md).
 
+### 14. Order after 1.0 — *decided: assurance first, telecom products before ITSM*
+- **Chosen by the project owner:** after Servry 1.0 comes service assurance, then the telecom products (Commerce, Fulfilment and Billing), then ITSM. The first target is a small internet provider that uses another party's fibre network.
+- **Why assurance first:** a provider can use it next to its existing sales and billing systems, and it answers the question that matters most: what does a customer have, and does it work?
+- **Design that follows from it:** assurance lives in this repository. The telecom products become modules on Servry Core in one separate repository, created when that work starts; they have their own audience and release rhythm, which [decision 12](#12-repository-layout-for-modules--decided-a-one-repository-separate-packages) names as a reason to split. Rating of usage stays outside Core.
+- **Recovery in steps:** Servry only runs tested runbooks, first after approval. A scenario may run without approval only after it has proven itself, within fixed limits and with an emergency stop.
+- **Still open:** Kill Bill or an own billing engine, after a trial at the start of the billing phase.
+
+See [12 – Telecom architecture](12-telecom-architecture.md).
+
 ## Decision log
 
 | Date | Decision | By | Notes |
@@ -137,3 +146,5 @@ See [11 – Service model and CMDB](11-service-model.md).
 | 2026-12-07 | **AI-native positioning**: Servry is the open system of record where people and AI agents from any vendor work side by side, under the same permissions, audit trail and open standards (MCP, A2A, OpenTelemetry, CloudEvents); no mandatory AI provider or model | Project owner | See [Servry in an AI-native organisation](09-target-architecture-and-releases.md#servry-in-an-ai-native-organisation); tasks T30–T34 |
 | 2026-12-07 | **Consumers as customers before 1.0**: an account (organisation) becomes optional for contacts and cases, so a consumer can be a customer in their own right; contacts may be created on first contact instead of synchronising every consumer; reference fields get search, including search in the CRM through the connector | Project owner | Tasks [T35](../tasks/T35-consumer-customers.md) and [T36](../tasks/T36-reference-lookup.md); scales to large consumer bases without copying every person from the CRM |
 | 2026-12-08 | **Service model as an own open specification with CSDM layers**: one table for all configuration items, services included; classes and relation types as data; customer as a party; mapping to TMF638/639 and CSDM; names fixed before 1.0, CMDB built in 2.0 | Reviewer, on the project owner's instruction to decide | See [decision 13](#13-service-model--decided-own-open-specification-with-csdm-layers), [11](11-service-model.md), tasks [T38](../tasks/T38-service-model-contract.md) and [T39](../tasks/T39-cmdb-core.md) |
+| 2026-12-24 | **Telecom before ITSM**: after 1.0, products for telecom providers come before Servry 3.0 (ITSM); the first target is a small internet provider on another party's fibre network | Project owner | See [decision 14](#14-order-after-10--decided-assurance-first-telecom-products-before-itsm) |
+| 2026-12-28 | **Assurance first**: service register, service health, impact and recovery come before sales, delivery and billing | Project owner | See [12 – Telecom architecture](12-telecom-architecture.md); tasks T39 to T55 |

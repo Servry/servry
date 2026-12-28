@@ -127,17 +127,23 @@ Minor releases after 1.0 that build on the MCP server, without breaking 1.0 inte
 
 ### Servry 2.0 — assurance and automation
 
-From outage to impact, and automating yourself without code.
+Know end to end what a customer has and how it works, go from outage to impact, and automate yourself without code. Service assurance is built first; the other two parts follow.
 
-- **Service assurance:** CMDB and service model, alarm correlation, service problems with the affected accounts and services, proactive cases. TMF642 Alarm, TMF656 Service Problem, TMF638 Service Inventory, TMF639 Resource Inventory.
+- **Service assurance:** CMDB and service model, service health per customer, alarm correlation, service problems with the affected accounts and services, proactive cases and notices. Then diagnosis and recovery with tested runbooks, first after approval and later on their own per proven scenario. TMF638 Service Inventory, TMF639 Resource Inventory, TMF642 Alarm, TMF656 Service Problem, TMF657 Service Quality. See [12 – Telecom architecture](12-telecom-architecture.md#assurance) and tasks T39 to T55 in the [backlog](../tasks/README.md).
 - **Flow and Connect:** workflow engine (states, approvals, rules; BPMN later), connector framework with a fixed contract, Bridge agent for on-site systems (outbound connections only). Optionally TMF701 Process Flow.
 - **AI layer:** AI gateway (EU providers or local), RAG on knowledge and resolved cases (offered to any agent as MCP resources, [T34](../tasks/T34-knowledge-as-mcp-resources.md)), suggestions with evaluation, search and vector index.
 
-**Done when:** an outage in a service automatically produces a service problem and cases for the affected accounts, and an administrator can build an approval flow without code.
+**Done when:** an outage in a service automatically produces a service problem and cases for the affected accounts, an approved runbook recovers a known fault and checks the result, and an administrator can build an approval flow without code.
+
+### Telecom products — sell, deliver and bill
+
+After service assurance, Commerce, Fulfilment and Billing follow as optional products for telecom providers. They are modules on Servry Core in a repository of their own, with their own versions, and connect through TM Forum Open APIs and CloudEvents. The first target is a small internet provider that uses another party's fibre network. The building blocks, existing open source and phases are in [12 – Telecom architecture](12-telecom-architecture.md).
+
+**Done when:** a small internet provider can sell, deliver, support and bill an internet service with these products and the open-source tools around them.
 
 ### Servry 3.0 — ITSM
 
-IT service management on the same platform too: incident, problem, change, request, catalogue and Cbw reporting. TMF641 Service Ordering, TMF633 Service Catalog.
+This comes after the telecom products. IT service management on the same platform too: incident, problem, change, request, catalogue and Cbw reporting. TMF641 Service Ordering, TMF633 Service Catalog.
 
 **Done when:** an IT department can replace its ITSM tool with Servry.
 
@@ -147,7 +153,7 @@ Field (TMF646 Appointment, TMF697 Work Order), Assets, HR, SecOps, GRC, Portfoli
 
 ```mermaid
 flowchart LR
-  F[0.1 Foundation] --> V1[1.0 Service desk] --> V2[2.0 Assurance and automation] --> V3[3.0 ITSM] --> M[Further modules]
+  F[0.1 Foundation] --> V1[1.0 Service desk] --> V2[2.0 Assurance and automation] --> T[Telecom products] --> V3[3.0 ITSM] --> M[Further modules]
 ```
 
 ## Database: simple or with a connector
@@ -215,13 +221,14 @@ The connectors go per **family** (the same protocol and SQL dialect), not per pr
 | TMF681 Communication **v4** (`/tmf-api/communicationManagement/v4`, read-only; no v5 in the official mirror) | `case_note` replies (never internal notes) and `mail_message` (email module) as `communicationMessage` | 1.0 |
 | TMF683 Party Interaction **v5** (`/tmf-api/partyInteraction/v5`, read-only) | `case` as an inbound interaction through its channel, linked to the TMF621 ticket | 1.0 |
 | TMF623 SLA Management **v2** (`/tmf-api/slaManagement/v2`, read-only; no OpenAPI file published) | `sla_policy` as `sla` with a rule per priority; passed deadlines of open cases as `slaViolation` | 1.0 |
-| TMF642 Alarm, TMF656 Service Problem | Alarm intake and service problems | 2.0 |
+| TMF642 Alarm, TMF656 Service Problem, TMF657 Service Quality | Alarm correlation, service problems and service health | 2.0 |
 | TMF638 Service Inventory, TMF639 Resource Inventory | CMDB and service model (consume or provide), mapped in [11 – Service model and CMDB](11-service-model.md#tmf638-service-inventory-and-tmf639-resource-inventory) | 2.0 |
 | TMF641 Service Ordering, TMF633 Service Catalog | Requests and catalogue (ITSM) | 3.0 |
 | TMF646 Appointment, TMF697 Work Order | Field | Module |
 
 ## Open points
 
+- **Rest of 2.0 next to the telecom products.** Service assurance comes first. Whether Flow and Connect and the AI layer are finished before the telecom products start is decided when assurance is done.
 - **Database drivers.** Settled: Node has no built-in client for PostgreSQL or MySQL, so Servry implements both protocols itself, without npm packages (AGENTS.md requirement 1; done in T02, T03 and T04).
 - **API version.** Choose per API between version 4 (widely used) and version 5 (newest). Proposal: version 5 where it exists; check per API at the first milestone. Chosen so far: TMF621 v5 (OpenAPI v5.0.1, T08); TMF632 v5 (v5.0.0), TMF629 v5 (v5.0.1) and TMF651 v4 (v4.0.0, the release TM Forum marks as stable; v5 is not yet stable) in T09. TMF669 v5 (v5.0.0) and TMF672 v5 (v5.1.0) in T14.
 - **Conformance tests.** Find out whether the TM Forum Conformance Test Kits can be used without membership. If not: own contract tests based on the OpenAPI specifications.

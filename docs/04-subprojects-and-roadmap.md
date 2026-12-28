@@ -54,7 +54,8 @@ flowchart TD
 | Version | What someone can do with it |
 |---|---|
 | 1.0 – service desk | Install a service desk themselves and handle cases with contracts, SLAs and the same permissions in the workspace and the API. Case Management is the first module. |
-| 2.0 – assurance and automation | Go from an alarm to the affected service and its cases. Administrators can set up an approval flow. |
+| 2.0 – assurance and automation | See what each customer has and whether it works, go from an alarm to the affected customers, and recover known faults with tested runbooks. Administrators can set up an approval flow. |
+| Telecom products | Sell, deliver and bill internet services, as optional products next to Servry. See [12 – Telecom architecture](12-telecom-architecture.md). |
 | 3.0 – ITSM | Handle incidents, problems, changes and requests on the same platform. |
 
 The [target architecture](09-target-architecture-and-releases.md#releases) contains the milestones and acceptance criteria. The [backlog](../tasks/README.md) shows which parts of 1.0 can be built now.

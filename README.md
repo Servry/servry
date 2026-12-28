@@ -131,7 +131,8 @@ others are not loaded. Each module has a setup guide.
 | Let AI agents work on cases under the same permissions | `core`: MCP server | — | [Connecting an AI agent](docs/mcp.md) |
 | Let customers open and answer cases by email, and email them replies and resolutions | `email` | case-management | [Email](docs/email.md) |
 | Tell people when a case needs them: in the web interface and, for staff who want it, by email | `core` with `case-management` | — | [Notifications](docs/notifications.md) |
-| Incidents, problems and changes (ITSM); from an alarm to the affected service | planned for 3.0 and 2.0 | | [Releases](docs/09-target-architecture-and-releases.md#releases) |
+| See what each customer has and whether it works; from an alarm to the affected customers | planned for 2.0 | | [Telecom architecture](docs/12-telecom-architecture.md#assurance) |
+| Incidents, problems and changes (ITSM) | planned for 3.0 | | [Releases](docs/09-target-architecture-and-releases.md#releases) |
 
 Choose modules with `SERVRY_MODULES` (core is always on; without it, every module loads). The `modules`
 command shows what each module solves, what it needs and whether it is on:
@@ -206,6 +207,7 @@ Report security vulnerabilities privately as described in [SECURITY.md](SECURITY
 | [09 – Target architecture and releases](docs/09-target-architecture-and-releases.md) | Target architecture, TM Forum at the edge, Servry 1.0, 2.0 and 3.0 |
 | [10 – Modules and packaging](docs/10-modules-and-packaging.md) | Building blocks, the module contract, problem → module map, choosing modules, repository layout |
 | [11 – Service model and CMDB](docs/11-service-model.md) | Open specification of the service model: layers, CI classes, relation types, identification, mapping to TMF638/639 and CSDM |
+| [12 – Telecom architecture](docs/12-telecom-architecture.md) | Building blocks for a telecom provider, existing open source per block, assurance and recovery, phases |
 | [Installing on the ODA Canvas](docs/oda-canvas.md) | Servry as an ODA Component: the chart's `Component` resource, values and licence |
 | [Installation](docs/installation.md) | Compose with PostgreSQL, Helm with PostgreSQL in the chart or an existing database |
 | [Email](docs/email.md) | Cases by email: linking replies, templates, SMTP settings and setting up a relay such as Postfix |

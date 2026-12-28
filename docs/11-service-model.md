@@ -325,7 +325,7 @@ Fixed before 1.0 ([T38](../tasks/T38-service-model-contract.md)):
 
 Once released, the tables and fields also fall under the [schema contract](migrations.md#no-data-loss) that `npm test` checks, so they cannot be dropped or retyped without a migration.
 
-Built in 2.0 ([T39](../tasks/T39-cmdb-core.md)): the tables, validation, the identification and reconciliation engine, impact analysis, TMF638/639, and the link from cases to CIs. Adding these later needs no migration of 1.x data, because the declarative sync creates new tables and fields.
+Built in 2.0: the tables, validation, TMF638/639 and the link from cases to CIs ([T39](../tasks/T39-cmdb-core.md)), relations and impact analysis ([T41](../tasks/T41-service-relations-and-impact.md)), and the identification and reconciliation engine ([T43](../tasks/T43-service-import.md)). Adding these later needs no migration of 1.x data, because the declarative sync creates new tables and fields.
 
 ## Open points
 
