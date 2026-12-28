@@ -88,6 +88,7 @@ servry:
 ## Backups
 
 The database backup ([operations](operations.md)) holds the details, not the files. Back up the attachments folder or
-the bucket as well, for example with bucket versioning. A row whose file is missing gives "The contents of this
+the bucket as well, for example with bucket versioning. The
+[restore exercise](operations.md#restore-exercise-with-attachments) shows how to check that both come back. A row whose file is missing gives "The contents of this
 attachment are missing" (404) on download. A file without a row (for example after a crash between storing and
 recording) is never served and can be removed.
