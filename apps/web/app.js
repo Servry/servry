@@ -671,8 +671,46 @@ function setQuery(key, value) {
 }
 
 function searchBox(value) {
-  const input = h('input', { type: 'search', placeholder: 'Search…', value });
+  const input = h('input', { type: 'search', placeholder: 'Search…', 'aria-label': 'Search this list', value });
   return h('form', { class: 'search', onsubmit: (ev) => (ev.preventDefault(), setQuery('q', input.value.trim())) }, input);
+}
+
+/**
+ * A list of records as a table: `heads` are the column headings and `rows` are { href, cells }, with one <td> per
+ * heading. The first cell links to the record, so a row works with the keyboard, a screen reader and a new tab; a
+ * click elsewhere in the row opens it too. On a narrow screen every row becomes a card, with the heading as a label
+ * per value (style.css). The explicit roles keep it a table for screen readers there.
+ */
+function listTable(heads, rows) {
+  const tr = ({ href, cells }) => {
+    const row = h('tr', { class: 'clickable', role: 'row' }, cells);
+    [...row.children].forEach((td, i) => {
+      td.setAttribute('role', 'cell');
+      td.dataset.label = heads[i] ?? '';
+      if (td.textContent.trim() === '—') td.classList.add('no-value');
+    });
+    const first = row.firstElementChild;
+    if (first.querySelector('a, button')) first.prepend(h('a', { class: 'row-link', href }, 'Open'), ' ');
+    else {
+      const link = h('a', { class: 'row-link', href });
+      link.append(...first.childNodes);
+      if (!link.textContent.trim()) link.append('Open');
+      first.append(link);
+    }
+    row.addEventListener('click', (ev) => {
+      // Links and buttons in the row do their own work, and selecting text is not a click on the row.
+      if (ev.target.closest('a, button') || String(getSelection())) return;
+      if (ev.ctrlKey || ev.metaKey) window.open(href, '_blank', 'noopener');
+      else location.hash = href;
+    });
+    return row;
+  };
+  return h(
+    'table',
+    { class: 'list', role: 'table' },
+    h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, heads.map((text) => h('th', { role: 'columnheader', scope: 'col' }, text)))),
+    h('tbody', { role: 'rowgroup' }, rows.map(tr)),
+  );
 }
 
 /** The page of a list in the query (?page=, counted from 1) as limit and offset for the REST API. */
@@ -918,16 +956,15 @@ async function workView(query) {
     const cell = (field) => (field && field in rec ? display(item.table, rec, field) : '—');
     // A second line of text, such as a case subject: the first search field that is not the display field.
     const title = (t.search ?? []).find((f) => f !== t.display && rec[f]);
-    return h(
-      'tr',
-      { class: 'clickable', onclick: () => (location.hash = recordLink(item.table, item.id)) },
+    const cells = [
       h('td', {}, h('strong', {}, item.display ?? shortId(item.id)), title ? h('span', { class: 'muted' }, ` ${rec[title]}`) : null),
       several ? h('td', { class: 'muted' }, t.label) : null,
       h('td', {}, task.priority && task.priority in rec ? h('span', { class: `prio prio-${rec[task.priority]}` }, cell(task.priority)) : '—'),
       h('td', {}, cell(task.status)),
       h('td', {}, view === 'mine' ? cell(task.group) : cell(task.assignedTo)),
       h('td', {}, item.due ? h('span', { title: fmtDate(item.due) }, sla ? slaBadge(sla, true) : fmtDate(item.due)) : '—'),
-    );
+    ];
+    return { href: recordLink(item.table, item.id), cells: cells.filter(Boolean) };
   };
 
   return h(
@@ -940,16 +977,7 @@ async function workView(query) {
       h('div', { class: 'tabs' }, tabs.map(([key, text]) => h('button', { class: key === view ? 'tab active' : 'tab', onclick: () => setQuery('view', key) }, text))),
     ),
     data.items.length
-      ? h(
-          'table',
-          { class: 'list' },
-          h(
-            'thead',
-            {},
-            h('tr', {}, h('th', {}, 'Item'), several ? h('th', {}, 'Type') : null, h('th', {}, 'Priority'), h('th', {}, 'Status'), h('th', {}, view === 'mine' ? 'Group' : 'Assigned to'), h('th', {}, 'Deadline')),
-          ),
-          h('tbody', {}, data.items.map(row)),
-        )
+      ? listTable(['Item', ...(several ? ['Type'] : []), 'Priority', 'Status', view === 'mine' ? 'Group' : 'Assigned to', 'Deadline'], data.items.map(row))
       : h('div', { class: 'empty' }, view === 'mine' ? 'Nothing assigned to you.' : 'This queue is empty.'),
     pager({ ...data, rows: data.items }),
   );
@@ -984,15 +1012,9 @@ async function genericList(table, query) {
     ),
     t.search.some((f) => t.queryable.includes(f)) ? h('div', { class: 'toolbar' }, h('div'), searchBox(q)) : null,
     data.rows.length
-      ? h(
-          'table',
-          { class: 'list' },
-          h('thead', {}, h('tr', {}, cols.map((f) => h('th', {}, label(table, f))))),
-          h(
-            'tbody',
-            {},
-            data.rows.map((row) => h('tr', { class: 'clickable', onclick: () => (location.hash = `#/t/${table}/${row.id}`) }, cols.map((f) => h('td', {}, display(table, row, f))))),
-          ),
+      ? listTable(
+          cols.map((f) => label(table, f)),
+          data.rows.map((row) => ({ href: `#/t/${table}/${row.id}`, cells: cols.map((f) => h('td', {}, display(table, row, f))) })),
         )
       : h('div', { class: 'empty' }, 'Nothing found.'),
     pager(data),
@@ -1498,6 +1520,7 @@ const kit = Object.freeze({
   drafts,
   setQuery,
   searchBox,
+  listTable,
   pageParams,
   pager,
   hasRole,

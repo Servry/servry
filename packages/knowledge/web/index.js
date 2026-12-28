@@ -5,7 +5,7 @@
 import { parseMarkdown, toDom } from './markdown.js';
 
 export default function register(kit) {
-  const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, pageParams, pager, hasRole, tableMeta, display } = kit;
+  const { h, api, toast, errorBox, noAccess, rerender, setQuery, searchBox, listTable, pageParams, pager, hasRole, tableMeta, display } = kit;
   const { fmtDate, fmtRelative, recordForm, saveRecord, formView } = kit;
 
   kit.nav('kb_article', { order: 50, href: '#/kb', label: 'Knowledge' });
@@ -48,24 +48,17 @@ export default function register(kit) {
         searchBox(q),
       ),
       data.rows.length
-        ? h(
-            'table',
-            { class: 'list' },
-            h('thead', {}, h('tr', {}, h('th', {}, 'Title'), h('th', {}, 'Category'), staff ? h('th', {}, 'Audience') : null, h('th', {}, 'Updated'))),
-            h(
-              'tbody',
-              {},
-              data.rows.map((row) =>
-                h(
-                  'tr',
-                  { class: 'clickable', onclick: () => (location.hash = `#/kb/${row.id}`) },
-                  h('td', {}, row.title),
-                  h('td', {}, row.category ?? '—'),
-                  staff ? h('td', {}, display('kb_article', row, 'audience')) : null,
-                  h('td', { class: 'muted', title: fmtDate(row.updated_at) }, row.updated_at ? fmtRelative(row.updated_at) : '—'),
-                ),
-              ),
-            ),
+        ? listTable(
+            ['Title', 'Category', ...(staff ? ['Audience'] : []), 'Updated'],
+            data.rows.map((row) => ({
+              href: `#/kb/${row.id}`,
+              cells: [
+                h('td', {}, row.title),
+                h('td', {}, row.category ?? '—'),
+                ...(staff ? [h('td', {}, display('kb_article', row, 'audience'))] : []),
+                h('td', { class: 'muted', title: fmtDate(row.updated_at) }, row.updated_at ? fmtRelative(row.updated_at) : '—'),
+              ],
+            })),
           )
         : h('div', { class: 'empty' }, q ? 'No articles match your search.' : 'No articles yet.'),
       pager(data),
