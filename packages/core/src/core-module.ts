@@ -206,7 +206,7 @@ export const coreModule: ServryModule = {
     const holidays = ['2026-12-25', '2026-12-26', '2027-01-01', '2027-04-27', '2027-05-05'];
     await r.create(S, 'sla_policy', {
       id: 'sla-brons',
-      name: 'Brons',
+      name: 'Bronze',
       description: 'Standard: business hours',
       schedule: 'business',
       holidays,
@@ -220,7 +220,7 @@ export const coreModule: ServryModule = {
     });
     await r.create(S, 'sla_policy', {
       id: 'sla-zilver',
-      name: 'Zilver',
+      name: 'Silver',
       description: 'Extended business hours',
       schedule: 'business',
       business_start: '07:00',
@@ -235,7 +235,7 @@ export const coreModule: ServryModule = {
     });
     await r.create(S, 'sla_policy', {
       id: 'sla-goud',
-      name: 'Goud',
+      name: 'Gold',
       description: '24x7 for business-critical customers',
       schedule: '24x7',
       targets: {

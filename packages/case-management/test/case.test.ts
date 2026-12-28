@@ -53,7 +53,7 @@ test('A customer reports a case: defaults, portal and SLA through the parent acc
   const full = (await p.records.load('case', c.id))!;
   assert.equal(full.contract, 'k-bouw');
   assert.equal(full.sla_policy, 'sla-zilver');
-  // Zilver P3: response within 240 working minutes (07:00–20:00): Monday 11:00 + 4h = 15:00 local
+  // Silver P3: response within 240 working minutes (07:00–20:00): Monday 11:00 + 4h = 15:00 local
   assert.equal(full.response_due, '2026-11-30T14:00:00.000Z');
 });
 

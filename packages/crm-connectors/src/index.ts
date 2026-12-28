@@ -277,7 +277,7 @@ export const crmConnectorsModule: ServryModule = {
         },
         contacts: { fields: { external_id: 'id', name: 'fullName', email: 'email', account_external_id: 'companyId' } },
       },
-      tier_map: { gold: 'Goud', silver: 'Zilver', bronze: 'Brons' },
+      tier_map: { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' },
     });
   },
 };

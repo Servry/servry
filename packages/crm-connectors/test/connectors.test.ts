@@ -16,7 +16,7 @@ async function setup() {
   return p;
 }
 
-const tiers = { gold: 'Goud', silver: 'Zilver', bronze: 'Brons' };
+const tiers = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' };
 
 async function listen(server: Server): Promise<string> {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
