@@ -12,6 +12,9 @@
 # Needs kubectl (pointed at an empty, disposable cluster), helm and curl. Only fictional data is used.
 #
 #   scripts/test-backup/cnpg.sh
+#
+# SERVRY_HELM_ARGS holds extra arguments for `helm install`, for example to test an image of your own. In GitHub
+# Actions, start the workflow `restore-test` by hand.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 chart="$root/deploy/helm/servry"
@@ -74,9 +77,10 @@ backup=(--set database.mode=simple --set database.simple.cloudNativePG=true
   --set database.simple.backup.enabled=true --set database.simple.backup.destinationPath=s3://backups/servry
   --set database.simple.backup.endpointURL=http://s3.default.svc:8333
   --set database.simple.backup.s3Credentials.secretName=servry-s3)
+read -ra extra <<<"${SERVRY_HELM_ARGS:-}"
 
 step "Servry with continuous backup"
-helm install servry "$chart" "${backup[@]}" --wait --timeout 10m >/dev/null
+helm install servry "$chart" "${backup[@]}" "${extra[@]}" --wait --timeout 10m >/dev/null
 kubectl wait cluster/servry-db --for=condition=Ready --timeout=600s
 for _ in $(seq 120); do
   phase=$(kubectl get backup -o jsonpath='{.items[0].status.phase}' 2>/dev/null || true)
@@ -108,7 +112,7 @@ kubectl delete cluster servry-db --wait=true
 kubectl wait --for=delete pod/servry-db-1 --timeout=300s 2>/dev/null || true
 
 step "Install again, restored to the restore point"
-helm install servry "$chart" "${backup[@]}" --set database.simple.backup.serverName=servry-db-2 \
+helm install servry "$chart" "${backup[@]}" "${extra[@]}" --set database.simple.backup.serverName=servry-db-2 \
   --set database.simple.recovery.enabled=true --set "database.simple.recovery.targetTime=$target" --wait --timeout 15m >/dev/null
 kubectl wait cluster/servry-db --for=condition=Ready --timeout=900s
 kubectl rollout status deploy/servry --timeout=300s

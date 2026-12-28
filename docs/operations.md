@@ -100,7 +100,8 @@ remove it yourself:
    `backup.serverName` (`servry-db-2` here).
 
 The procedure is carried out end to end by [`scripts/test-backup/cnpg.sh`](../scripts/test-backup/cnpg.sh) in a
-throwaway cluster (for example kind), with SeaweedFS as S3-compatible storage.
+throwaway cluster (for example kind), with SeaweedFS as S3-compatible storage. The GitHub Actions workflow
+`restore-test` runs it in kind; a maintainer starts it by hand.
 
 ## Kubernetes without CloudNativePG
 
