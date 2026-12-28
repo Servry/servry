@@ -3,7 +3,7 @@
 Each way of [installing Servry](installation.md) has its own backup and restore procedure. All of Servry's data
 is in its database, including the event outbox and the TM Forum hub queue, except the contents of
 [attachments](attachments.md#backups): those are in object storage or an attachments folder, so back that up as well.
-The container keeps nothing else, so a database backup plus the attachments is a full backup. Configuration lives in your Helm values or `.env`, and secrets live in your
+The container keeps nothing else, so a database backup plus the attachments is a full backup; the [restore exercise](#restore-exercise-with-attachments) shows how to check both. Configuration lives in your Helm values or `.env`, and secrets live in your
 Secrets or files: keep those under version control or in your secret store, not in the database backup.
 
 | Installation | Backup | Restore | Point in time |
@@ -179,6 +179,58 @@ The command uses SQLite's `VACUUM INTO`, which writes a consistent, compact copy
 file. It reads the database from `SERVRY_DB_URL` or `SERVRY_DB`, as the server does. To restore, stop Servry,
 replace the database file with the copy, remove any `-wal` and `-shm` files next to it, and start Servry again.
 In Kubernetes, run the command with `kubectl exec` and copy the file out with `kubectl cp`.
+
+## Restore exercise with attachments
+
+A restored database is only half of the service desk if the files are missing. Do this exercise before you rely on
+Servry, and again after a change to the backups. Use a case and a file with fictional content.
+
+**Agree first who restores what.** The two backups belong together, but they can have different owners:
+
+| Part | Backup | Who restores it |
+|---|---|---|
+| Database | The procedure for your installation above | Whoever runs Servry, or the owner of the database with a [connector](#connector-an-existing-database) |
+| Files on disk | A copy of the attachments folder (Compose: the `servrydata` volume) | Whoever runs Servry |
+| Files in S3-compatible storage | A copy of the bucket, for example `aws s3 sync`, or bucket versioning | The owner of the bucket |
+
+Back up the **database first and the files right after it**. A file that was added in between is then an unused copy.
+The other way round, the database can name a file that the backup does not have. Do not remove attachments between the
+two.
+
+1. **Attach a file** to a case and note its digest. `$TOKEN` is the API token of someone who may change the case. The
+   answer holds the `sha256` and the `url` of the file; the digest must equal your own:
+
+   ```bash
+   echo "Restore exercise $(date)" > exercise.txt
+   sha256sum exercise.txt
+   curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: text/plain' \
+     --data-binary @exercise.txt "$SERVRY/api/t/case/$CASE/attachments?name=exercise.txt"
+   ```
+
+2. **Back up** the database, then the files.
+3. **Restore into a fresh environment:** another database, and another folder or bucket. Start Servry there, of the
+   same version, with the settings pointing to the restored copies. The original stays untouched. Leave the event sink,
+   email and CRM settings out, so the copy does not send anything
+   ([events after a restore](#events-after-a-restore)).
+4. **Download the file** as someone who may read the case, and compare. `$FILE_URL` is the `url` from step 1. The
+   digest must be the same as in step 1:
+
+   ```bash
+   curl -sSf -H "Authorization: Bearer $TOKEN" "$RESTORED$FILE_URL" | sha256sum
+   ```
+
+5. **Check the permissions** with the token of someone who may not read the case. This must print `404`:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $OTHER_TOKEN" "$RESTORED$FILE_URL"
+   ```
+
+If step 4 answers "The contents of this attachment are missing", the database was restored but the file was not: check
+the folder, the bucket and `SERVRY_ATTACHMENTS_S3_PREFIX`. Remove the restored copy when you are done; it holds the
+same data as the original.
+
+The automated tests run the same exercise with a SQLite database, for files on disk and for a stand-in for S3
+(`apps/server/test/restore-attachments.test.ts`).
 
 ## Events after a restore
 
