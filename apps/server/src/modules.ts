@@ -13,6 +13,11 @@ export interface ModuleEntry {
   name: string;
   /** The package folder, relative to the repository root; a slim image leaves the folders of other modules out. */
   dir: string;
+  /**
+   * Modules split off from this one in a later release. A selection that names this module brings them along, so a
+   * SERVRY_MODULES value from before the split keeps working. Not for ordinary dependencies: those are named.
+   */
+  splitOff?: string[];
   load: () => Promise<ServryModule>;
 }
 
@@ -22,7 +27,9 @@ export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 /** Every module of the distribution, in a sensible loading order. Core is always loaded. */
 export const AVAILABLE_MODULES: ModuleEntry[] = [
   { name: 'core', dir: 'packages/core', load: async () => coreModule },
-  { name: 'case-management', dir: 'packages/case-management', load: async () => (await import('@servry/case-management')).caseManagementModule },
+  { name: 'customer-data', dir: 'packages/customer-data', load: async () => (await import('@servry/customer-data')).customerDataModule },
+  // Accounts, contacts and contracts were part of Case Management until 1.0 (T40).
+  { name: 'case-management', dir: 'packages/case-management', splitOff: ['customer-data'], load: async () => (await import('@servry/case-management')).caseManagementModule },
   { name: 'crm-connectors', dir: 'packages/crm-connectors', load: async () => (await import('@servry/crm-connectors')).crmConnectorsModule },
   { name: 'email', dir: 'packages/email', load: async () => (await import('@servry/email')).emailModule },
   { name: 'alerts', dir: 'packages/alerts', load: async () => (await import('@servry/alerts')).alertsModule },
@@ -40,7 +47,8 @@ export class ModuleSelectionError extends Error {}
 
 /**
  * Turns the value of SERVRY_MODULES into module names. Undefined or empty means every installed module; 'core' alone
- * means only the engine. Names are separated by commas or spaces; core is always included.
+ * means only the engine. Names are separated by commas or spaces; core is always included, and so is a module that was
+ * split off from a named one (splitOff).
  */
 export function parseSelection(value: string | undefined, root: string = ROOT): string[] {
   const all = AVAILABLE_MODULES.map((m) => m.name);
@@ -53,7 +61,8 @@ export function parseSelection(value: string | undefined, root: string = ROOT): 
       `Unknown module ${unknown.map((n) => JSON.stringify(n.slice(0, 64))).join(', ')} in SERVRY_MODULES. Available: ${all.join(', ')}.`,
     );
   }
-  const missing = names.filter((n) => !installed.includes(n));
+  for (const entry of AVAILABLE_MODULES) if (names.includes(entry.name)) names.push(...(entry.splitOff ?? []));
+  const missing = [...new Set(names)].filter((n) => !installed.includes(n));
   if (missing.length) {
     throw new ModuleSelectionError(
       `Module ${missing.join(', ')} is not installed here: this image was built without it. Installed: ${installed.join(', ')}.`,

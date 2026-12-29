@@ -85,7 +85,7 @@ The status in this table is a snapshot; the status in the task file itself is wh
 | [T37](T37-demo-scenarios.md) | Demo data scenarios for an installation | milestone workspace and channels | T35 | done |
 | [T38](T38-service-model-contract.md) | Fix the service model contract before 1.0 | milestone workspace and channels | — | done |
 | [T39](T39-cmdb-core.md) | CMDB and service model in Core | Servry 2.0 | T38, T40 | open |
-| [T40](T40-customer-module.md) | Customer data as its own module | Servry 2.0 | — | in-progress |
+| [T40](T40-customer-module.md) | Customer data as its own module | Servry 2.0 | — | review |
 | [T41](T41-service-relations-and-impact.md) | Relations and impact analysis | Servry 2.0 | T39 | open |
 | [T42](T42-simulated-provider.md) | Simulated provider for tests and demos | Servry 2.0 | T41 | open |
 | [T43](T43-service-import.md) | Import customers and services | Servry 2.0 | T39 | open |

@@ -32,7 +32,7 @@ export const tmfApiModule: ServryModule = {
   description: 'TMF621 Trouble Ticket, TMF632 Party, TMF629 Customer, TMF651 Agreement, TMF669 Party Role, TMF672 User Roles and Permissions, TMF681 Communication, TMF683 Party Interaction and TMF623 SLA, with /hub notifications, under the same permissions as the REST API',
   summary: 'Let OSS/BSS and other telecom systems open, follow and subscribe to tickets and customer data through TM Forum Open APIs.',
   docs: 'packages/tmf-api/README.md',
-  dependsOn: ['core', 'case-management'],
+  dependsOn: ['core', 'customer-data', 'case-management'],
   tables: hubModulePart.tables,
   policies: hubModulePart.policies,
   web: { dir: fileURLToPath(new URL('../web/', import.meta.url)) },

@@ -5,13 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Platform, SYSTEM_SUBJECT, coreModule } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { knowledgeModule } from '../src/index.ts';
 import { ALLOWED_TAGS, parseInline, parseMarkdown, safeHref, toDom } from '../web/markdown.js';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 async function setup() {
   let now = new Date('2026-12-02T10:00:00Z');
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, knowledgeModule], clock: () => now });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule, knowledgeModule], clock: () => now });
   await p.seed();
   const as = async (id: string) => (await p.subjectFor(id))!;
   const advance = (minutes: number) => (now = new Date(now.getTime() + minutes * 60_000));

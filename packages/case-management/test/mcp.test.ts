@@ -7,12 +7,13 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { MCP_VERSION, Platform, SYSTEM_SUBJECT, checkArguments, coreModule, createServer, mcpTools } from '@servry/core';
 import { caseManagementModule } from '../src/index.ts';
+import { customerDataModule } from '@servry/customer-data';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 const META = 'io.modelcontextprotocol/protocolVersion';
 
 async function setup(t: { after: (fn: () => void) => void }) {
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule] });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule] });
   await p.seed();
   // A customer without an account: may sign in, but sees no cases at all.
   await p.records.create(SYSTEM_SUBJECT, 'user', { id: 'u-bot', name: 'Unprivileged agent', kind: 'customer' });

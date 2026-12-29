@@ -7,11 +7,12 @@ import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import type { ServryModule } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { CrmSync, applyBatch, crmConnectorsModule, fetchBatch } from '../src/index.ts';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 async function setup() {
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule, crmConnectorsModule], clock: () => new Date('2026-11-30T10:00:00Z') });
   await p.seed();
   return p;
 }
@@ -187,7 +188,7 @@ test('A transient database error retries the whole batch; the stored result matc
       },
     },
   };
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, crmConnectorsModule, flaky] });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule, crmConnectorsModule, flaky] });
   await p.seed();
   failures = 1;
   const connector = (await p.records.load('crm_connector', 'crm-demo'))!;
@@ -213,7 +214,7 @@ test('Batch retry commits each valid account and its event once; a rejected item
   const p = await Platform.create({
     ...(await testDb()),
     events: { enabled: true },
-    modules: [coreModule, caseManagementModule, crmConnectorsModule],
+    modules: [coreModule, customerDataModule, caseManagementModule, crmConnectorsModule],
     clock: () => new Date('2026-11-30T10:00:00Z'),
   });
   await p.seed();

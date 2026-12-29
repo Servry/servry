@@ -26,16 +26,28 @@ test('without a selection every module of the distribution loads', async () => {
 
 test('a selection always includes core, keeps the catalogue order and accepts commas and spaces', () => {
   assert.deepEqual(parseSelection('core'), ['core']);
-  assert.deepEqual(parseSelection('case-management'), ['core', 'case-management']);
-  assert.deepEqual(parseSelection('tmf-api, case-management'), ['core', 'case-management', 'tmf-api']);
-  assert.deepEqual(parseSelection('crm-connectors case-management'), ['core', 'case-management', 'crm-connectors']);
+  assert.deepEqual(parseSelection('case-management'), ['core', 'customer-data', 'case-management']);
+  assert.deepEqual(parseSelection('tmf-api, case-management'), ['core', 'customer-data', 'case-management', 'tmf-api']);
+  assert.deepEqual(parseSelection('crm-connectors case-management'), ['core', 'customer-data', 'case-management', 'crm-connectors']);
+});
+
+test('a selection from before customer data became a module of its own keeps working; the new module also loads alone', async (t) => {
+  assert.deepEqual((await loadModules('case-management')).map((m) => m.name), ['core', 'customer-data', 'case-management']);
+  assert.deepEqual(parseSelection('customer-data,case-management'), parseSelection('case-management'));
+  assert.deepEqual(parseSelection('customer-data'), ['core', 'customer-data'], 'the other way round adds nothing');
+  assert.deepEqual((await loadModules('customer-data,crm-connectors')).map((m) => m.name), ['core', 'customer-data', 'crm-connectors']);
+  const p = await createPlatform({ ...(await testDb()), modules: await loadModules('customer-data') });
+  t.after(() => p.close());
+  await p.seed();
+  assert.ok(p.schema.has('account'));
+  assert.equal(p.schema.has('case'), false);
 });
 
 test('an unknown module stops with the list of available modules', () => {
   assert.throws(() => parseSelection('case-management,itsm'), (err: unknown) => {
     assert.ok(err instanceof ModuleSelectionError);
     assert.match(err.message, /Unknown module "itsm"/);
-    assert.match(err.message, /Available: core, case-management, crm-connectors, email, alerts, knowledge, tmf-api/);
+    assert.match(err.message, /Available: core, customer-data, case-management, crm-connectors, email, alerts, knowledge, tmf-api/);
     return true;
   });
 });
@@ -43,7 +55,7 @@ test('an unknown module stops with the list of available modules', () => {
 test('a missing dependency stops with what to add, instead of adding it silently', async () => {
   await assert.rejects(loadModules('tmf-api'), (err: unknown) => {
     assert.ok(err instanceof ModuleSelectionError);
-    assert.match(err.message, /tmf-api needs case-management: add the missing modules to SERVRY_MODULES/);
+    assert.match(err.message, /tmf-api needs customer-data; tmf-api needs case-management: add the missing modules to SERVRY_MODULES/);
     return true;
   });
 });
@@ -114,16 +126,16 @@ test('the help overview says what each module solves, what it needs and whether 
   const all = await describeModules(undefined);
   assert.equal(all.error, null);
   assert.ok(all.modules.every((m) => m.installed && m.enabled && m.summary && m.docs));
-  assert.deepEqual(all.modules.find((m) => m.name === 'tmf-api')?.needs, ['case-management']);
+  assert.deepEqual(all.modules.find((m) => m.name === 'tmf-api')?.needs, ['customer-data', 'case-management']);
 
   const some = await describeModules('case-management');
-  assert.deepEqual(some.modules.filter((m) => m.enabled).map((m) => m.name), ['core', 'case-management']);
+  assert.deepEqual(some.modules.filter((m) => m.enabled).map((m) => m.name), ['core', 'customer-data', 'case-management']);
   const text = formatModules(some);
   assert.match(text, /^\[on\]  case-management/m);
   assert.match(text, /^\[off\] tmf-api/m);
   assert.match(text, /Setup guide: packages\/case-management\/README\.md/);
 
-  assert.match((await describeModules('crm-connectors')).error ?? '', /crm-connectors needs case-management/);
+  assert.match((await describeModules('crm-connectors')).error ?? '', /crm-connectors needs customer-data/);
   assert.match((await describeModules('nope')).error ?? '', /Unknown module "nope"/);
 });
 
@@ -136,7 +148,7 @@ test('main.ts modules prints the overview and fails on a selection that cannot l
   assert.match(ok.stdout, /\[off\] crm-connectors/);
   const bad = run('tmf-api');
   assert.equal(bad.status, 1);
-  assert.match(bad.stdout, /Problem: tmf-api needs case-management/);
+  assert.match(bad.stdout, /Problem: tmf-api needs customer-data; tmf-api needs case-management/);
 });
 
 test('modules bring their part of the workspace, served only for loaded modules and only from their own folder', async (t) => {
@@ -155,6 +167,7 @@ test('modules bring their part of the workspace, served only for loaded modules 
   assert.match(js.headers.get('content-type') ?? '', /^text\/javascript/);
   assert.match(await js.text(), /export default function register\(kit\)/);
   assert.equal((await fetch(`${full}/modules/crm-connectors/index.js`)).status, 200);
+  assert.equal((await fetch(`${full}/modules/customer-data/index.js`)).status, 200);
   // No single-page fallback and no way out of the module's folder.
   assert.equal((await fetch(`${full}/modules/case-management/missing.js`)).status, 404);
   assert.equal((await fetch(`${full}/modules/case-management/`)).status, 404);
@@ -182,6 +195,7 @@ test('/api/meta says which modules have a web part', async (t) => {
     meta.modules.map((m) => [m.name, m.web]),
     [
       ['core', null],
+      ['customer-data', '/modules/customer-data/index.js'],
       ['case-management', '/modules/case-management/index.js'],
     ],
   );
@@ -204,11 +218,12 @@ test('a slim build removes the code of the other modules, and the installation k
 
   const slim = node(['apps/server/src/slim.ts', 'case-management']);
   assert.equal(slim.status, 0, slim.stderr);
-  assert.match(slim.stdout, /Modules in this image: core, case-management\. Removed: crm-connectors, email, alerts, knowledge, tmf-api\./);
+  assert.match(slim.stdout, /Modules in this image: core, customer-data, case-management\. Removed: crm-connectors, email, alerts, knowledge, tmf-api\./);
   for (const gone of ['packages/crm-connectors', 'packages/email', 'packages/alerts', 'packages/knowledge', 'packages/tmf-api', 'node_modules/@servry/crm-connectors', 'node_modules/@servry/email', 'node_modules/@servry/alerts', 'node_modules/@servry/knowledge', 'node_modules/@servry/tmf-api']) {
     assert.equal(existsSync(join(dir, gone)), false, gone);
   }
   assert.ok(existsSync(join(dir, 'packages/case-management/web/index.js')));
+  assert.ok(existsSync(join(dir, 'packages/customer-data/web/index.js')));
 
   // Without SERVRY_MODULES, every installed module loads; the others are listed as not installed.
   const overview = node(['apps/server/src/main.ts', 'modules']);

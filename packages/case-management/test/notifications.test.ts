@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer, notify } from '@servry/core';
 import { caseManagementModule } from '../src/index.ts';
+import { customerDataModule } from '@servry/customer-data';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 async function setup(t: { after: (fn: () => void) => void }) {
   let now = new Date('2026-12-07T09:00:00Z');
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule], clock: () => now });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule], clock: () => now });
   await p.seed();
   // The sample data assigns cases too; start every test without notifications.
   await p.store.run('DELETE FROM "notification"');

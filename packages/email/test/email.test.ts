@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, SmtpError, coreModule, createServer, parseMail } from '@servry/core';
 import type { Envelope } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { MailSender, REPLY_MARKER, emailModule, replyText, setMailTransport } from '../src/index.ts';
 import { testDb } from '../../core/test/helpers/db.ts';
 
@@ -35,7 +36,7 @@ async function setup(t: { after: (fn: () => void) => void }) {
     },
   });
   t.after(() => setMailTransport(undefined));
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, emailModule], clock: () => now });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule, emailModule], clock: () => now });
   await p.seed();
   await p.records.update(SYSTEM_SUBJECT, 'mail_inbox', 'mail-demo', { assignment_group: 'g-support' });
   const server = createServer(p, { dev: true });

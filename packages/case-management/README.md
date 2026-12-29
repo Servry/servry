@@ -8,11 +8,10 @@ administrator sees the cases of their organisation.
 
 ## What is in it
 
-- Accounts with a hierarchy, contacts and contracts. A contract sets the SLA policy for its account and,
-  if it says so, for child accounts, or for one contact.
-- Consumers as customers: the account is optional. A contact without an account is a consumer, and a case
-  belongs to an account, a contact, or both. A consumer sees only their own cases and contact. Their first
-  case in the portal creates their contact from their user record, and an inbox set to `new_contacts` turns an
+- Cases for the accounts and contacts of the [customer-data](../customer-data/README.md) module; the contract there
+  sets the SLA policy of the case.
+- Consumers as customers: a case belongs to an account, a contact, or both. A consumer sees only their own cases and
+  contact. Their first case in the portal creates their contact from their user record, and an inbox set to `new_contacts` turns an
   unknown email sender into a contact.
 - Cases with numbering, priority, category, channel, group and assignee; replies the customer sees and internal
   notes they don't.
@@ -25,7 +24,7 @@ administrator sees the cases of their organisation.
 
 ## Needs
 
-Core.
+Core and [Customer data](../customer-data/README.md), which comes along when you select this module.
 
 ## Switch it on
 
@@ -74,12 +73,13 @@ messages have `role="status"` and the search results are announced (`aria-live`)
 
 ## API and events
 
-- REST: `/api/t/account`, `/api/t/contact`, `/api/t/contract`, `/api/t/case`, `/api/t/case_note`.
-- CloudEvents: `io.servry.case.created`, `.updated`, `.deleted` and `io.servry.case.status_changed`; the same for
-  the other tables.
+- REST: `/api/t/case`, `/api/t/case_note`; accounts, contacts and contracts are in
+  [customer-data](../customer-data/README.md#api-and-events).
+- CloudEvents: `io.servry.case.created`, `.updated`, `.deleted` and `io.servry.case.status_changed`; the
+  first three also for `case_note`.
 - TM Forum: add the [`tmf-api`](../tmf-api/README.md) module.
 
 ## Switch it off
 
-Leave it out of `SERVRY_MODULES`. The modules that need it (`crm-connectors`, `tmf-api`) must then be left out
-too. The tables and data stay in the database; switching it on again continues where it stopped.
+Leave it out of `SERVRY_MODULES`. The modules that need it (`tmf-api`, `email`, `alerts`, `knowledge`) must then be
+left out too; `customer-data` and `crm-connectors` work without it. The tables and data stay in the database; switching it on again continues where it stopped.

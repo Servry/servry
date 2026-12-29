@@ -122,9 +122,10 @@ others are not loaded. Each module has a setup guide.
 
 | Your problem | Module | Needs | Setup guide |
 |---|---|---|---|
-| Handle customer questions and complaints, with SLAs per contract and a customer portal where everyone sees only what they may | `case-management` | core | [Case Management](packages/case-management/README.md) |
+| Know who your customers are: organisations with their hierarchy, contacts, consumers and contracts, where everyone sees only what they may | `customer-data` | core | [Customer data](packages/customer-data/README.md) |
+| Handle customer questions and complaints, with SLAs per contract and a customer portal where everyone sees only what they may | `case-management` | customer-data (comes along) | [Case Management](packages/case-management/README.md) |
 | Drive the service desk from a workflow or automation tool (Temporal, Flowable, Operaton, n8n) or a script | `core`: REST API and CloudEvents | — | [Core](packages/core/README.md#drive-it-from-a-workflow-or-automation-tool) |
-| Keep accounts, contacts and SLA levels in sync with your CRM | `crm-connectors` | case-management | [CRM connectors](packages/crm-connectors/README.md) |
+| Keep accounts, contacts and SLA levels in sync with your CRM | `crm-connectors` | customer-data | [CRM connectors](packages/crm-connectors/README.md) |
 | Let OSS/BSS and telecom systems open and follow tickets through TM Forum Open APIs | `tmf-api` | case-management | [TM Forum Open APIs](packages/tmf-api/README.md) |
 | Write answers down once: internal procedures for staff, published articles for requesters, linked to cases | `knowledge` | case-management | [Knowledge base](packages/knowledge/README.md) |
 | Turn alarms from Prometheus Alertmanager and Zabbix into cases, without duplicates | `alerts` | case-management | [Alerts](packages/alerts/README.md) |
@@ -143,13 +144,15 @@ node apps/server/src/main.ts modules
 ```
 
 In Helm, set `servry.modules`, for example `--set 'servry.modules={case-management,tmf-api}'`. Switching a module
-off keeps its data. To leave the code of other modules out of the container image altogether, build it with a
+off keeps its data. `case-management` brings `customer-data` along, so a selection from before the two were split
+keeps working. To leave the code of other modules out of the container image altogether, build it with a
 selection: `docker build -f Containerfile --build-arg SERVRY_MODULES=case-management,tmf-api -t servry-slim .` How the modules are cut and why: [10 – Modules and packaging](docs/10-modules-and-packaging.md).
 
 | Package | What it does |
 |---|---|
 | [`packages/core`](packages/core) | Data model as metadata, storage on SQLite, PostgreSQL and MySQL with migrations, the **access-control model**, SLA engine (business hours, time zones, holidays, pausing), records with an audit timeline, REST API, an MCP server for AI agents, CloudEvents outbox, Prometheus metrics and OpenTelemetry |
-| [`packages/case-management`](packages/case-management) | Accounts with a hierarchy, contacts, contracts, cases, replies and internal notes, SLA per contract, customer portal permissions |
+| [`packages/customer-data`](packages/customer-data) | Accounts with a hierarchy, contacts, consumers and contracts, and which customer may see what; works without cases |
+| [`packages/case-management`](packages/case-management) | Cases, replies and internal notes, SLA per contract, customer portal permissions |
 | [`packages/crm-connectors`](packages/crm-connectors) | Connections to external CRMs through any JSON/REST API or a webhook. The SLA level from the CRM becomes a contract, so Servry calculates the deadlines |
 | [`packages/email`](packages/email) | Email in and out: incoming mail from a relay opens cases or adds replies, linked by Message-ID or case number; replies and resolutions go out through SMTP with templates |
 | [`packages/alerts`](packages/alerts) | Webhooks for Prometheus Alertmanager and Zabbix that open cases, add notes for updates and repeats, and resolve cases on recovery |

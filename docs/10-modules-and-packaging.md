@@ -31,7 +31,7 @@ flowchart TB
     TMF[tmf-api: TM Forum] --- CRM[crm-connectors: JSON/REST, CloudEvents] --- AL[alerts: Alertmanager, Zabbix] --- EM[email: SMTP, RFC 5322]
   end
   subgraph Domain["Domain modules: business processes"]
-    CM[case-management] --- KB[knowledge] --- Later2["later: service assurance, ITSM, field, ..."]
+    CD[customer-data] --- CM[case-management] --- KB[knowledge] --- Later2["later: service assurance, ITSM, field, ..."]
   end
   subgraph Engine["Engine: @servry/core"]
     Core["tables as data, access-control model, records and timeline, SLA engine,
@@ -44,7 +44,7 @@ REST API, CloudEvents outbox, migrations, metrics, OpenTelemetry, SQL drivers"]
 | Block | Packages | Has value on its own? |
 |---|---|---|
 | **Engine** | `@servry/core` | Yes. A headless, permission-aware record and SLA engine with a REST API and CloudEvents. An external workflow or automation tool (Temporal, Flowable, Operaton, n8n) can drive it through those public interfaces alone. |
-| **Domain module** | `@servry/case-management`, `@servry/knowledge`; later service assurance, ITSM, field service, ... | Yes, on top of the engine: one business process with its tables, rules and permissions. |
+| **Domain module** | `@servry/customer-data`, `@servry/case-management`, `@servry/knowledge`; later service assurance, ITSM, field service, ... | Yes, on top of the engine: one business process with its tables, rules and permissions. |
 | **Edge module** | `@servry/tmf-api`, `@servry/crm-connectors`, `@servry/alerts`, `@servry/email` | Only together with the domain module whose records it translates. Each speaks one open standard. |
 | **App** | `apps/server`, `apps/web`; later the requester portal (T19) | Assembles and presents the selected modules. Contains no business logic. |
 | **Distribution** | `Containerfile`, `deploy/helm/servry` | What an operator runs: an image plus a module selection. |
@@ -74,8 +74,8 @@ are needed by every module, so they belong in the engine, not in a module.
 | G3 | The web interface is written for cases (fixed navigation and case views). It already reads tables from `/api/meta`, but not which modules are loaded | Without Case Management the workspace breaks |
 | G4 | The image and the server package contain every module | You cannot ship less code than everything |
 | G5 | Packages are not published | Someone who wants only the engine has to take the whole repository |
-| G6 | Case Management combines customer master data (accounts, contacts, contracts) with case handling | A future module that needs accounts but not cases would have to load cases |
-| G7 | `@servry/tmf-api` holds APIs on cases (TMF621) and on customer data (TMF632, TMF629, TMF651) | Fine while both live in Case Management; follows G6 |
+| G6 | Case Management combines customer master data (accounts, contacts, contracts) with case handling | A future module that needs accounts but not cases would have to load cases. Closed by T40: customer data is the module `customer-data` |
+| G7 | `@servry/tmf-api` holds APIs on cases (TMF621) and on customer data (TMF632, TMF629, TMF651) | Open: `tmf-api` still needs Case Management, also for the customer APIs |
 | G8 | The README lists packages, not problems, and there is no setup guide per module | Visitors can't see quickly what to use for their problem |
 
 ## The module contract
@@ -105,16 +105,17 @@ This is the map the README shows. "Planned" items link to the backlog.
 
 | Problem | Module | Needs | Status |
 |---|---|---|---|
-| Handle customer questions and complaints, with SLAs per contract and a customer portal with the right permissions | `case-management` | core | alpha |
+| Know who your customers are: accounts, contacts, consumers and contracts, with the right permissions | `customer-data` | core | 2.0 |
+| Handle customer questions and complaints, with SLAs per contract and a customer portal with the right permissions | `case-management` | customer-data | alpha |
 | Let a workflow or automation tool drive the service desk (Temporal, Flowable, Operaton, n8n) | `core`: REST API with tokens, CloudEvents for changes | — | alpha |
-| Keep accounts, contacts and SLA levels in sync with the CRM | `crm-connectors` | case-management | alpha |
+| Keep accounts, contacts and SLA levels in sync with the CRM | `crm-connectors` | customer-data | alpha |
 | Let OSS/BSS systems open and follow tickets through TM Forum Open APIs | `tmf-api` | case-management | alpha |
 | Write answers down once for staff and requesters, linked to cases | `knowledge` | case-management | alpha |
 | Turn monitoring alarms into cases | `alerts` | case-management | alpha |
 | Handle cases by email | `email` ([docs](email.md)) | case-management | alpha |
 | Let AI agents work on cases under the same permissions | `core`: MCP server ([docs](mcp.md)) | — | alpha |
-| See what each customer has and whether it works, and go from an alarm to the affected customers | service assurance and CMDB | core, customer data | 2.0 |
-| Sell, deliver and bill telecom services | telecom products, in their own repository ([docs](12-telecom-architecture.md)) | core, customer data | after assurance |
+| See what each customer has and whether it works, and go from an alarm to the affected customers | service assurance and CMDB | customer-data | 2.0 |
+| Sell, deliver and bill telecom services | telecom products, in their own repository ([docs](12-telecom-architecture.md)) | customer-data | after assurance |
 | Handle incidents, problems and changes | ITSM | core | 3.0 |
 
 ## Choosing modules when you run Servry
@@ -125,7 +126,10 @@ Built for alpha.2 (closes G1 and G2):
   always loaded. Without the variable, every module of the distribution loads, so existing installations keep
   working unchanged.
 - A missing dependency stops the start with a clear message, for example "tmf-api needs case-management: add it
-  to SERVRY_MODULES". Servry does not add modules on its own, so the running set is always the set you chose.
+  to SERVRY_MODULES". Servry does not add modules on its own, so the running set is always the set you chose. There
+  is one exception: a module that was split off from another one comes along with it (`splitOff` in
+  `apps/server/src/modules.ts`), so `SERVRY_MODULES=case-management` from before T40 still loads accounts, contacts
+  and contracts.
 - Modules that are not selected are not imported, so their routes, hooks and background services don't exist.
 - Background work becomes part of the contract (`services` on `ServryModule`), so the server starts and stops
   what the selected modules provide, and no longer imports `@servry/tmf-api` itself.
@@ -165,7 +169,8 @@ what you install and run: run-time selection now, published packages and per-sel
 | 3 | README with the problem → module map; a setup guide per module | G8 | alpha.2, done |
 | 4 | Workspace follows the loaded modules: modules bring their own pages, menu entries and buttons ([apps/web](../apps/web/README.md)) | G3 | alpha.2, done |
 | 5 | Build images per module selection (done: `--build-arg SERVRY_MODULES=...` on the Containerfile removes the other modules' code; the help command lists them as not installed). Still to do: publish packages and ready-made slim images | G4, G5 | before 1.0 |
-| 6 | Revisit the split of customer data and case handling when the next domain module needs accounts | G6, G7 | with ITSM or service assurance |
+| 6 | Split customer data from case handling: the module `customer-data` ([T40](../tasks/T40-customer-module.md)), before service assurance needs it. Still to do: the customer APIs of `tmf-api` without cases | G6 (done), G7 | 2.0 |
 
-Step 6 waits on purpose: splitting now would be guessing at a boundary that the second domain module will show.
-Table names stay the same, so moving the tables to another package later doesn't change the API or the events.
+The boundary of step 6: customer data says who the customer is, which contract applies and which customer may see
+what. Case Management adds cases, their SLAs and the requester portal. Table names, field names, rule ids, REST paths
+and event types did not change with the move; only the `module` that `/api/meta` and the permission rules name did.

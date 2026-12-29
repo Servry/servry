@@ -19,12 +19,12 @@ No connector is tied to one CRM product: any CRM that speaks JSON over HTTP or C
 
 ## Needs
 
-Core and [Case Management](../case-management/README.md).
+Core and [Customer data](../customer-data/README.md).
 
 ## Switch it on
 
-It is on by default. In a selection: `SERVRY_MODULES=case-management,crm-connectors`. In Helm:
-`--set 'servry.modules={case-management,crm-connectors}'`.
+It is on by default. In a selection: `SERVRY_MODULES=customer-data,crm-connectors`. In Helm:
+`--set 'servry.modules={customer-data,crm-connectors}'`.
 
 ## Configure
 
