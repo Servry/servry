@@ -2,7 +2,7 @@
 
 Access control is a central part of Servry. This document describes how it works, why it is simpler and safer than the ACL model of ServiceNow, and what remains to be done.
 
-The code is in [`packages/core/src/access/`](../packages/core/src/access/); the Case Management policies are in [`packages/case-management/src/policies.ts`](../packages/case-management/src/policies.ts).
+The code is in [`packages/core/src/access/`](../packages/core/src/access/); the policies for customers are in [`packages/customer-data/src/policies.ts`](../packages/customer-data/src/policies.ts) and those for cases in [`packages/case-management/src/policies.ts`](../packages/case-management/src/policies.ts).
 
 ## In one paragraph
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Business logic for cases: numbering, entitlement (contract → SLA), deadlines, pausing and state transitions.
 
-import type { HookContext, Platform, Row, Subject, SubjectEnricher, TableHooks } from '@servry/core';
+import type { HookContext, Platform, Row, Subject, TableHooks } from '@servry/core';
+import { ancestors, findContactContract, findContract } from '@servry/customer-data';
 import { CASE_STATUSES } from './tables.ts';
 import {
   EVENT_TYPE_PREFIX,
@@ -17,38 +18,8 @@ import {
 const isCustomer = (s: Subject): boolean => !s.system && s.roles.includes('customer') && !s.roles.includes('staff');
 const isStaff = (s: Subject): boolean => !s.system && s.roles.includes('staff');
 
-/** Account plus parent accounts (at most 5 levels). */
-export async function ancestors(p: Platform, accountId: string): Promise<string[]> {
-  const out: string[] = [];
-  let current = await p.records.load('account', accountId);
-  for (let i = 0; current && i < 6; i++) {
-    out.push(String(current.id));
-    current = current.parent ? await p.records.load('account', String(current.parent)) : undefined;
-  }
-  return out;
-}
-
-/** Finds the applicable contract: first on the account itself, then on parent accounts that cover their children. */
-export async function findContract(p: Platform, accountId: string, today: string): Promise<Row | undefined> {
-  const valid = (c: Row) => c.active && (!c.start_date || c.start_date <= today) && (!c.end_date || c.end_date >= today);
-  const chain = await ancestors(p, accountId);
-  for (let i = 0; i < chain.length; i++) {
-    const contracts = (await p.records.find('contract', { account: chain[i] })).filter(valid);
-    const usable = i === 0 ? contracts : contracts.filter((c) => c.covers_child_accounts);
-    if (usable.length) return usable[0];
-  }
-  return undefined;
-}
-
 async function defaultPolicy(p: Platform): Promise<Row | undefined> {
   return (await p.records.find('sla_policy', { is_default: true, active: true }))[0];
-}
-
-/** A personal contract of a contact, such as a consumer's subscription. */
-async function findContactContract(p: Platform, contactId: string, today: string): Promise<Row | undefined> {
-  return (await p.records.find('contract', { contact: contactId })).find(
-    (c) => c.active && (!c.start_date || c.start_date <= today) && (!c.end_date || c.end_date >= today),
-  );
 }
 
 /** The contract of the case: a personal contract of the contact first, then the account's (or a parent's). */
@@ -156,17 +127,6 @@ async function contactOnFirstCase(p: Platform, row: Row, s: Subject): Promise<vo
   s.attrs.contact_ids = [String(contact.id)];
 }
 
-const contractHooks: TableHooks = {
-  beforeCreate: async ({ row }: HookContext) => contractParty(row),
-  beforeUpdate: async ({ row }: HookContext) => contractParty(row),
-};
-
-function contractParty(row: Row): void {
-  if (!row.account && !row.contact) {
-    throw new ValidationError('A contract needs an account or a contact', { fields: { account: 'Fill in an account or a contact' } });
-  }
-}
-
 const caseHooks: TableHooks = {
   beforeCreate: async ({ platform: p, row, subject: s, now, changed }: HookContext) => {
     await contactOnFirstCase(p, row, s);
@@ -253,34 +213,4 @@ const noteHooks: TableHooks = {
   },
 };
 
-export const hooks: Record<string, TableHooks> = { case: caseHooks, case_note: noteHooks, contract: contractHooks };
-
-/**
- * Derives the customer context per request from the user's contacts:
- * contact_ids, account_ids, admin_account_ids (including child accounts) and the role customer_admin.
- * After that every rule is a simple, indexable IN list in SQL.
- */
-export const enrichCustomer: SubjectEnricher = async (subject, p) => {
-  if (!subject.roles.includes('customer')) return;
-  const contacts = await p.records.find('contact', { user: subject.id });
-  const adminRoots = [...new Set(contacts.filter((c) => c.is_account_admin && c.account).map((c) => String(c.account)))];
-  let adminAccounts: string[] = [];
-  if (adminRoots.length) {
-    adminAccounts = (
-      await p.store.all(
-        `WITH RECURSIVE tree("id", "depth") AS (
-           SELECT "id", 0 FROM "account" WHERE "id" IN (${adminRoots.map(() => '?').join(', ')})
-           UNION SELECT a."id", t."depth" + 1 FROM "account" a JOIN tree t ON a."parent" = t."id" WHERE t."depth" < 5
-         ) SELECT DISTINCT "id" FROM tree`,
-        adminRoots,
-      )
-    ).map((r) => String(r.id));
-  }
-  subject.attrs.contact_ids = contacts.map((c) => String(c.id));
-  // Contacts without an account (consumers) add no account.
-  const withAccount = contacts.filter((c) => c.account);
-  subject.attrs.account_ids = [...new Set([...withAccount.map((c) => String(c.account)), ...adminAccounts])];
-  subject.attrs.admin_account_ids = adminAccounts;
-  subject.attrs.primary_account_id = withAccount[0] ? String(withAccount[0].account) : null;
-  if (adminAccounts.length) subject.roles.push('customer_admin');
-};
+export const hooks: Record<string, TableHooks> = { case: caseHooks, case_note: noteHooks };

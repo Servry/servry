@@ -11,12 +11,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Platform, SYSTEM_SUBJECT, coreModule } from '@servry/core';
 import { caseManagementModule, loadScenario, scenarios, ScenarioError } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { knowledgeModule } from '@servry/knowledge';
 import { testDb, testDbEnv } from '../../../packages/core/test/helpers/db.ts';
 import { createPlatform } from '../src/app.ts';
 
 async function setup(t: { after: (fn: () => void) => void }, withKnowledge = true) {
-  const modules = withKnowledge ? [coreModule, caseManagementModule, knowledgeModule] : [coreModule, caseManagementModule];
+  const modules = withKnowledge ? [coreModule, customerDataModule, caseManagementModule, knowledgeModule] : [coreModule, customerDataModule, caseManagementModule];
   const p = await Platform.create({ ...(await testDb()), modules, events: { enabled: true } });
   t.after(() => p.close());
   // An installation in use: an administrator and a case of its own, no sample data.

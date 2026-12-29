@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { alertsModule, parseAlertmanager, parseZabbix, priorityFor } from '../src/index.ts';
 import { testDb } from '../../core/test/helpers/db.ts';
 
@@ -14,7 +15,7 @@ const sample = (name: string): unknown => JSON.parse(readFileSync(new URL(`./sam
 
 async function setup(t: { after: (fn: () => void) => void }) {
   let now = new Date('2026-12-06T10:00:00Z');
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, alertsModule], clock: () => now, events: { enabled: true } });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule, alertsModule], clock: () => now, events: { enabled: true } });
   await p.seed();
   const S = SYSTEM_SUBJECT;
   await p.records.update(S, 'account', 'a-zorg', { external_id: 'crm-zorg-oost' });

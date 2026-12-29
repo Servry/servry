@@ -179,7 +179,7 @@ export const emailModule: ServryModule = {
   description: 'Cases by email: incoming mail from a relay opens cases or adds replies; replies and status changes go out through SMTP.',
   summary: 'Let customers open and answer cases by email, and email them replies and resolutions.',
   docs: 'packages/email/README.md',
-  dependsOn: ['core', 'case-management'],
+  dependsOn: ['core', 'customer-data', 'case-management'],
   tables,
   policies,
   routes,

@@ -10,6 +10,7 @@ import { performance } from 'node:perf_hooks';
 import { Platform, SYSTEM_SUBJECT, coreModule, listWork } from '@servry/core';
 import type { SqlValue, WorkView } from '@servry/core';
 import { caseManagementModule } from '../src/index.ts';
+import { customerDataModule } from '@servry/customer-data';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 const CASES = Number(process.env.SERVRY_PERF_CASES ?? 100_000);
@@ -17,7 +18,7 @@ const RUNS = 40;
 const BATCH = 500;
 
 test(`work lists over ${CASES} cases: p95 under 1 second`, { skip: process.env.SERVRY_PERF !== '1' && 'set SERVRY_PERF=1' }, async () => {
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule] });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule] });
   await p.seed();
   const groups = ['g-support', 'g-enterprise'];
   for (let g = 0; g < 18; g++) await p.records.create(SYSTEM_SUBJECT, 'group', { id: `g-perf-${g}`, name: `Queue ${g}` });

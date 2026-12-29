@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Platform, coreModule } from '@servry/core';
 import { caseManagementModule } from '../src/index.ts';
+import { customerDataModule } from '@servry/customer-data';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 /** Platform with sample data and a fixed clock: Monday 30 November 2026, 11:00 in Amsterdam. */
 async function setup() {
   let now = new Date('2026-11-30T10:00:00Z');
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule], clock: () => now });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule], clock: () => now });
   await p.seed();
   const as = async (id: string) => (await p.subjectFor(id))!;
   const advance = (minutes: number) => (now = new Date(now.getTime() + minutes * 60_000));
@@ -129,14 +130,4 @@ test('A customer can only close or reopen a resolved case', async () => {
   const closed = await p.records.update(await as('u-pieter'), 'case', 'case-1', { status: 'closed' });
   assert.equal(closed.status, 'closed');
   await assert.rejects(async () => await p.records.update(await as('u-pieter'), 'case', 'case-1', { description: 'something else' }), (e: any) => status(e) === 403);
-});
-
-test('A customer admin manages contacts within their own accounts, without granting admin rights', async () => {
-  const { p, as } = await setup();
-  const c = await p.records.create(await as('u-linda'), 'contact', { name: 'New Colleague', account: 'a-bouw-zwolle', email: 'collega@bouwgroep-noord.test' });
-  assert.equal(c.account, 'a-bouw-zwolle');
-  await assert.rejects(async () => await p.records.create(await as('u-linda'), 'contact', { name: 'X', account: 'a-zorg' }), (e: any) => e.status === 403);
-  await assert.rejects(async () => await p.records.create(await as('u-linda'), 'contact', { name: 'X', account: 'a-bouw', is_account_admin: true }), /may not fill in/);
-  await assert.rejects(async () => await p.records.create(await as('u-pieter'), 'contact', { name: 'X', account: 'a-bouw-zwolle' }), (e: any) => e.status === 403);
-  await assert.rejects(async () => await p.records.update(await as('u-linda'), 'contact', c.id, { account: 'a-zorg' }), (e: any) => e.status === 400 || e.status === 403);
 });

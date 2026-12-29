@@ -131,7 +131,7 @@ export const alertsModule: ServryModule = {
   description: 'Alarms from Prometheus Alertmanager and Zabbix open cases, with deduplication and optional resolving on recovery.',
   summary: 'Turn alarms from Prometheus Alertmanager and Zabbix into cases, without duplicates.',
   docs: 'packages/alerts/README.md',
-  dependsOn: ['core', 'case-management'],
+  dependsOn: ['core', 'customer-data', 'case-management'],
   tables,
   policies,
   routes,

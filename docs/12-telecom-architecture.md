@@ -90,7 +90,7 @@ The products named are examples, not dependencies. Licences were read from the p
 
 | Building block | What it does | Existing open source | Approach |
 |---|---|---|---|
-| Customer data | One customer, person or organisation, with addresses, roles and consent | EspoCRM, SuiteCRM (AGPLv3) | Servry, separated from cases (T40) |
+| Customer data | One customer, person or organisation, with addresses, roles and consent | EspoCRM, SuiteCRM (AGPLv3) | Servry: module `customer-data` |
 | Marketing and leads | Campaigns, leads and opportunities | Mautic (GPLv3), Frappe CRM (AGPLv3) | Connect |
 | Shop and self-service | Order, and see usage, invoices and outages | Saleor (BSD-3), Medusa (MIT, partly enterprise) | Build on the Servry portal |
 | Customer contact and knowledge | Questions, complaints and answers | Zammad (AGPLv3), Chatwoot (MIT, partly enterprise) | Servry |

@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import type { ServryModule } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { tmfApiModule } from '../../src/index.ts';
 import { testDb } from '../../../core/test/helpers/db.ts';
 
@@ -55,7 +56,7 @@ export async function start(t: { after: (fn: () => void) => void }, opts: { even
   const p = await Platform.create({
     ...(await testDb()),
     ...(opts.events ? { events: { enabled: true } } : {}),
-    modules: [coreModule, caseManagementModule, tmfApiModule, auditModule],
+    modules: [coreModule, customerDataModule, caseManagementModule, tmfApiModule, auditModule],
     clock: () => now,
   });
   await p.seed();

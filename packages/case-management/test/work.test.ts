@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, SchemaRegistry, coreModule, createServer, listWork, parseWorkView } from '@servry/core';
 import type { ServryModule, Subject, WorkView } from '@servry/core';
 import { caseManagementModule } from '../src/index.ts';
+import { customerDataModule } from '@servry/customer-data';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 /** A second, test-only table with work items, so the list is shown to work across tables. */
@@ -53,7 +54,7 @@ const workOrders: ServryModule = {
 
 async function setup() {
   const now = new Date('2026-12-02T10:00:00Z');
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, workOrders], clock: () => now });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule, workOrders], clock: () => now });
   await p.seed();
   const S = SYSTEM_SUBJECT;
   await p.records.create(S, 'work_order', { id: 'wo-1', title: 'Replace router', assignee: 'u-fatima', team: 'g-support', due_at: '2026-12-01T08:00:00.000Z' });

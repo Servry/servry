@@ -1,7 +1,7 @@
 # T40 — Customer data as its own module
 
-status: open
-owner: —
+status: review
+owner: Claude
 release: Servry 2.0 · service assurance, phase 0
 depends on: —
 

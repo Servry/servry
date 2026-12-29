@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { emailModule } from '@servry/email';
 import { tmfApiModule } from '@servry/tmf-api';
 import { testDb } from '../../../packages/core/test/helpers/db.ts';
@@ -14,7 +15,7 @@ import { testDb } from '../../../packages/core/test/helpers/db.ts';
 const MSG = '/tmf-api/communicationManagement/v4/communicationMessage';
 
 test('TMF681: email of a case for staff, with state, addresses and the ticket; never for requesters', async (t) => {
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule, emailModule, tmfApiModule] });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule, emailModule, tmfApiModule] });
   await p.seed();
   const server = createServer(p, { dev: true });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));

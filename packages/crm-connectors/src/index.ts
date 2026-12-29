@@ -101,7 +101,7 @@ export const crmConnectorsModule: ServryModule = {
   summary: 'Keep accounts, contacts and SLA levels in sync with your CRM through its JSON/REST API or a CloudEvents webhook.',
   docs: 'packages/crm-connectors/README.md',
   web: { dir: fileURLToPath(new URL('../web/', import.meta.url)) },
-  dependsOn: ['core', 'case-management'],
+  dependsOn: ['core', 'customer-data'],
   migrations,
   tables: [
     {

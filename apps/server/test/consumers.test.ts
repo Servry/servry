@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import { caseManagementModule } from '@servry/case-management';
+import { customerDataModule } from '@servry/customer-data';
 import { testDb } from '../../../packages/core/test/helpers/db.ts';
 
 async function setup(t: { after: (fn: () => void) => void }) {
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule] });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule] });
   await p.seed();
   const server = createServer(p, { dev: true });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));

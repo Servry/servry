@@ -9,10 +9,11 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { DiskStore, Platform, SYSTEM_SUBJECT, coreModule, createServer } from '@servry/core';
 import { caseManagementModule } from '../src/index.ts';
+import { customerDataModule } from '@servry/customer-data';
 import { testDb } from '../../core/test/helpers/db.ts';
 
 async function setup(t: { after: (fn: () => void) => void }, opts: { attachments?: boolean } = {}) {
-  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, caseManagementModule], events: { enabled: true } });
+  const p = await Platform.create({ ...(await testDb()), modules: [coreModule, customerDataModule, caseManagementModule], events: { enabled: true } });
   await p.seed();
   const dir = mkdtempSync(join(tmpdir(), 'servry-attachments-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

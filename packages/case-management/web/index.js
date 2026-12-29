@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Case Management in the web workspace: the case list with its tabs, the case page with the conversation, SLA
-// meters and timeline, and the menu entries for accounts, contacts and contracts. Loaded by apps/web/app.js when this
+// meters and timeline, and the portal for requesters. Loaded by apps/web/app.js when this
 // module is loaded; everything goes through the REST API and therefore through the access-control model.
 
 const OPEN = ['new', 'in_progress', 'awaiting_customer'];
@@ -13,9 +13,9 @@ export default function register(kit) {
   kit.nav('case', { order: 10, href: '#/cases', label: () => (requester() ? 'My cases' : 'Cases') });
   kit.nav('case_note', { hidden: true });
   // Requesters see a short menu: their cases, the knowledge base and, for customer administrators, their contacts.
-  kit.nav('account', { order: 20, when: () => !requester() });
-  kit.nav('contact', { order: 30, when: () => !requester() || hasRole('customer_admin') });
-  kit.nav('contract', { order: 40, when: () => !requester() });
+  kit.nav('account', { when: () => !requester() });
+  kit.nav('contact', { when: () => !requester() || hasRole('customer_admin') });
+  kit.nav('contract', { when: () => !requester() });
   kit.links('case', { list: '#/cases', record: (id) => `#/cases/${id}`, newTitle: 'New case' });
   kit.home('/cases', { table: 'case', priority: 10 });
   // The requester portal (T19): the start page for requesters.

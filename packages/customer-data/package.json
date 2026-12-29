@@ -1,0 +1,13 @@
+{
+  "name": "@servry/customer-data",
+  "version": "1.0.0-rc.1",
+  "description": "Customer data for Servry: accounts, contacts and contracts.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@servry/core": "1.0.0-rc.1"
+  }
+}

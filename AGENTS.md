@@ -67,7 +67,8 @@ Use a disposable test database, never one with real data. The driver READMEs in 
 
 ```text
 packages/core              schema, storage, permissions, records, HTTP, events, metrics, and OpenTelemetry
-packages/case-management   cases, accounts, contacts, and contracts
+packages/customer-data     accounts, contacts, and contracts
+packages/case-management   cases, replies, and SLAs per case
 packages/crm-connectors    CRM integrations
 apps/server                server and the create-admin CLI command
 apps/web                   web interface without a framework
